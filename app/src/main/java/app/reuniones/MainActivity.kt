@@ -11,7 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import app.reuniones.reuniones.Tema
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
     private val reuniones: Reuniones by lazy { (application as ReunionesApp).reuniones }
     private val ajustes by lazy { Ajustes((application as ReunionesApp).claves) }
+    private val preferenciaDeTema by lazy { (application as ReunionesApp).tema }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,10 +57,13 @@ class MainActivity : ComponentActivity() {
         // Si la app se cerró de golpe en medio de una Grabación, la Reunión sigue con lo grabado.
         lifecycleScope.launch { reuniones.recuperarInterrumpidas() }
         setContent {
-            ReunionesTheme {
+            var tema by remember { mutableStateOf(preferenciaDeTema.actual()) }
+            ReunionesTheme(oscuro = tema.esOscuro(isSystemInDarkTheme())) {
                 AppReuniones(
                     reuniones = reuniones,
                     ajustes = ajustes,
+                    tema = tema,
+                    onTema = { elegido -> preferenciaDeTema.elegir(elegido); tema = elegido },
                     tieneMicrofono = { tienePermiso(Manifest.permission.RECORD_AUDIO) },
                     iniciar = { ServicioGrabacion.iniciar(this) },
                     terminar = { ServicioGrabacion.terminar(this) },
@@ -85,6 +91,8 @@ private const val NINGUNA = -1L
 private fun AppReuniones(
     reuniones: Reuniones,
     ajustes: Ajustes,
+    tema: Tema,
+    onTema: (Tema) -> Unit,
     tieneMicrofono: () -> Boolean,
     iniciar: () -> Unit,
     terminar: () -> Unit,
@@ -144,6 +152,8 @@ private fun AppReuniones(
         enAjustes -> {
             AjustesScreen(
                 ajustes = ajustes,
+                tema = tema,
+                onTema = onTema,
                 onVolver = { enAjustes = false },
                 onCambio = { faltantes = ajustes.faltantes() },
             )
