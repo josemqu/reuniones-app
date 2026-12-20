@@ -91,7 +91,8 @@ private fun AppReuniones(
     pausar: () -> Unit,
     reanudar: () -> Unit,
 ) {
-    val lista by remember { reuniones.lista() }.collectAsState(initial = emptyList())
+    val filas by remember { reuniones.filas() }.collectAsState(initial = emptyList())
+    val tareasAbiertas by remember { reuniones.tareasAbiertas() }.collectAsState(initial = emptyList())
     val enCurso by reuniones.enCurso.collectAsState()
     val porConfirmar by reuniones.porConfirmarDescarte.collectAsState()
     val pausadaPorLlamada by reuniones.pausadaPorLlamada.collectAsState()
@@ -102,7 +103,14 @@ private fun AppReuniones(
     var abierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
     var explicarPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
-    var faltantes by remember { mutableStateOf(ajustes.faltantes()) }
+    // El tiempo del chip rojo de la Lista, mientras haya una Grabación en curso.
+    var tiempoLista by remember { mutableStateOf(Duration.ZERO) }
+    LaunchedEffect(enCurso?.id) {
+        while (enCurso != null) {
+            tiempoLista = reuniones.tiempoGrabado()
+            delay(1000)
+        }
+    }
 
     val sinMicrofono = stringResource(R.string.permiso_microfono_negado)
     val pedirPermisos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { dados ->
@@ -145,7 +153,7 @@ private fun AppReuniones(
             AjustesScreen(
                 ajustes = ajustes,
                 onVolver = { enAjustes = false },
-                onCambio = { faltantes = ajustes.faltantes() },
+                onCambio = {},
             )
         }
         verGrabando && enCurso != null -> {
@@ -198,8 +206,10 @@ private fun AppReuniones(
             }
         }
         else -> ListaScreen(
-            reuniones = lista,
-            clavesFaltantes = faltantes,
+            filas = filas,
+            tareasAbiertas = tareasAbiertas,
+            tiempoGrabado = tiempoLista,
+            onMarcarTarea = { abierta -> scope.launch { reuniones.marcarTarea(abierta.reunion.id, abierta.indice, hecha = true) } },
             onAjustes = { enAjustes = true },
             onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
             onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },

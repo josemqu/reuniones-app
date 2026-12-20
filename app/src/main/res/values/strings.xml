@@ -161,4 +161,23 @@
     <string name="resumen_pendientes">Pendientes</string>
     <string name="resumen_temas">Temas</string>
     <string name="resumen_parte_vacia">No hay %1$s en esta Reunión.</string>
+    <string name="lista_buscar">Buscar en títulos y Resúmenes</string>
+    <string name="lista_buscar_borrar">Borrar la búsqueda</string>
+    <string name="lista_sin_resultados">No hay Reuniones con «%1$s».</string>
+    <string name="tareas_abiertas">Tareas abiertas · %1$d</string>
+    <string name="tareas_ver_todas">Ver las %1$d Tareas</string>
+    <string name="tareas_ver_menos">Ver menos</string>
+    <string name="tarea_marcar_hecha">Marcar como hecha: %1$s</string>
+    <string name="grupo_hoy">Hoy</string>
+    <string name="grupo_esta_semana">Esta semana</string>
+    <string name="grupo_antes">Antes</string>
+    <string name="lista_meta_hora">%1$s · %2$s</string>
+    <string name="lista_meta_cargada">%1$s · %2$s · cargada</string>
+    <string name="lista_sin_voz">Sin Resumen: no se detectó voz.</string>
+    <string name="lista_grabando_chip">Grabando %1$s</string>
+    <plurals name="cuenta_temas"><item quantity="one">%1$d Tema</item><item quantity="other">%1$d Temas</item></plurals>
+    <plurals name="cuenta_decisiones"><item quantity="one">%1$d Decisión</item><item quantity="other">%1$d Decisiones</item></plurals>
+    <plurals name="cuenta_tareas"><item quantity="one">%1$d Tarea</item><item quantity="other">%1$d Tareas</item></plurals>
+    <plurals name="cuenta_pendientes"><item quantity="one">%1$d Pendiente</item><item quantity="other">%1$d Pendientes</item></plurals>
+    <plurals name="cuenta_hablantes"><item quantity="one">%1$d Hablante</item><item quantity="other">%1$d Hablantes</item></plurals>
 </resources>
