@@ -387,10 +387,12 @@ class Reuniones(
             hecho = { repositorio.resumen(it.id) != null || repositorio.transcripcion(it.id).isNullOrEmpty() },
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
-                val resumen = resumidor.resumir(textoTranscripcion(segmentos))
+                val resumida = resumidor.resumir(textoTranscripcion(segmentos))
+                val resumen = resumida.resumen
                 mutex.withLock {
                     // Si la borraron mientras se resumía, no queda un Resumen suelto.
                     val actual = repositorio.buscar(reunion.id) ?: return@withLock
+                    sumarCosto(reunion.id, Costo(tokensEntrada = resumida.tokensEntrada, tokensSalida = resumida.tokensSalida))
                     repositorio.guardarResumen(reunion.id, resumen)
                     // El título sugerido no pisa un título que ya tenga la Reunión.
                     repositorio.guardar(actual.copy(titulo = actual.titulo ?: resumen.titulo))

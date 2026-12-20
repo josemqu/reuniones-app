@@ -33,6 +33,15 @@ object Precios {
      * Fuente: https://elevenlabs.io/pricing/api (revisado el 2026-12-20; bajó de US$ 0,22 el 2026-11-17).
      */
     const val ELEVENLABS_DOLARES_POR_HORA = 0.20
+
+    /**
+     * Claude Sonnet 5.5 (el modelo de ResumidorClaude), precio base sin caché ni lotes: US$ 2 por millón de tokens de entrada.
+     * Fuente: https://platform.claude.com/docs/en/about-claude/pricing (revisado el 2026-12-20).
+     */
+    const val CLAUDE_DOLARES_POR_MILLON_ENTRADA = 2.0
+
+    /** Lo mismo, para los tokens de salida: US$ 10 por millón. Misma fuente. */
+    const val CLAUDE_DOLARES_POR_MILLON_SALIDA = 10.0
 }
 
 /**
@@ -42,9 +51,15 @@ object Precios {
 data class Estadisticas(
     /** Lo que se mandó a transcribir. Vacío en las Reuniones de antes de las estadísticas. */
     val elevenLabs: CostoElevenLabs? = null,
+    /** Lo que Claude usó para resumir. Vacío si todavía no resumió o en las Reuniones viejas. */
+    val claude: CostoClaude? = null,
     /** Cuánto habló cada Hablante, del que más al que menos. Vacío: sin datos (sin Transcripción o sin voz). */
     val hablantes: List<TiempoHablante> = emptyList(),
 ) {
+    /** La suma de los servicios con datos. Vacío si ninguno tiene datos. */
+    val totalDolares: Double? =
+        if (elevenLabs == null && claude == null) null else (elevenLabs?.dolares ?: 0.0) + (claude?.dolares ?: 0.0)
+
     companion object {
         fun de(
             costo: Costo?,
@@ -55,10 +70,22 @@ data class Estadisticas(
             elevenLabs = costo?.segundosAudio?.let { segundos ->
                 CostoElevenLabs(minutos = segundos / 60, dolares = segundos / 3600 * Precios.ELEVENLABS_DOLARES_POR_HORA)
             },
+            claude = costo?.takeIf { it.tokensEntrada != null || it.tokensSalida != null }?.let {
+                val entrada = it.tokensEntrada ?: 0
+                val salida = it.tokensSalida ?: 0
+                CostoClaude(
+                    tokensEntrada = entrada,
+                    tokensSalida = salida,
+                    dolares = entrada / 1e6 * Precios.CLAUDE_DOLARES_POR_MILLON_ENTRADA +
+                        salida / 1e6 * Precios.CLAUDE_DOLARES_POR_MILLON_SALIDA,
+                )
+            },
         )
     }
 }
 
+/** El Costo de Claude: tokens de entrada y de salida, y dólares estimados. */
+data class CostoClaude(val tokensEntrada: Long, val tokensSalida: Long, val dolares: Double)
 /** Lo que habló un Hablante: su nombre (el que le puso el usuario) y el porcentaje del tiempo hablado, de 0 a 100. */
 data class TiempoHablante(val nombre: String, val porcentaje: Double)
 
