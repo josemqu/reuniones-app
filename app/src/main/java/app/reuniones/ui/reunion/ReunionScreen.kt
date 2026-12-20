@@ -2,7 +2,6 @@ package app.reuniones.ui.reunion
 
 import android.content.Context
 import android.content.Intent
-import android.media.MediaPlayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,7 +63,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -147,6 +145,7 @@ fun ReunionScreen(
     onBorrarGrabacion: () -> Unit = {},
     onBorrarReunion: () -> Unit = {},
     onMarcarTarea: (indice: Int, tarea: Tarea, hecha: Boolean) -> Unit,
+    reproduccion: Reproduccion,
 ) {
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
@@ -156,8 +155,10 @@ fun ReunionScreen(
     val hayTranscripcion = !transcripcion.isNullOrEmpty()
     var pestana by rememberSaveable { mutableIntStateOf(PESTANA_RESUMEN) }
     // Estado del audio, que informa el reproductor: la Transcripción lo sigue mientras suena.
-    var sonando by remember { mutableStateOf(false) }
-    var posicionMs by remember { mutableIntStateOf(0) }
+    val sonando = reproduccion.sonando
+    val posicionMs = reproduccion.posicion
+    // Si se borra la Grabación, el audio se corta.
+    LaunchedEffect(reunion.rutaGrabacion) { if (reunion.rutaGrabacion == null) reproduccion.soltar() }
     var siguiendo by remember { mutableStateOf(true) }
     val lista = rememberLazyListState()
     val segmentoSonando = if (sonando && hayTranscripcion) transcripcion?.indiceSonandoEn(Duration.ofMillis(posicionMs.toLong())) else null
@@ -244,10 +245,7 @@ fun ReunionScreen(
         },
         bottomBar = {
             reunion.rutaGrabacion?.let {
-                Reproductor(it) { suena, posicion ->
-                    sonando = suena
-                    posicionMs = posicion
-                }
+                Reproductor(reproduccion, it)
             }
         },
     ) { padding ->
@@ -780,23 +778,17 @@ private fun Pestanas(seleccionada: Int, onElegir: (Int) -> Unit) {
 /** Reproductor fijo abajo: Reproducir o Pausar, barra de avance y "12:40 / 47:12". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Reproductor(ruta: String, onEstado: (sonando: Boolean, posicionMs: Int) -> Unit) {
+private fun Reproductor(reproduccion: Reproduccion, ruta: String) {
     val colores = Pizarra.colores
-    val reproductor = remember(ruta) {
-        runCatching { MediaPlayer().apply { setDataSource(ruta); prepare() } }.getOrNull()
-    }
-    var sonando by remember { mutableStateOf(false) }
-    var posicion by remember { mutableIntStateOf(0) }
-    val total = reproductor?.duration?.coerceAtLeast(0) ?: 0
-
-    DisposableEffect(reproductor) {
-        reproductor?.setOnCompletionListener { sonando = false; posicion = total }
-        onDispose { reproductor?.release() }
-    }
-    LaunchedEffect(sonando, posicion) { onEstado(sonando, posicion) }
+    // Abre la Grabación si no estaba abierta. Al volver de Ajustes sigue la misma, donde iba.
+    remember(ruta) { reproduccion.abrir(ruta) }
+    val reproductor = reproduccion.reproductor
+    val sonando = reproduccion.sonando
+    val posicion = reproduccion.posicion
+    val total = reproduccion.total
     LaunchedEffect(sonando) {
-        while (sonando && reproductor != null) {
-            posicion = reproductor.currentPosition
+        while (sonando) {
+            reproduccion.actualizarPosicion()
             delay(250)
         }
     }
@@ -821,13 +813,7 @@ private fun Reproductor(ruta: String, onEstado: (sonando: Boolean, posicionMs: I
                     .size(48.dp)
                     .background(colores.tinta, CircleShape)
                     .clickable(role = Role.Button, onClickLabel = stringResource(if (sonando) R.string.pausar else R.string.reproducir)) {
-                        if (sonando) {
-                            reproductor.pause()
-                        } else {
-                            if (posicion >= total) reproductor.seekTo(0)
-                            reproductor.start()
-                        }
-                        sonando = !sonando
+                        reproduccion.alternar()
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -841,10 +827,7 @@ private fun Reproductor(ruta: String, onEstado: (sonando: Boolean, posicionMs: I
             // Barra de 4 dp con pulgar redondo de 16 dp.
             Slider(
                 value = if (total > 0) posicion.toFloat() / total else 0f,
-                onValueChange = { fraccion ->
-                    posicion = (fraccion * total).toInt()
-                    reproductor.seekTo(posicion)
-                },
+                onValueChange = { fraccion -> reproduccion.ir((fraccion * total).toInt()) },
                 thumb = { Box(Modifier.size(16.dp).background(colores.tinta, CircleShape)) },
                 track = { estado ->
                     Box(Modifier.fillMaxWidth().height(4.dp).background(colores.divisor, RoundedCornerShape(2.dp))) {
