@@ -5,7 +5,6 @@ import app.reuniones.reuniones.Segmento
 import app.reuniones.reuniones.TipoFallo
 import app.reuniones.reuniones.Transcriptor
 import java.io.File
-import java.io.IOException
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -15,13 +14,14 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import app.reuniones.servicios.claveDe
+import app.reuniones.servicios.enviar
 import okhttp3.RequestBody.Companion.asRequestBody
 
 /**
@@ -36,8 +36,7 @@ class TranscriptorElevenLabs(
 ) : Transcriptor {
 
     override suspend fun transcribir(rutaGrabacion: String): List<Segmento> = withContext(Dispatchers.IO) {
-        val clave = clave()?.takeIf { it.isNotBlank() }
-            ?: throw FalloDeServicio(TipoFallo.FALTA_CLAVE, "Falta la clave de ElevenLabs")
+        val clave = claveDe(SERVICIO, clave)
         val archivo = File(rutaGrabacion)
         val cuerpo = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
@@ -54,24 +53,7 @@ class TranscriptorElevenLabs(
             .post(cuerpo)
             .build()
 
-        val texto = try {
-            cliente.newCall(pedido).execute().use { respuesta ->
-                val codigo = respuesta.code
-                if (!respuesta.isSuccessful) {
-                    val tipo = when {
-                        codigo == 401 || codigo == 403 -> TipoFallo.CLAVE_INVALIDA
-                        codigo == 429 -> TipoFallo.LIMITE_DE_USO
-                        codigo >= 500 || codigo == 408 -> TipoFallo.SERVIDOR
-                        else -> TipoFallo.RECHAZADO
-                    }
-                    throw FalloDeServicio(tipo, "ElevenLabs respondió $codigo")
-                }
-                respuesta.body?.string().orEmpty()
-            }
-        } catch (e: IOException) {
-            throw FalloDeServicio(TipoFallo.SIN_CONEXION, "No se pudo hablar con ElevenLabs", e)
-        }
-        segmentos(texto)
+        segmentos(cliente.enviar(SERVICIO, pedido))
     }
 
     private fun segmentos(json: String): List<Segmento> {
@@ -110,6 +92,8 @@ class TranscriptorElevenLabs(
     private fun segundos(valor: Double): Duration = Duration.ofMillis((valor * 1000).toLong())
 
     private companion object {
+        const val SERVICIO = "ElevenLabs"
+
         /** Una Grabación de una hora pesa unos 30 MB: subirla y transcribirla puede tardar varios minutos. */
         val clientePorDefecto: OkHttpClient by lazy {
             OkHttpClient.Builder()

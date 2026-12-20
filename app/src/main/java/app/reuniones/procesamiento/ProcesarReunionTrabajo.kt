@@ -32,7 +32,7 @@ class ProcesarReunionTrabajo(context: Context, params: WorkerParameters) : Corou
             Log.w(TAG, "Sin servicio en primer plano para procesar", e)
         }
         val reuniones = (applicationContext as ReunionesApp).reuniones
-        return when (reuniones.procesar(id, intento = runAttemptCount)) {
+        return when (reuniones.procesar(id)) {
             ResultadoProcesamiento.TERMINADO -> Result.success()
             ResultadoProcesamiento.REINTENTAR_MAS_TARDE -> Result.retry()
         }

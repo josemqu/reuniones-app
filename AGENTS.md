@@ -4,7 +4,9 @@ App para Android que graba reuniones, las transcribe y resume los puntos más im
 
 ## Estado
 
-Esqueleto de la app (issue #3): pantalla de Lista vacía con el botón Grabar (todavía sin función), tema "Pizarra de oficina" y el módulo Reuniones con sus primeros tests. El diseño de todas las pantallas está en `design/pantallas.html`; los tokens, en `DESIGN.md`.
+App completa de la spec #1. Graba una Reunión con un servicio en primer plano (pantalla apagada, pausa sola durante las llamadas), en Pedazos de 5 minutos para no perder audio si la app se cierra de golpe. Al terminar, WorkManager une los Pedazos, transcribe con ElevenLabs y resume con Claude; sin internet espera y reintenta solo. El usuario puede ponerle nombre a los Hablantes, cambiar el título, compartir el Resumen como texto y borrar la Grabación o la Reunión. Las claves de ElevenLabs y Anthropic se cargan en Ajustes y se guardan cifradas.
+
+Toda la lógica está en el módulo Reuniones (`app.reuniones.reuniones`), probado por su interfaz pública con dobles falsos. Los adaptadores de Android (Room, MediaRecorder, WorkManager, HTTP) son delgados. El diseño de todas las pantallas está en `design/pantallas.html`; los tokens, en `DESIGN.md`.
 
 ## Stack
 

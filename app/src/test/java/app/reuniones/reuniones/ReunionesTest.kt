@@ -163,6 +163,36 @@ class ReunionesTest {
     }
 
     @Test
+    fun siElMicrofonoFallaAlTerminarSeProcesaLoQueQuedoEnDisco() = runTest {
+        val reuniones = reuniones()
+        val iniciada = reuniones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        grabador.enDisco[iniciada.id] = Duration.ofMinutes(9)
+        grabador.fallarAlTerminar = true
+
+        reuniones.terminar()
+
+        assertEquals(null, reuniones.enCurso.value)
+        val terminada = reuniones.reunion(iniciada.id).first()
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, terminada?.estado)
+        assertEquals(Duration.ofMinutes(9), terminada?.duracion)
+        assertEquals(listOf(iniciada.id), cola.programadas)
+    }
+
+    @Test
+    fun siElMicrofonoFallaAlTerminarSinAudioEnDiscoNoQuedaUnaReunionGrabando() = runTest {
+        val reuniones = reuniones()
+        val iniciada = reuniones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        grabador.fallarAlTerminar = true
+
+        reuniones.terminar()
+
+        assertEquals(null, reuniones.enCurso.value)
+        assertEquals(null, reuniones.reunion(iniciada.id).first())
+    }
+
+    @Test
     fun pausarDejaLaReunionPausadaYElTiempoNoAvanza() = runTest {
         val reuniones = reuniones()
         val iniciada = reuniones.iniciar()

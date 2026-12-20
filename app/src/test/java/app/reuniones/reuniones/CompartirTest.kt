@@ -11,6 +11,15 @@ class CompartirTest {
 
     private val zona = ZoneId.of("America/Argentina/Buenos_Aires")
 
+    private val textos = TextosParaCompartir(
+        sinTitulo = "Reunión sin título",
+        temas = "Temas",
+        decisiones = "Decisiones",
+        tareas = "Tareas",
+        pendientes = "Pendientes",
+        parteVacia = { parte -> "No hay $parte en esta Reunión." },
+    )
+
     private fun reunion(titulo: String?) = Reunion(
         id = 1,
         titulo = titulo,
@@ -20,7 +29,7 @@ class CompartirTest {
     )
 
     @Test
-    fun elTextoTieneTituloFechaYLasCuatroPartesConLosNombres() {
+    fun elTextoTieneTituloFechaYLasCuatroPartesEnElOrdenDeLaSpecConLosNombres() {
         val resumen = Resumen(
             titulo = "Obra con Hablante 1",
             temas = listOf("Lo que propuso Hablante 2"),
@@ -29,12 +38,15 @@ class CompartirTest {
             pendientes = listOf("¿Quién paga la membrana?"),
         )
 
-        val texto = textoParaCompartir(reunion("Obra de Hablante 1"), resumen, mapOf(1 to "Carlos", 2 to "Ana"), zona)
+        val texto = textoParaCompartir(reunion("Obra de Hablante 1"), resumen, textos, mapOf(1 to "Carlos", 2 to "Ana"), zona)
 
         assertEquals(
             """
             Obra de Carlos
             viernes 18 de diciembre de 2026 · 10:05 · 47:12
+
+            TEMAS
+            - Lo que propuso Ana
 
             DECISIONES
             - Carlos contrata al plomero
@@ -45,9 +57,6 @@ class CompartirTest {
 
             PENDIENTES
             - ¿Quién paga la membrana?
-
-            TEMAS
-            - Lo que propuso Ana
             """.trimIndent(),
             texto,
         )
@@ -57,12 +66,15 @@ class CompartirTest {
     fun unaParteVaciaDiceQueNoHayNadaYSinTituloDiceReunionSinTitulo() {
         val resumen = Resumen(titulo = "", temas = listOf("La obra"), decisiones = emptyList(), tareas = emptyList(), pendientes = emptyList())
 
-        val texto = textoParaCompartir(reunion(null), resumen, zona = zona)
+        val texto = textoParaCompartir(reunion(null), resumen, textos, zona = zona)
 
         assertEquals(
             """
             Reunión sin título
             viernes 18 de diciembre de 2026 · 10:05 · 47:12
+
+            TEMAS
+            - La obra
 
             DECISIONES
             No hay Decisiones en esta Reunión.
@@ -72,9 +84,6 @@ class CompartirTest {
 
             PENDIENTES
             No hay Pendientes en esta Reunión.
-
-            TEMAS
-            - La obra
             """.trimIndent(),
             texto,
         )

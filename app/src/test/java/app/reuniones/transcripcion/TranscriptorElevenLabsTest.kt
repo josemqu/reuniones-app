@@ -122,6 +122,27 @@ class TranscriptorElevenLabsTest {
     }
 
     @Test
+    fun siSeCortaAMitadDeLaSubidaSeReintentaSinMostrarLaClave() = runTest {
+        grabacion.writeBytes(ByteArray(2 * 1024 * 1024))
+        servidor.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_DURING_REQUEST_BODY))
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.SIN_CONEXION, fallo.tipo)
+        assertTrue(fallo.tipo.reintentable)
+        assertFalse(fallo.stackTraceToString().contains("clave-de-prueba"))
+    }
+
+    @Test
+    fun siSeCortaAMitadDeLaRespuestaSeReintenta() = runTest {
+        servidor.enqueue(
+            MockResponse().setBody(recurso("respuesta.json")).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY),
+        )
+
+        assertEquals(TipoFallo.SIN_CONEXION, fallo().tipo)
+    }
+
+    @Test
     fun sinClaveNoMandaNada() = runTest {
         clave = null
 

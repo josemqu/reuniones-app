@@ -2,6 +2,7 @@ package app.reuniones.datos
 
 import android.content.Context
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded
@@ -25,12 +26,16 @@ import kotlinx.coroutines.flow.Flow
  * Versión 2: error del procesamiento en la Reunión y tablas de la Transcripción.
  * Versión 3: tabla del Resumen, con el título sugerido.
  * Versión 4: tabla de los nombres de los Hablantes.
+ * Versión 5: cuántas veces seguidas falló el servicio al procesar la Reunión.
  */
 @Database(
     entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class BaseDeDatos : RoomDatabase() {
     abstract fun reuniones(): ReunionesDao
@@ -58,6 +63,8 @@ data class ReunionEntidad(
     val errorPaso: String? = null,
     /** Nombre de un valor de TipoFallo, si el procesamiento falló. */
     val errorTipo: String? = null,
+    /** Fallos seguidos del servicio en el paso actual, sin contar la falta de internet. */
+    @ColumnInfo(defaultValue = "0") val fallosSeguidos: Int = 0,
 )
 
 /** Marca que la Reunión ya se transcribió, aunque la Transcripción haya salido vacía. */
@@ -142,21 +149,43 @@ data class TranscripcionConSegmentos(
 )
 
 @Dao
-interface ReunionesDao {
+abstract class ReunionesDao {
     @Query("SELECT * FROM reuniones")
-    fun observarTodas(): Flow<List<ReunionEntidad>>
+    abstract fun observarTodas(): Flow<List<ReunionEntidad>>
 
     @Query("SELECT * FROM reuniones WHERE id = :id")
-    suspend fun buscar(id: Long): ReunionEntidad?
+    abstract suspend fun buscar(id: Long): ReunionEntidad?
 
     @Insert
-    suspend fun insertar(reunion: ReunionEntidad): Long
+    abstract suspend fun insertar(reunion: ReunionEntidad): Long
 
     @Update
-    suspend fun actualizar(reunion: ReunionEntidad)
+    abstract suspend fun actualizar(reunion: ReunionEntidad)
+
+    /** Borra la Reunión con su Transcripción, su Resumen y los nombres de sus Hablantes: todo o nada. */
+    @Transaction
+    open suspend fun borrarConTodo(id: Long) {
+        borrarSegmentos(id)
+        borrarTranscripcion(id)
+        borrarResumen(id)
+        borrarHablantes(id)
+        borrar(id)
+    }
+
+    @Query("DELETE FROM segmentos WHERE reunionId = :id")
+    protected abstract suspend fun borrarSegmentos(id: Long)
+
+    @Query("DELETE FROM transcripciones WHERE reunionId = :id")
+    protected abstract suspend fun borrarTranscripcion(id: Long)
+
+    @Query("DELETE FROM resumenes WHERE reunionId = :id")
+    protected abstract suspend fun borrarResumen(id: Long)
+
+    @Query("DELETE FROM hablantes WHERE reunionId = :id")
+    protected abstract suspend fun borrarHablantes(id: Long)
 
     @Query("DELETE FROM reuniones WHERE id = :id")
-    suspend fun borrar(id: Long)
+    protected abstract suspend fun borrar(id: Long)
 }
 
 @Dao

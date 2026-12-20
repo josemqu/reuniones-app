@@ -13,6 +13,11 @@ data class Reunion(
     val rutaGrabacion: String? = null,
     /** Qué falló al procesarla. Solo cuando el estado es [EstadoReunion.CON_ERROR]. */
     val error: ErrorProcesamiento? = null,
+    /**
+     * Cuántas veces seguidas falló el servicio en el paso actual (sin contar la falta de internet).
+     * Al llegar a [Reuniones.INTENTOS_AUTOMATICOS], la Reunión queda con error.
+     */
+    val fallosSeguidos: Int = 0,
 )
 
 /** Los pasos del procesamiento, en orden. Cada uno guarda su resultado antes de seguir. */

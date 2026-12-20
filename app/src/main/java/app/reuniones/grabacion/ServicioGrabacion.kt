@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import app.reuniones.MainActivity
 import app.reuniones.R
 import app.reuniones.ReunionesApp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +42,10 @@ class ServicioGrabacion : Service() {
     private val reuniones by lazy { (application as ReunionesApp).reuniones }
     private var observarNotificacion: Job? = null
     private var vigilarDuracion: Job? = null
+
+    /** Llegó Terminar: si Iniciar todavía no terminó de abrir el micrófono, no registra nada más. */
+    private var terminando = false
+    private var destruido = false
     private val llamadas by lazy {
         DetectorDeLlamadas(
             this,
@@ -71,12 +76,18 @@ class ServicioGrabacion : Service() {
             notificacion(reuniones.enCurso.value, porLlamada = false),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
         )
+        terminando = false
         scope.launch {
             try {
                 reuniones.iniciar()
+                // Terminar pudo llegar mientras se abría el micrófono, o el servicio pudo
+                // destruirse: no se registra nada que después nadie desregistre.
+                if (terminando || destruido) return@launch
                 llamadas.empezar()
                 actualizarNotificacion()
                 avisarSiSigueGrabando()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "No se pudo empezar la Grabación", e)
                 Toast.makeText(this@ServicioGrabacion, R.string.grabacion_no_empezo, Toast.LENGTH_LONG).show()
@@ -86,11 +97,18 @@ class ServicioGrabacion : Service() {
     }
 
     private fun terminar() {
+        terminando = true
         scope.launch {
             try {
                 reuniones.terminar()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No se tumba la app: lo grabado queda en disco y se recupera al abrirla.
+                Log.e(TAG, "No se pudo terminar la Grabación", e)
+                Toast.makeText(this@ServicioGrabacion, R.string.grabacion_no_termino, Toast.LENGTH_LONG).show()
             } finally {
-                detener()
+                if (!destruido) detener()
             }
         }
     }
@@ -148,6 +166,7 @@ class ServicioGrabacion : Service() {
     }
 
     override fun onDestroy() {
+        destruido = true
         llamadas.terminar()
         scope.cancel()
         super.onDestroy()
