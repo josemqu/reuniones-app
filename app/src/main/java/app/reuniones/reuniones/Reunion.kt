@@ -11,7 +11,26 @@ data class Reunion(
     val estado: EstadoReunion,
     /** Dónde quedó la Grabación. Vacío mientras graba o si se borró. */
     val rutaGrabacion: String? = null,
+    /** Qué falló al procesarla. Solo cuando el estado es [EstadoReunion.CON_ERROR]. */
+    val error: ErrorProcesamiento? = null,
 )
+
+/** Los pasos del procesamiento, en orden. Cada uno guarda su resultado antes de seguir. */
+enum class PasoProcesamiento {
+    TRANSCRIBIR,
+}
+
+/** En qué paso falló el procesamiento y por qué. */
+data class ErrorProcesamiento(val paso: PasoProcesamiento, val tipo: TipoFallo)
+
+/** Qué tiene que hacer quien corre el procesamiento después de [Reuniones.procesar]. */
+enum class ResultadoProcesamiento {
+    /** No hay más que hacer: la Reunión quedó lista, con error, o ya no existe. */
+    TERMINADO,
+
+    /** Falló algo pasajero (red, límite, servidor). Hay que volver a llamar más tarde. */
+    REINTENTAR_MAS_TARDE,
+}
 
 enum class EstadoReunion {
     GRABANDO,

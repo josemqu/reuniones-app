@@ -1,0 +1,48 @@
+package app.reuniones.reuniones
+
+import java.time.Duration
+
+/** Lo que dijo un Hablante sin que hable otro en el medio. [hablante] empieza en 1 ("Hablante 1"). */
+data class Segmento(
+    val hablante: Int,
+    val inicio: Duration,
+    val fin: Duration,
+    val texto: String,
+)
+
+/** Pasa una Grabación a texto separado por Hablante. La implementación usa ElevenLabs. */
+interface Transcriptor {
+    /**
+     * Devuelve los segmentos de la Transcripción, en orden. Vacío si no se detectó voz.
+     * @throws FalloDeServicio si el servicio no pudo transcribir.
+     */
+    suspend fun transcribir(rutaGrabacion: String): List<Segmento>
+}
+
+/** Por qué falló un servicio externo (ElevenLabs o Anthropic). */
+enum class TipoFallo(val reintentable: Boolean) {
+    FALTA_CLAVE(reintentable = false),
+    CLAVE_INVALIDA(reintentable = false),
+    LIMITE_DE_USO(reintentable = true),
+    SERVIDOR(reintentable = true),
+    SIN_CONEXION(reintentable = true),
+
+    /** El servicio rechazó el pedido (por ejemplo, un archivo que no entiende). Reintentar no sirve. */
+    RECHAZADO(reintentable = false),
+
+    /** La Reunión no tiene Grabación para mandar. */
+    SIN_GRABACION(reintentable = false),
+}
+
+/** Un servicio externo no pudo hacer su parte. El mensaje nunca incluye la clave. */
+class FalloDeServicio(val tipo: TipoFallo, mensaje: String, causa: Throwable? = null) : Exception(mensaje, causa)
+
+/**
+ * La Transcripción como texto: una línea por segmento, "[0:12:05] Hablante 2: texto".
+ * Es el formato que recibe el Resumidor.
+ */
+fun textoTranscripcion(segmentos: List<Segmento>): String =
+    segmentos.joinToString("\n") { s ->
+        val total = s.inicio.seconds
+        "[%d:%02d:%02d] Hablante %d: %s".format(total / 3600, (total % 3600) / 60, total % 60, s.hablante, s.texto)
+    }

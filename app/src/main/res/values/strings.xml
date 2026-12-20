@@ -52,4 +52,8 @@
     <string name="pausar">Pausar</string>
     <string name="reproductor_tiempo">%1$s / %2$s</string>
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
+
+    <!-- Procesamiento -->
+    <string name="canal_procesamiento">Procesamiento</string>
+    <string name="notificacion_procesando">Procesando una Reunión</string>
 </resources>

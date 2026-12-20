@@ -12,9 +12,11 @@ class ReunionesTest {
 
     private val reloj = RelojFalso(Instant.parse("2026-12-18T10:05:00Z"))
     private val grabador = GrabadorFalso()
+    private val transcriptor = TranscriptorFalso()
+    private val cola = ColaFalsa()
 
     private fun reuniones(iniciales: List<Reunion> = emptyList()) =
-        Reuniones(RepositorioEnMemoria(iniciales), grabador, reloj)
+        Reuniones(RepositorioEnMemoria(iniciales), grabador, reloj, transcriptor, cola)
 
     @Test
     fun alEmpezarNoHayReuniones() = runTest {
