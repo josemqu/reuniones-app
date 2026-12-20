@@ -324,6 +324,15 @@ class Reuniones(
     }
 
     /**
+     * Al volver de Ajustes: si la Reunión falló por falta de clave, la vuelve a procesar.
+     * Sin clave solo se ofrece «Ir a Ajustes», así que el usuario no tiene botón para reintentar.
+     */
+    suspend fun reintentarSiFaltabaLaClave(id: Long) {
+        val reunion = repositorio.buscar(id) ?: return
+        if (reunion.error?.tipo == TipoFallo.FALTA_CLAVE) reintentar(id)
+    }
+
+    /**
      * Cambia una Reunión solo si todavía existe (pudo borrarse mientras se procesaba).
      * Leer, cambiar y guardar pasa sin que otro cambio se meta en el medio.
      */
