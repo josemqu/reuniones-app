@@ -23,6 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
+import app.reuniones.claves.Proveedor
 import app.reuniones.reuniones.Reunion
 import app.reuniones.ui.Garabato
 import app.reuniones.ui.theme.Pizarra
@@ -45,26 +47,32 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ListaScreen(reuniones: List<Reunion>) {
+fun ListaScreen(
+    reuniones: List<Reunion>,
+    clavesFaltantes: List<Proveedor> = emptyList(),
+    onAjustes: () -> Unit = {},
+) {
     val colores = Pizarra.colores
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val grabarPronto = stringResource(R.string.grabar_pronto)
-    val ajustesPronto = stringResource(R.string.ajustes_pronto)
 
     Scaffold(
         containerColor = colores.fondo,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
+            Column {
             TopAppBar(
                 title = { Text(stringResource(R.string.lista_titulo), style = MaterialTheme.typography.titleLarge) },
                 actions = {
-                    IconButton(onClick = { scope.launch { snackbar.showSnackbar(ajustesPronto) } }) {
+                    IconButton(onClick = onAjustes) {
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.ajustes))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colores.fondo),
             )
+            AvisoClaves(clavesFaltantes, onAjustes)
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -97,6 +105,25 @@ fun ListaScreen(reuniones: List<Reunion>) {
             }
         }
     }
+}
+
+@Composable
+private fun AvisoClaves(faltantes: List<Proveedor>, onAjustes: () -> Unit) {
+    if (faltantes.isEmpty()) return
+    val colores = Pizarra.colores
+    val texto = if (faltantes.size == 1) {
+        val nombre = if (faltantes.first() == Proveedor.ELEVENLABS) "ElevenLabs" else "Anthropic"
+        stringResource(R.string.aviso_clave_falta_una, nombre)
+    } else {
+        stringResource(R.string.aviso_claves_faltan)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text(texto, style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = onAjustes, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.ir_a_ajustes))
+        }
+    }
+    HorizontalDivider(color = colores.divisor)
 }
 
 @Composable
