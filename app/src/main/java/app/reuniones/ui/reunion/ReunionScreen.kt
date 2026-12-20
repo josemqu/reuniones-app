@@ -56,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.ErrorProcesamiento
+import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.Resumen
@@ -104,6 +105,7 @@ fun ReunionScreen(
     transcripcion: List<Segmento>?,
     resumen: Resumen?,
     nombres: Map<Int, String> = emptyMap(),
+    estadisticas: Estadisticas = Estadisticas(),
     onVolver: () -> Unit,
     onCambiarTitulo: (String) -> Unit = {},
     onNombrarHablante: (hablante: Int, nombre: String) -> Unit = { _, _ -> },
@@ -228,6 +230,7 @@ fun ReunionScreen(
                 }
                 items(transcripcion) { FilaSegmento(it, nombres[it.hablante], onNombrar = { nombrando = it.hablante }) }
             }
+            item { SeccionEstadisticas(estadisticas) }
         }
     }
 

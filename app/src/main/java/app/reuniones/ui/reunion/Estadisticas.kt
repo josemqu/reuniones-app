@@ -1,0 +1,112 @@
+package app.reuniones.ui.reunion
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import app.reuniones.R
+import app.reuniones.reuniones.Estadisticas
+import app.reuniones.ui.formatoDolares
+import app.reuniones.ui.formatoMinutos
+import app.reuniones.ui.theme.Pizarra
+
+/**
+ * La sección plegable de estadísticas, al final de la pantalla de la Reunión. Empieza plegada
+ * para no tapar el Resumen. Cada servicio es una fila con su uso y sus dólares estimados.
+ */
+@Composable
+fun SeccionEstadisticas(estadisticas: Estadisticas) {
+    val colores = Pizarra.colores
+    var abierta by rememberSaveable { mutableStateOf(false) }
+    val giro by animateFloatAsState(if (abierta) 180f else 0f, label = "flecha")
+    val estado = stringResource(if (abierta) R.string.estadisticas_abiertas else R.string.estadisticas_plegadas)
+    Column {
+        Spacer(Modifier.height(32.dp))
+        HorizontalDivider(color = colores.divisor)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { abierta = !abierta }
+                .semantics { stateDescription = estado },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.estadisticas_titulo).uppercase(),
+                style = MaterialTheme.typography.titleSmall,
+                color = colores.tinta2,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = colores.tinta2, modifier = Modifier.rotate(giro))
+        }
+        AnimatedVisibility(visible = abierta) {
+            Column {
+                FilaCosto(
+                    servicio = stringResource(R.string.estadisticas_elevenlabs),
+                    uso = estadisticas.elevenLabs?.let { stringResource(R.string.estadisticas_minutos, formatoMinutos(it.minutos)) },
+                    dolares = estadisticas.elevenLabs?.dolares,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.estadisticas_nota),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.tinta2,
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+/** Un servicio: su nombre y su uso a la izquierda, los dólares estimados a la derecha. Sin [uso], "Sin datos". */
+@Composable
+private fun FilaCosto(servicio: String, uso: String?, dolares: Double?) {
+    val colores = Pizarra.colores
+    Column {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(servicio, style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
+                Text(
+                    uso ?: stringResource(R.string.estadisticas_sin_datos),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.tinta2,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            if (dolares != null) {
+                Text(
+                    stringResource(R.string.estadisticas_dolares, formatoDolares(dolares)),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colores.tinta,
+                )
+            }
+        }
+        HorizontalDivider(color = colores.divisor)
+    }
+}

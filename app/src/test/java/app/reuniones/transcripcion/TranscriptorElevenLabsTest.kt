@@ -67,7 +67,7 @@ class TranscriptorElevenLabsTest {
     fun separaLaRespuestaRealPorHablante() = runTest {
         servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
 
-        val segmentos = transcriptor().transcribir(grabacion.path)
+        val segmentos = transcriptor().transcribir(grabacion.path).segmentos
 
         // transcripcion.txt es lo que armó el script de prueba con la misma respuesta.
         assertEquals(recurso("transcripcion.txt").trim(), textoTranscripcion(segmentos))
@@ -78,7 +78,25 @@ class TranscriptorElevenLabsTest {
     fun unaGrabacionSinPalabrasDaUnaTranscripcionVacia() = runTest {
         servidor.enqueue(MockResponse().setBody("""{"language_code":"spa","text":"","words":[]}"""))
 
-        assertTrue(transcriptor().transcribir(grabacion.path).isEmpty())
+        assertTrue(transcriptor().transcribir(grabacion.path).segmentos.isEmpty())
+    }
+
+    @Test
+    fun informaLosSegundosDeAudioQueSeMandaron() = runTest {
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
+
+        assertEquals(47.421375, transcriptor().transcribir(grabacion.path).segundosAudio, 0.0)
+    }
+
+    @Test
+    fun siLaRespuestaNoTraeLaDuracionUsaElFinDeLaUltimaPalabra() = runTest {
+        servidor.enqueue(
+            MockResponse().setBody(
+                """{"text":"Hola","words":[{"text":"Hola","start":0.5,"end":12.25,"type":"word","speaker_id":"speaker_0"}]}""",
+            ),
+        )
+
+        assertEquals(12.25, transcriptor().transcribir(grabacion.path).segundosAudio, 0.0)
     }
 
     @Test

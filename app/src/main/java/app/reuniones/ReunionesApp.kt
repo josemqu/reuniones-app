@@ -20,7 +20,7 @@ class ReunionesApp : Application() {
     val reuniones: Reuniones by lazy {
         val base = BaseDeDatos.abrir(this)
         Reuniones(
-            repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes(), base.hablantes()),
+            repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes(), base.hablantes(), base.costos()),
             grabador = GrabadorMediaRecorder(this),
             reloj = RelojDelSistema,
             transcriptor = TranscriptorElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }),

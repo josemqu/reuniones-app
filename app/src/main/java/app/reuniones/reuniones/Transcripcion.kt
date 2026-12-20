@@ -16,8 +16,11 @@ interface Transcriptor {
      * Devuelve los segmentos de la Transcripción, en orden. Vacío si no se detectó voz.
      * @throws FalloDeServicio si el servicio no pudo transcribir.
      */
-    suspend fun transcribir(rutaGrabacion: String): List<Segmento>
+    suspend fun transcribir(rutaGrabacion: String): Transcrita
 }
+
+/** Lo que devuelve el [Transcriptor]: los segmentos y cuántos segundos de audio se mandaron (el uso que cobra ElevenLabs). */
+data class Transcrita(val segmentos: List<Segmento>, val segundosAudio: Double)
 
 /** Por qué falló un servicio externo (ElevenLabs o Anthropic). */
 enum class TipoFallo(val reintentable: Boolean) {
@@ -37,8 +40,16 @@ enum class TipoFallo(val reintentable: Boolean) {
     AUDIO_MUY_GRANDE(reintentable = false),
 }
 
-/** Un servicio externo no pudo hacer su parte. El mensaje nunca incluye la clave. */
-class FalloDeServicio(val tipo: TipoFallo, mensaje: String, causa: Throwable? = null) : Exception(mensaje, causa)
+/**
+ * Un servicio externo no pudo hacer su parte. El mensaje nunca incluye la clave.
+ * [costo] es el uso que el servicio igual informó (y cobró), si lo informó.
+ */
+class FalloDeServicio(
+    val tipo: TipoFallo,
+    mensaje: String,
+    causa: Throwable? = null,
+    val costo: Costo? = null,
+) : Exception(mensaje, causa)
 
 /**
  * La Transcripción como texto: una línea por segmento, "[0:12:05] Hablante 2: texto".
