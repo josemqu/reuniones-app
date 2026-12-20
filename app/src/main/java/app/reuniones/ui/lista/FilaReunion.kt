@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -66,15 +67,16 @@ internal fun FilaReunion(
             Modifier.fillMaxWidth().heightIn(min = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 72.dp)
                 .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 12.dp),
         ) {
-            // Arriba: título y metadatos a la izquierda, el chip de estado a la derecha. Lo demás usa todo el ancho.
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
+            // Arriba, en una línea: el título toma lo que queda y los datos de tiempo van a la derecha.
+            Row {
+                Text(
                     reunion.titulo ?: stringResource(R.string.reunion_sin_titulo),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).alignByBaseline(),
                 )
+                Spacer(Modifier.width(12.dp))
                 Text(
                     when {
                         grabando -> stringResource(R.string.lista_meta_grabando, hora)
@@ -84,13 +86,16 @@ internal fun FilaReunion(
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colores.tinta2,
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
                 )
-                }
-                if (grabando) {
-                    ChipGrabando(tiempoGrabado, Modifier.padding(start = 12.dp))
-                } else {
-                    ChipEstado(reunion.estado, Modifier.padding(start = 12.dp))
-                }
+            }
+            // El chip de estado ocupa la línea de las cuentas: mientras se graba o se procesa todavía no hay Resumen.
+            // Con error no hay chip: la línea roja del error, con su ícono, ya lo dice.
+            if (grabando) {
+                ChipGrabando(tiempoGrabado, Modifier.padding(top = 6.dp))
+            } else if (reunion.estado != EstadoReunion.CON_ERROR) {
+                ChipEstado(reunion.estado, Modifier.padding(top = 6.dp))
             }
             fila.cuentas?.let { Cuentas(it) }
             if (fila.sinVoz) {
@@ -102,6 +107,8 @@ internal fun FilaReunion(
             val error = reunion.error
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (error != null) {
+                    Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = colores.pendientes, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         detalleError(error),
                         style = MaterialTheme.typography.bodyMedium,

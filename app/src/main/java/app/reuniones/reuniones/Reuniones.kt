@@ -230,6 +230,15 @@ class Reuniones(
             Estadisticas.de(costo, transcripcion, nombres)
         }
 
+    /** Lo que se gastó en cada servicio sumando todas las Reuniones. Se actualiza solo. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun estadisticasGlobales(): Flow<EstadisticasGlobales> = lista().flatMapLatest { todas ->
+        if (todas.isEmpty()) return@flatMapLatest flowOf(EstadisticasGlobales())
+        combine(todas.map { reunion -> repositorio.observarCosto(reunion.id).map { reunion to it } }) {
+            EstadisticasGlobales.de(it.toList())
+        }
+    }
+
     /** Las Reuniones con lo que muestra la Lista (cuentas, Hablantes, Costo), de la más nueva a la más vieja. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun filas(): Flow<List<FilaDeLista>> = lista().flatMapLatest { todas ->

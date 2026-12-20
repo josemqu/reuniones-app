@@ -37,7 +37,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +88,9 @@ fun ListaScreen(
     val buscando = busqueda.isNotBlank()
     val encontradas = remember(filas, busqueda) { filas.buscar(busqueda) }
     val grupos = remember(encontradas) { encontradas.agruparPorFecha(Instant.now(), ZoneId.systemDefault()) }
+    // Lo que el usuario abrió o plegó a mano. Sin tocar, solo está abierto el grupo más reciente con Reuniones.
+    var plegado by rememberSaveable(stateSaver = GruposTocados) { mutableStateOf(emptyMap<GrupoDeFecha, Boolean>()) }
+    val masReciente = grupos.firstOrNull()?.grupo
 
     Scaffold(
         containerColor = colores.fondo,
@@ -153,8 +165,17 @@ fun ListaScreen(
                     }
                 }
                 grupos.forEach { grupo ->
-                    item(key = "grupo-${grupo.grupo}") { EtiquetaDeGrupo(grupo.grupo) }
-                    items(grupo.filas, key = { it.reunion.id }) { fila ->
+                    // Mientras se busca, todos abiertos: si no, un resultado podría quedar escondido.
+                    val abierto = buscando || !(plegado[grupo.grupo] ?: (grupo.grupo != masReciente))
+                    item(key = "grupo-${grupo.grupo}") {
+                        EtiquetaDeGrupo(
+                            grupo.grupo,
+                            abierto = abierto,
+                            cantidad = grupo.filas.size,
+                            onTocar = if (buscando) null else ({ plegado = plegado + (grupo.grupo to abierto) }),
+                        )
+                    }
+                    if (abierto) items(grupo.filas, key = { it.reunion.id }) { fila ->
                         FilaReunion(
                             fila,
                             tiempoGrabado = tiempoGrabado,
@@ -171,11 +192,32 @@ fun ListaScreen(
 }
 
 
+/** Guarda qué grupos tocó el usuario (plegado o no), para que sobreviva a girar la pantalla. */
+private val GruposTocados = Saver<Map<GrupoDeFecha, Boolean>, ArrayList<String>>(
+    save = { tocados -> ArrayList(tocados.map { (grupo, plegado) -> "${grupo.name}=$plegado" }) },
+    restore = { guardado -> guardado.associate { GrupoDeFecha.valueOf(it.substringBefore('=')) to it.substringAfter('=').toBoolean() } },
+)
+
+/**
+ * La etiqueta de un grupo (Hoy, Esta semana, Antes). Tocarla abre o pliega el grupo; plegado, dice cuántas
+ * Reuniones tiene. Sin [onTocar] (mientras se busca) no se puede plegar y no muestra la flecha.
+ */
 @Composable
-private fun EtiquetaDeGrupo(grupo: GrupoDeFecha) {
+private fun EtiquetaDeGrupo(grupo: GrupoDeFecha, abierto: Boolean, cantidad: Int, onTocar: (() -> Unit)?) {
     val colores = Pizarra.colores
+    val giro by animateFloatAsState(if (abierto) 0f else -90f, label = "flecha")
+    val estado = stringResource(if (abierto) R.string.grupo_abierto else R.string.grupo_plegado)
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth()
+            .then(
+                if (onTocar != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onTocar).semantics { stateDescription = estado }
+                } else {
+                    Modifier
+                },
+            )
+            .heightIn(min = 48.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -187,10 +229,14 @@ private fun EtiquetaDeGrupo(grupo: GrupoDeFecha) {
                     GrupoDeFecha.ESTA_SEMANA -> R.string.grupo_esta_semana
                     GrupoDeFecha.ANTES -> R.string.grupo_antes
                 },
-            ).uppercase(),
+            ).uppercase() + if (abierto) "" else " · " + pluralStringResource(R.plurals.grupo_cantidad, cantidad, cantidad),
             style = MaterialTheme.typography.labelMedium,
             color = colores.tinta2,
+            modifier = Modifier.weight(1f),
         )
+        if (onTocar != null) {
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = colores.tinta2, modifier = Modifier.rotate(giro))
+        }
     }
 }
 

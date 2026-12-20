@@ -103,5 +103,35 @@ private fun tiempoPorHablante(transcripcion: List<Segmento>?, nombres: Map<Int, 
         .map { (hablante, s) -> TiempoHablante(nombreHablante(hablante, nombres), s / total * 100) }
 }
 
+/**
+ * Lo que se gastó en todas las Reuniones juntas. Cada servicio vacío (null) es "sin datos" en todas.
+ * [reunionesSinDatos]: Reuniones terminadas sin ningún dato de Costo (las de antes de las estadísticas). No suman.
+ */
+data class EstadisticasGlobales(
+    val elevenLabs: CostoElevenLabs? = null,
+    val claude: CostoClaude? = null,
+    val reunionesSinDatos: Int = 0,
+) {
+    /** La suma de los servicios con datos. Vacío si ninguno tiene datos. */
+    val totalDolares: Double? =
+        if (elevenLabs == null && claude == null) null else (elevenLabs?.dolares ?: 0.0) + (claude?.dolares ?: 0.0)
+
+    companion object {
+        /** Suma las estadísticas de cada Reunión con su Costo guardado (null: sin datos). */
+        internal fun de(reuniones: List<Pair<Reunion, Costo?>>): EstadisticasGlobales {
+            val todas = reuniones.map { (_, costo) -> Estadisticas.de(costo) }
+            return EstadisticasGlobales(
+                elevenLabs = todas.mapNotNull { it.elevenLabs }.reduceOrNull { a, b ->
+                    CostoElevenLabs(a.minutos + b.minutos, a.dolares + b.dolares)
+                },
+                claude = todas.mapNotNull { it.claude }.reduceOrNull { a, b ->
+                    CostoClaude(a.tokensEntrada + b.tokensEntrada, a.tokensSalida + b.tokensSalida, a.dolares + b.dolares)
+                },
+                reunionesSinDatos = reuniones.count { (reunion, costo) -> costo == null && reunion.estado == EstadoReunion.LISTA },
+            )
+        }
+    }
+}
+
 /** El Costo de ElevenLabs: minutos de audio enviados y dólares estimados. */
 data class CostoElevenLabs(val minutos: Double, val dolares: Double)

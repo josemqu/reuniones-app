@@ -35,6 +35,7 @@ import app.reuniones.grabacion.ServicioGrabacion
 import app.reuniones.reuniones.EstadoPermiso
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.Estadisticas
+import app.reuniones.reuniones.EstadisticasGlobales
 import app.reuniones.reuniones.Reuniones
 import app.reuniones.ui.DescartarDialog
 import app.reuniones.ui.ajustes.AjustesScreen
@@ -238,8 +239,10 @@ private fun AppReuniones(
 
     when {
         enAjustes -> {
+            val estadisticasGlobales by remember { reuniones.estadisticasGlobales() }.collectAsState(initial = EstadisticasGlobales())
             AjustesScreen(
                 ajustes = ajustes,
+                estadisticas = estadisticasGlobales,
                 tema = tema,
                 onTema = onTema,
                 onVolver = {
