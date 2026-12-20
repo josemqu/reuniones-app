@@ -16,6 +16,33 @@ class RelojFalso(private var instante: Instant) : Reloj {
     }
 }
 
+/** Transcriptor que no llama a ElevenLabs: devuelve lo que el test le pide, o falla. */
+class TranscriptorFalso : Transcriptor {
+    var segmentos: List<Segmento> = listOf(Segmento(1, Duration.ZERO, Duration.ofSeconds(4), "Bueno, arranquemos."))
+    var falla: TipoFallo? = null
+    val transcritas = mutableListOf<String>()
+
+    /** Se llama mientras "transcribe", para mirar cómo se ve la Reunión en ese momento. */
+    var durante: suspend () -> Unit = {}
+
+    override suspend fun transcribir(rutaGrabacion: String): List<Segmento> {
+        transcritas += rutaGrabacion
+        durante()
+        falla?.let { throw FalloDeServicio(it, "falla de prueba") }
+        return segmentos
+    }
+}
+
+/** Cola que anota qué Reuniones se mandaron a procesar, en vez de usar WorkManager. */
+class ColaFalsa : ColaDeProcesamiento {
+    val programadas = mutableListOf<Long>()
+    val reprogramadas = mutableListOf<Long>()
+
+    override fun programar(reunionId: Long, deNuevo: Boolean) {
+        if (deNuevo) reprogramadas += reunionId else programadas += reunionId
+    }
+}
+
 /** Grabador que no toca el micrófono: anota qué Reunión graba y qué Grabaciones se borraron. */
 class GrabadorFalso : Grabador {
     var grabandoReunion: Long? = null

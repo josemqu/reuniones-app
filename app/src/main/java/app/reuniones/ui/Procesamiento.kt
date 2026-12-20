@@ -1,0 +1,88 @@
+package app.reuniones.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.reuniones.R
+import app.reuniones.reuniones.ErrorProcesamiento
+import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.PasoProcesamiento
+import app.reuniones.reuniones.TipoFallo
+import app.reuniones.ui.theme.Pizarra
+
+/** Estados en los que la app está trabajando en la Reunión y se muestra una barra de progreso. */
+fun EstadoReunion.procesando(): Boolean =
+    this == EstadoReunion.ESPERANDO_PROCESAMIENTO ||
+        this == EstadoReunion.TRANSCRIBIENDO ||
+        this == EstadoReunion.RESUMIENDO
+
+/** El servicio que hace cada paso. Sirve para los mensajes de error. */
+fun PasoProcesamiento.servicio(): String = when (this) {
+    PasoProcesamiento.TRANSCRIBIR -> "ElevenLabs"
+}
+
+/** El error se arregla en Ajustes (clave faltante o inválida). */
+fun ErrorProcesamiento.esDeClave(): Boolean =
+    tipo == TipoFallo.FALTA_CLAVE || tipo == TipoFallo.CLAVE_INVALIDA
+
+/** "No se pudo transcribir". */
+@Composable
+fun tituloError(error: ErrorProcesamiento): String = when (error.paso) {
+    PasoProcesamiento.TRANSCRIBIR -> stringResource(R.string.error_transcribir)
+}
+
+/** "La clave de ElevenLabs no es válida." */
+@Composable
+fun detalleError(error: ErrorProcesamiento): String {
+    val servicio = error.paso.servicio()
+    return when (error.tipo) {
+        TipoFallo.FALTA_CLAVE -> stringResource(R.string.error_falta_clave, servicio)
+        TipoFallo.CLAVE_INVALIDA -> stringResource(R.string.error_clave_invalida, servicio)
+        TipoFallo.LIMITE_DE_USO -> stringResource(R.string.error_limite, servicio)
+        TipoFallo.SERVIDOR -> stringResource(R.string.error_servidor, servicio)
+        TipoFallo.SIN_CONEXION -> stringResource(R.string.error_sin_conexion, servicio)
+        TipoFallo.RECHAZADO -> stringResource(R.string.error_rechazado, servicio)
+        TipoFallo.SIN_GRABACION -> stringResource(R.string.error_sin_grabacion)
+    }
+}
+
+/** Chip de estado: 28 dp, radio 8, ícono de 16 dp. Con error: fondo error-container y texto rojo. */
+@Composable
+fun ChipEstado(estado: EstadoReunion, modifier: Modifier = Modifier) {
+    val colores = Pizarra.colores
+    val (icono, texto) = when (estado) {
+        EstadoReunion.ESPERANDO_PROCESAMIENTO -> R.drawable.ic_cloud_off to R.string.estado_esperando_internet
+        EstadoReunion.TRANSCRIBIENDO -> R.drawable.ic_graphic_eq to R.string.estado_transcribiendo
+        EstadoReunion.RESUMIENDO -> R.drawable.ic_graphic_eq to R.string.estado_resumiendo
+        EstadoReunion.CON_ERROR -> R.drawable.ic_error to R.string.estado_con_error
+        else -> return
+    }
+    val conError = estado == EstadoReunion.CON_ERROR
+    val fondo = if (conError) MaterialTheme.colorScheme.errorContainer else colores.chip
+    val tinta = if (conError) colores.pendientes else colores.tinta
+    Row(
+        modifier
+            .height(28.dp)
+            .background(fondo, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(painterResource(icono), contentDescription = null, tint = tinta, modifier = Modifier.size(16.dp))
+        Text(stringResource(texto), color = tinta, style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp))
+    }
+}

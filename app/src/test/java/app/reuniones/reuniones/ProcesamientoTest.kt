@@ -1,0 +1,205 @@
+package app.reuniones.reuniones
+
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Lo que pasa con una Reunión después de terminar la Grabación: Transcripción, errores y reintentos. */
+class ProcesamientoTest {
+
+    private val reloj = RelojFalso(Instant.parse("2026-12-18T10:05:00Z"))
+    private val grabador = GrabadorFalso()
+    private val transcriptor = TranscriptorFalso()
+    private val cola = ColaFalsa()
+    private val reuniones = Reuniones(RepositorioEnMemoria(), grabador, reloj, transcriptor, cola)
+
+    private suspend fun grabada(duracion: Duration = Duration.ofMinutes(10)): Reunion {
+        val reunion = reuniones.iniciar()
+        reloj.avanzar(duracion)
+        reuniones.terminar()
+        return reunion
+    }
+
+    private suspend fun estado(id: Long) = reuniones.reunion(id).first()?.estado
+
+    @Test
+    fun alTerminarLaGrabacionSeMandaAProcesar() = runTest {
+        val reunion = grabada()
+
+        assertEquals(listOf(reunion.id), cola.programadas)
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, estado(reunion.id))
+    }
+
+    @Test
+    fun unaGrabacionCortaNoSeProcesaHastaQueSeConserva() = runTest {
+        val corta = grabada(Duration.ofSeconds(10))
+        assertTrue(cola.programadas.isEmpty())
+
+        reuniones.conservar(corta.id)
+
+        assertEquals(listOf(corta.id), cola.programadas)
+    }
+
+    @Test
+    fun unaGrabacionCortaDescartadaNoSeProcesa() = runTest {
+        val corta = grabada(Duration.ofSeconds(10))
+
+        reuniones.descartar(corta.id)
+
+        assertTrue(cola.programadas.isEmpty())
+    }
+
+    @Test
+    fun procesarTranscribeLaGrabacionYDejaLaReunionLista() = runTest {
+        val reunion = grabada()
+        transcriptor.segmentos = listOf(
+            Segmento(1, Duration.ZERO, Duration.ofSeconds(5), "Bueno, arranquemos."),
+            Segmento(2, Duration.ofSeconds(6), Duration.ofSeconds(9), "Dale."),
+        )
+
+        val resultado = reuniones.procesar(reunion.id)
+
+        assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
+        assertEquals(EstadoReunion.LISTA, estado(reunion.id))
+        assertEquals(listOf("grabaciones/${reunion.id}/grabacion.m4a"), transcriptor.transcritas)
+        assertEquals(transcriptor.segmentos, reuniones.transcripcion(reunion.id).first())
+    }
+
+    @Test
+    fun mientrasTranscribeLaReunionEstaTranscribiendo() = runTest {
+        val reunion = grabada()
+        var visto: EstadoReunion? = null
+        transcriptor.durante = { visto = estado(reunion.id) }
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(EstadoReunion.TRANSCRIBIENDO, visto)
+    }
+
+    @Test
+    fun antesDeProcesarNoHayTranscripcion() = runTest {
+        val reunion = grabada()
+
+        assertEquals(null, reuniones.transcripcion(reunion.id).first())
+    }
+
+    @Test
+    fun unaTranscripcionVaciaDejaLaReunionListaSinSegmentos() = runTest {
+        val reunion = grabada()
+        transcriptor.segmentos = emptyList()
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(EstadoReunion.LISTA, estado(reunion.id))
+        assertEquals(emptyList<Segmento>(), reuniones.transcripcion(reunion.id).first())
+    }
+
+    @Test
+    fun unFalloPasajeroVuelveAEsperarParaReintentarSolo() = runTest {
+        val reunion = grabada()
+        transcriptor.falla = TipoFallo.SERVIDOR
+
+        val resultado = reuniones.procesar(reunion.id, intento = 0)
+
+        assertEquals(ResultadoProcesamiento.REINTENTAR_MAS_TARDE, resultado)
+        val ahora = reuniones.reunion(reunion.id).first()!!
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, ahora.estado)
+        assertEquals(null, ahora.error)
+    }
+
+    @Test
+    fun siSigueFallandoQuedaConErrorParaReintentarAMano() = runTest {
+        val reunion = grabada()
+        transcriptor.falla = TipoFallo.SERVIDOR
+
+        val resultado = reuniones.procesar(reunion.id, intento = Reuniones.INTENTOS_AUTOMATICOS - 1)
+
+        assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
+        val ahora = reuniones.reunion(reunion.id).first()!!
+        assertEquals(EstadoReunion.CON_ERROR, ahora.estado)
+        assertEquals(ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, TipoFallo.SERVIDOR), ahora.error)
+    }
+
+    @Test
+    fun unaClaveInvalidaQuedaConErrorSinReintentarSola() = runTest {
+        val reunion = grabada()
+        transcriptor.falla = TipoFallo.CLAVE_INVALIDA
+
+        val resultado = reuniones.procesar(reunion.id, intento = 0)
+
+        assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
+        val ahora = reuniones.reunion(reunion.id).first()!!
+        assertEquals(EstadoReunion.CON_ERROR, ahora.estado)
+        assertEquals(ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, TipoFallo.CLAVE_INVALIDA), ahora.error)
+    }
+
+    @Test
+    fun reintentarBorraElErrorYVuelveAProcesar() = runTest {
+        val reunion = grabada()
+        transcriptor.falla = TipoFallo.CLAVE_INVALIDA
+        reuniones.procesar(reunion.id)
+
+        reuniones.reintentar(reunion.id)
+
+        val ahora = reuniones.reunion(reunion.id).first()!!
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, ahora.estado)
+        assertEquals(null, ahora.error)
+        assertEquals(listOf(reunion.id), cola.reprogramadas)
+
+        transcriptor.falla = null
+        reuniones.procesar(reunion.id)
+        assertEquals(EstadoReunion.LISTA, estado(reunion.id))
+    }
+
+    @Test
+    fun unReintentoNoVuelveAMandarLaGrabacionYaTranscrita() = runTest {
+        val reunion = grabada()
+        reuniones.procesar(reunion.id)
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(1, transcriptor.transcritas.size)
+        assertEquals(EstadoReunion.LISTA, estado(reunion.id))
+    }
+
+    @Test
+    fun unaReunionConErrorNoSeProcesaSinReintentar() = runTest {
+        val reunion = grabada()
+        transcriptor.falla = TipoFallo.CLAVE_INVALIDA
+        reuniones.procesar(reunion.id)
+        transcriptor.falla = null
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(EstadoReunion.CON_ERROR, estado(reunion.id))
+        assertEquals(1, transcriptor.transcritas.size)
+    }
+
+    @Test
+    fun procesarUnaReunionDescartadaNoHaceNada() = runTest {
+        val reunion = grabada()
+        reuniones.descartar(reunion.id)
+
+        val resultado = reuniones.procesar(reunion.id)
+
+        assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
+        assertTrue(transcriptor.transcritas.isEmpty())
+    }
+
+    @Test
+    fun siLaAppSeCerroMientrasTranscribiaSeVuelveATranscribir() = runTest {
+        val reunion = grabada()
+        transcriptor.durante = { throw kotlinx.coroutines.CancellationException("Android cortó el trabajo") }
+        runCatching { reuniones.procesar(reunion.id) }
+        transcriptor.durante = {}
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(EstadoReunion.LISTA, estado(reunion.id))
+        assertEquals(2, transcriptor.transcritas.size)
+    }
+}

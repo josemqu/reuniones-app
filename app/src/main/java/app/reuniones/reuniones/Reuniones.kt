@@ -13,12 +13,15 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * El núcleo de la app. No sabe de Android ni de HTTP.
- * Graba Reuniones con un [Grabador] y las guarda en un [RepositorioReuniones].
+ * Graba Reuniones con un [Grabador], las guarda en un [RepositorioReuniones]
+ * y las procesa (Transcripción) en segundo plano con una [ColaDeProcesamiento].
  */
 class Reuniones(
     private val repositorio: RepositorioReuniones,
     private val grabador: Grabador,
     private val reloj: Reloj,
+    private val transcriptor: Transcriptor,
+    private val cola: ColaDeProcesamiento,
 ) {
 
     /** Las Reuniones, de la más nueva a la más vieja. */
@@ -65,7 +68,8 @@ class Reuniones(
             rutaGrabacion = ruta,
         )
         repositorio.guardar(terminada)
-        if (terminada.duracion < DURACION_MINIMA) _porConfirmarDescarte.value = terminada
+        // Una Grabación corta espera a que el usuario diga si la conserva: no se manda a nadie antes.
+        if (terminada.duracion < DURACION_MINIMA) _porConfirmarDescarte.value = terminada else cola.programar(terminada.id)
     }
 
     /** Pausa la Grabación en curso. El tiempo en pausa no cuenta en la duración. */
@@ -125,7 +129,83 @@ class Reuniones(
     }
 
     /** El usuario quiere quedarse con una Grabación corta. */
-    fun conservar(id: Long) = olvidarPregunta(id)
+    fun conservar(id: Long) {
+        olvidarPregunta(id)
+        cola.programar(id)
+    }
+
+    /** La Transcripción de una Reunión. Vacío (null) mientras no se transcribió. */
+    fun transcripcion(id: Long): Flow<List<Segmento>?> = repositorio.observarTranscripcion(id)
+
+    /**
+     * Hace los pasos del procesamiento que faltan. Cada paso guarda su resultado,
+     * así un reintento no repite lo que ya salió bien.
+     *
+     * [intento] cuenta desde 0 los intentos automáticos. Un fallo pasajero deja la Reunión
+     * esperando y pide reintentar; después de [INTENTOS_AUTOMATICOS] queda con error.
+     */
+    suspend fun procesar(id: Long, intento: Int = 0): ResultadoProcesamiento {
+        val reunion = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
+        if (reunion.estado !in PROCESABLES) return ResultadoProcesamiento.TERMINADO
+        for (paso in pasos) {
+            val actual = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
+            if (paso.hecho(actual)) continue
+            actualizar(id) { copy(estado = paso.estado, error = null) }
+            try {
+                paso.hacer(actual)
+            } catch (fallo: FalloDeServicio) {
+                return if (fallo.tipo.reintentable && intento + 1 < INTENTOS_AUTOMATICOS) {
+                    actualizar(id) { copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO) }
+                    ResultadoProcesamiento.REINTENTAR_MAS_TARDE
+                } else {
+                    actualizar(id) {
+                        copy(estado = EstadoReunion.CON_ERROR, error = ErrorProcesamiento(paso.nombre, fallo.tipo))
+                    }
+                    ResultadoProcesamiento.TERMINADO
+                }
+            }
+        }
+        actualizar(id) { copy(estado = EstadoReunion.LISTA, error = null) }
+        return ResultadoProcesamiento.TERMINADO
+    }
+
+    /** El botón Reintentar: borra el error y vuelve a procesar desde el paso que falló. */
+    suspend fun reintentar(id: Long) {
+        val reunion = repositorio.buscar(id) ?: return
+        if (reunion.estado != EstadoReunion.CON_ERROR) return
+        repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null))
+        cola.programar(id, deNuevo = true)
+    }
+
+    /** Cambia una Reunión solo si todavía existe (pudo borrarse mientras se procesaba). */
+    private suspend fun actualizar(id: Long, cambio: Reunion.() -> Reunion) {
+        val reunion = repositorio.buscar(id) ?: return
+        repositorio.guardar(reunion.cambio())
+    }
+
+    /**
+     * Un paso del procesamiento. [hecho] mira si su resultado ya está guardado;
+     * [hacer] lo calcula y lo guarda. Unir pedazos (#9) y Resumir (#7) se suman a [pasos].
+     */
+    private class Paso(
+        val nombre: PasoProcesamiento,
+        val estado: EstadoReunion,
+        val hecho: suspend (Reunion) -> Boolean,
+        val hacer: suspend (Reunion) -> Unit,
+    )
+
+    private val pasos = listOf(
+        Paso(
+            nombre = PasoProcesamiento.TRANSCRIBIR,
+            estado = EstadoReunion.TRANSCRIBIENDO,
+            hecho = { repositorio.transcripcion(it.id) != null },
+            hacer = { reunion ->
+                val ruta = reunion.rutaGrabacion
+                    ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
+                repositorio.guardarTranscripcion(reunion.id, transcriptor.transcribir(ruta))
+            },
+        ),
+    )
 
     private fun olvidarPregunta(id: Long) {
         _porConfirmarDescarte.update { if (it?.id == id) null else it }
@@ -154,8 +234,18 @@ class Reuniones(
     /** La Reunión que se está grabando, o vacío. */
     val enCurso: StateFlow<Reunion?> = _enCurso.asStateFlow()
 
-    private companion object {
+    companion object {
+        /** Cuántas veces se intenta solo un paso que falla por algo pasajero, antes de mostrar el error. */
+        const val INTENTOS_AUTOMATICOS = 5
+
         /** Una Grabación más corta que esto probablemente se hizo sin querer. */
-        val DURACION_MINIMA: Duration = Duration.ofSeconds(30)
+        private val DURACION_MINIMA: Duration = Duration.ofSeconds(30)
+
+        /** Estados desde los que se puede procesar. Transcribiendo o Resumiendo: la app se cerró a mitad. */
+        private val PROCESABLES = setOf(
+            EstadoReunion.ESPERANDO_PROCESAMIENTO,
+            EstadoReunion.TRANSCRIBIENDO,
+            EstadoReunion.RESUMIENDO,
+        )
     }
 }

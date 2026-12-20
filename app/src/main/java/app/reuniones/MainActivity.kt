@@ -149,8 +149,17 @@ private fun AppReuniones(
         }
         abierta != NINGUNA -> {
             val reunion by remember(abierta) { reuniones.reunion(abierta) }.collectAsState(initial = null)
+            val transcripcion by remember(abierta) { reuniones.transcripcion(abierta) }.collectAsState(initial = null)
             BackHandler { abierta = NINGUNA }
-            reunion?.let { ReunionScreen(it, onVolver = { abierta = NINGUNA }) }
+            reunion?.let {
+                ReunionScreen(
+                    reunion = it,
+                    transcripcion = transcripcion,
+                    onVolver = { abierta = NINGUNA },
+                    onAjustes = { enAjustes = true },
+                    onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
+                )
+            }
         }
         else -> ListaScreen(
             reuniones = lista,
@@ -164,6 +173,7 @@ private fun AppReuniones(
                     abierta = reunion.id
                 }
             },
+            onReintentar = { reunion -> scope.launch { reuniones.reintentar(reunion.id) } },
             snackbar = snackbar,
         )
     }

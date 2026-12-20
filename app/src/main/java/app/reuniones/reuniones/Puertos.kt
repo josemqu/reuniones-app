@@ -17,6 +17,23 @@ interface RepositorioReuniones {
     suspend fun buscar(id: Long): Reunion?
 
     suspend fun borrar(id: Long)
+
+    /** La Transcripción de una Reunión. Vacío (null) si todavía no se transcribió. */
+    fun observarTranscripcion(reunionId: Long): Flow<List<Segmento>?>
+
+    suspend fun transcripcion(reunionId: Long): List<Segmento>?
+
+    /** Guarda la Transcripción, aunque esté vacía: así se sabe que ese paso ya se hizo. */
+    suspend fun guardarTranscripcion(reunionId: Long, segmentos: List<Segmento>)
+}
+
+/**
+ * Corre [Reuniones.procesar] en segundo plano, con internet y aunque se cierre la app.
+ * En la app es WorkManager.
+ */
+interface ColaDeProcesamiento {
+    /** Pide procesar la Reunión. [deNuevo] reemplaza un procesamiento anterior (reintento a mano). */
+    fun programar(reunionId: Long, deNuevo: Boolean = false)
 }
 
 /**
@@ -67,5 +84,17 @@ class RepositorioEnMemoria(iniciales: List<Reunion> = emptyList()) : Repositorio
 
     override suspend fun borrar(id: Long) {
         reuniones.update { it - id }
+        transcripciones.update { it - id }
+    }
+
+    private val transcripciones = MutableStateFlow<Map<Long, List<Segmento>>>(emptyMap())
+
+    override fun observarTranscripcion(reunionId: Long): Flow<List<Segmento>?> =
+        transcripciones.map { it[reunionId] }
+
+    override suspend fun transcripcion(reunionId: Long): List<Segmento>? = transcripciones.value[reunionId]
+
+    override suspend fun guardarTranscripcion(reunionId: Long, segmentos: List<Segmento>) {
+        transcripciones.update { it + (reunionId to segmentos) }
     }
 }
