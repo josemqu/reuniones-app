@@ -22,14 +22,20 @@ interface RepositorioReuniones {
 /**
  * Graba el audio de una Reunión con el micrófono.
  *
- * Graba una Reunión por vez. Pausar y reanudar (#8) y grabar en pedazos (#9) se
- * agregan acá sin cambiar a quien lo usa: [terminar] siempre devuelve un solo archivo.
+ * Graba una Reunión por vez. Grabar en pedazos (#9) se agrega acá sin cambiar
+ * a quien lo usa: [terminar] siempre devuelve un solo archivo, sin las pausas.
  */
 interface Grabador {
     /** Empieza a grabar la Reunión [reunionId]. */
     fun iniciar(reunionId: Long)
 
-    /** Termina la Grabación en curso y devuelve la ruta del archivo final. */
+    /** Deja de grabar sin cerrar la Grabación. Lo que se diga en la pausa no queda. */
+    fun pausar()
+
+    /** Sigue grabando en la misma Grabación. */
+    fun reanudar()
+
+    /** Termina la Grabación en curso (grabando o en pausa) y devuelve la ruta del archivo final. */
     fun terminar(): String
 
     /** Borra una Grabación ya terminada. */

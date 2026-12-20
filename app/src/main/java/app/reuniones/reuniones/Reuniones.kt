@@ -46,7 +46,8 @@ class Reuniones(
             repositorio.borrar(reunion.id)
             throw e
         }
-        marcaInicio = reloj.marca()
+        acumulado = Duration.ZERO
+        marcaTramo = reloj.marca()
         _enCurso.value = reunion
         reunion
     }
@@ -57,6 +58,7 @@ class Reuniones(
         val duracion = tiempoGrabado()
         val ruta = grabador.terminar()
         _enCurso.value = null
+        _pausadaPorLlamada.value = false
         val terminada = actual.copy(
             duracion = duracion,
             estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
@@ -64,6 +66,55 @@ class Reuniones(
         )
         repositorio.guardar(terminada)
         if (terminada.duracion < DURACION_MINIMA) _porConfirmarDescarte.value = terminada
+    }
+
+    /** Pausa la Grabación en curso. El tiempo en pausa no cuenta en la duración. */
+    suspend fun pausar(): Unit = mutex.withLock { pausarSinBloquear() }
+
+    /** Sigue la Grabación en pausa, en el mismo audio. */
+    suspend fun reanudar(): Unit = mutex.withLock { reanudarSinBloquear() }
+
+    /**
+     * Entró o salió una llamada: pausa la Grabación y recuerda que fue por la llamada.
+     * Si ya estaba en pausa, no hace nada: al cortar, sigue en pausa.
+     */
+    suspend fun pausarPorLlamada(): Unit = mutex.withLock {
+        if (enCurso.value?.estado != EstadoReunion.GRABANDO) return
+        pausarSinBloquear()
+        _pausadaPorLlamada.value = true
+    }
+
+    /** Se cortó la llamada: sigue la Grabación solo si se pausó por ella. */
+    suspend fun reanudarTrasLlamada(): Unit = mutex.withLock {
+        if (!_pausadaPorLlamada.value) return
+        reanudarSinBloquear()
+    }
+
+    private val _pausadaPorLlamada = MutableStateFlow(false)
+
+    /** La Grabación en curso está en pausa por una llamada y sigue sola al cortar. */
+    val pausadaPorLlamada: StateFlow<Boolean> = _pausadaPorLlamada.asStateFlow()
+
+    private suspend fun pausarSinBloquear() {
+        val actual = enCurso.value ?: return
+        if (actual.estado != EstadoReunion.GRABANDO) return
+        grabador.pausar()
+        acumulado = tiempoGrabado()
+        marcaTramo = null
+        val pausada = actual.copy(estado = EstadoReunion.PAUSADA, duracion = acumulado)
+        repositorio.guardar(pausada)
+        _enCurso.value = pausada
+    }
+
+    private suspend fun reanudarSinBloquear() {
+        _pausadaPorLlamada.value = false
+        val actual = enCurso.value ?: return
+        if (actual.estado != EstadoReunion.PAUSADA) return
+        grabador.reanudar()
+        marcaTramo = reloj.marca()
+        val grabando = actual.copy(estado = EstadoReunion.GRABANDO)
+        repositorio.guardar(grabando)
+        _enCurso.value = grabando
     }
 
     /** Borra la Reunión y su Grabación. */
@@ -86,11 +137,18 @@ class Reuniones(
     val porConfirmarDescarte: StateFlow<Reunion?> = _porConfirmarDescarte.asStateFlow()
 
     /** Cuánto lleva la Grabación en curso. Cero si no se está grabando. */
-    fun tiempoGrabado(): Duration =
-        if (enCurso.value == null) Duration.ZERO else reloj.marca() - marcaInicio
+    fun tiempoGrabado(): Duration {
+        if (enCurso.value == null) return Duration.ZERO
+        val tramo = marcaTramo?.let { reloj.marca() - it } ?: Duration.ZERO
+        return acumulado + tramo
+    }
 
     private val mutex = Mutex()
-    private var marcaInicio: Duration = Duration.ZERO
+    /** Tiempo grabado antes del tramo actual (los tramos se separan por pausas). */
+    private var acumulado: Duration = Duration.ZERO
+
+    /** Cuándo empezó el tramo que se está grabando. Vacío en pausa. */
+    private var marcaTramo: Duration? = null
     private val _enCurso = MutableStateFlow<Reunion?>(null)
 
     /** La Reunión que se está grabando, o vacío. */

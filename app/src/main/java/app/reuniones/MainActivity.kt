@@ -55,6 +55,8 @@ class MainActivity : ComponentActivity() {
                     tieneMicrofono = { tienePermiso(Manifest.permission.RECORD_AUDIO) },
                     iniciar = { ServicioGrabacion.iniciar(this) },
                     terminar = { ServicioGrabacion.terminar(this) },
+                    pausar = { ServicioGrabacion.pausar(this) },
+                    reanudar = { ServicioGrabacion.reanudar(this) },
                 )
             }
         }
@@ -80,10 +82,13 @@ private fun AppReuniones(
     tieneMicrofono: () -> Boolean,
     iniciar: () -> Unit,
     terminar: () -> Unit,
+    pausar: () -> Unit,
+    reanudar: () -> Unit,
 ) {
     val lista by remember { reuniones.lista() }.collectAsState(initial = emptyList())
     val enCurso by reuniones.enCurso.collectAsState()
     val porConfirmar by reuniones.porConfirmarDescarte.collectAsState()
+    val pausadaPorLlamada by reuniones.pausadaPorLlamada.collectAsState()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
@@ -131,6 +136,10 @@ private fun AppReuniones(
             BackHandler { verGrabando = false }
             GrabandoScreen(
                 tiempo = tiempo,
+                pausada = enCurso?.estado == EstadoReunion.PAUSADA,
+                porLlamada = pausadaPorLlamada,
+                onPausar = pausar,
+                onSeguir = reanudar,
                 onTerminar = {
                     terminar()
                     verGrabando = false
@@ -149,7 +158,7 @@ private fun AppReuniones(
             onAjustes = { enAjustes = true },
             onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
             onAbrir = { reunion ->
-                if (reunion.estado == EstadoReunion.GRABANDO && enCurso?.id == reunion.id) {
+                if (enCurso?.id == reunion.id) {
                     verGrabando = true
                 } else if (reunion.rutaGrabacion != null) {
                     abierta = reunion.id

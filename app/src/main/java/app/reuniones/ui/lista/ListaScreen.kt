@@ -109,6 +109,7 @@ fun ListaScreen(
 private fun FilaReunion(reunion: Reunion, onClick: () -> Unit) {
     val colores = Pizarra.colores
     val grabando = reunion.estado == EstadoReunion.GRABANDO
+    val pausada = reunion.estado == EstadoReunion.PAUSADA
     Row(
         Modifier
             .fillMaxWidth()
@@ -125,6 +126,8 @@ private fun FilaReunion(reunion: Reunion, onClick: () -> Unit) {
             Text(
                 if (grabando) {
                     stringResource(R.string.lista_meta_grabando, formatoHora(reunion.inicio))
+                } else if (pausada) {
+                    stringResource(R.string.lista_meta_pausada, formatoHora(reunion.inicio))
                 } else {
                     stringResource(R.string.lista_meta, formatoDia(reunion.inicio), formatoDuracion(reunion.duracion))
                 },

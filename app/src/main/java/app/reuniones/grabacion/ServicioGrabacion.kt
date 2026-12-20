@@ -20,24 +20,40 @@ import app.reuniones.ReunionesApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.Reunion
+import app.reuniones.ui.formatoDuracion
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
  * Servicio en primer plano que mantiene viva la Grabación con la pantalla apagada
  * o con la app en segundo plano. Muestra una notificación fija con el tiempo grabado
- * y el botón Terminar. Toda la lógica está en Reuniones; esto es solo el pegamento con Android.
+ * y los botones Pausar (o Seguir) y Terminar. Si entra o sale una llamada, pausa la Grabación
+ * y la sigue al cortar. Toda la lógica está en Reuniones; esto es solo el pegamento con Android.
  */
 class ServicioGrabacion : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val reuniones by lazy { (application as ReunionesApp).reuniones }
+    private var observarNotificacion: Job? = null
+    private val llamadas by lazy {
+        DetectorDeLlamadas(
+            this,
+            alEmpezar = { scope.launch { reuniones.pausarPorLlamada() } },
+            alTerminar = { scope.launch { reuniones.reanudarTrasLlamada() } },
+        )
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACCION_INICIAR -> iniciar()
+            ACCION_PAUSAR -> scope.launch { reuniones.pausar() }
+            ACCION_REANUDAR -> scope.launch { reuniones.reanudar() }
             ACCION_TERMINAR -> terminar()
             else -> stopSelf()
         }
@@ -50,14 +66,14 @@ class ServicioGrabacion : Service() {
         ServiceCompat.startForeground(
             this,
             ID_NOTIFICACION,
-            notificacion(System.currentTimeMillis() - reuniones.tiempoGrabado().toMillis()),
+            notificacion(reuniones.enCurso.value, porLlamada = false),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
         )
         scope.launch {
             try {
                 reuniones.iniciar()
-                val inicio = System.currentTimeMillis() - reuniones.tiempoGrabado().toMillis()
-                getSystemService(NotificationManager::class.java).notify(ID_NOTIFICACION, notificacion(inicio))
+                llamadas.empezar()
+                actualizarNotificacion()
             } catch (e: Exception) {
                 Log.e(TAG, "No se pudo empezar la Grabación", e)
                 Toast.makeText(this@ServicioGrabacion, R.string.grabacion_no_empezo, Toast.LENGTH_LONG).show()
@@ -76,44 +92,79 @@ class ServicioGrabacion : Service() {
         }
     }
 
+    /** Cambia la notificación cada vez que la Grabación se pausa o sigue. */
+    private fun actualizarNotificacion() {
+        if (observarNotificacion != null) return
+        observarNotificacion = scope.launch {
+            reuniones.enCurso.combine(reuniones.pausadaPorLlamada) { reunion, porLlamada -> reunion to porLlamada }
+                .collect { (reunion, porLlamada) ->
+                    if (reunion == null) return@collect
+                    getSystemService(NotificationManager::class.java)
+                        .notify(ID_NOTIFICACION, notificacion(reunion, porLlamada))
+                }
+        }
+    }
+
     private fun detener() {
+        llamadas.terminar()
+        observarNotificacion?.cancel()
+        observarNotificacion = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        llamadas.terminar()
         scope.cancel()
         super.onDestroy()
     }
 
-    /** [inicioMs] es la hora en que empezó la Grabación; Android cuenta el tiempo desde ahí. */
-    private fun notificacion(inicioMs: Long): Notification {
+    /**
+     * Grabando: Android cuenta el tiempo desde que empezó la Grabación (sin las pausas).
+     * En pausa: el tiempo queda fijo en el título y el botón pasa a ser Seguir.
+     */
+    private fun notificacion(reunion: Reunion?, porLlamada: Boolean): Notification {
+        val pausada = reunion?.estado == EstadoReunion.PAUSADA
+        val tiempo = reuniones.tiempoGrabado()
         val abrir = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val terminar = PendingIntent.getService(
-            this, 1,
-            Intent(this, ServicioGrabacion::class.java).setAction(ACCION_TERMINAR),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        return NotificationCompat.Builder(this, CANAL)
+        val builder = NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(getString(R.string.grabando))
-            .setContentText(getString(R.string.notificacion_grabando_texto))
-            .setWhen(inicioMs)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(abrir)
-            .addAction(R.drawable.ic_stop, getString(R.string.terminar), terminar)
+        if (pausada) {
+            builder
+                .setContentTitle(getString(R.string.notificacion_pausada_titulo, formatoDuracion(tiempo)))
+                .setContentText(getString(if (porLlamada) R.string.pausada_por_llamada else R.string.notificacion_pausada_texto))
+                .setShowWhen(false)
+                .setUsesChronometer(false)
+                .addAction(R.drawable.ic_play, getString(R.string.seguir), accion(ACCION_REANUDAR, 2))
+        } else {
+            builder
+                .setContentTitle(getString(R.string.grabando))
+                .setContentText(getString(R.string.notificacion_grabando_texto))
+                .setWhen(System.currentTimeMillis() - tiempo.toMillis())
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .addAction(R.drawable.ic_pause, getString(R.string.pausar), accion(ACCION_PAUSAR, 3))
+        }
+        return builder
+            .addAction(R.drawable.ic_stop, getString(R.string.terminar), accion(ACCION_TERMINAR, 1))
             .build()
     }
+
+    private fun accion(accion: String, codigo: Int) = PendingIntent.getService(
+        this, codigo,
+        Intent(this, ServicioGrabacion::class.java).setAction(accion),
+        PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun crearCanal() {
         val canal = NotificationChannel(CANAL, getString(R.string.canal_grabacion), NotificationManager.IMPORTANCE_LOW)
@@ -126,6 +177,8 @@ class ServicioGrabacion : Service() {
         private const val ID_NOTIFICACION = 1
         private const val ACCION_INICIAR = "app.reuniones.INICIAR"
         private const val ACCION_TERMINAR = "app.reuniones.TERMINAR"
+        private const val ACCION_PAUSAR = "app.reuniones.PAUSAR"
+        private const val ACCION_REANUDAR = "app.reuniones.REANUDAR"
 
         /** Empieza una Reunión. Llamar desde la app visible, con el permiso de micrófono dado. */
         fun iniciar(context: Context) {
@@ -133,6 +186,14 @@ class ServicioGrabacion : Service() {
                 context,
                 Intent(context, ServicioGrabacion::class.java).setAction(ACCION_INICIAR),
             )
+        }
+
+        fun pausar(context: Context) {
+            context.startService(Intent(context, ServicioGrabacion::class.java).setAction(ACCION_PAUSAR))
+        }
+
+        fun reanudar(context: Context) {
+            context.startService(Intent(context, ServicioGrabacion::class.java).setAction(ACCION_REANUDAR))
         }
 
         fun terminar(context: Context) {
