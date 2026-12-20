@@ -12,7 +12,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import app.reuniones.reuniones.EstadisticasGlobales
+import app.reuniones.reuniones.Precios
 import app.reuniones.reuniones.Tema
+import app.reuniones.ui.reunion.CostosPorServicio
+import androidx.compose.ui.res.pluralStringResource
 import app.reuniones.ui.Trazo
 
 import androidx.activity.compose.BackHandler
@@ -75,6 +79,7 @@ import app.reuniones.ui.theme.Pizarra
 @Composable
 fun AjustesScreen(
     ajustes: Ajustes,
+    estadisticas: EstadisticasGlobales,
     tema: Tema,
     onTema: (Tema) -> Unit,
     onVolver: () -> Unit,
@@ -131,6 +136,8 @@ fun AjustesScreen(
                 onCambio = onCambio,
             )
             Spacer(Modifier.height(32.dp))
+            SeccionEstadisticasGlobales(estadisticas)
+            Spacer(Modifier.height(32.dp))
             Seccion(stringResource(R.string.ajustes_acerca))
             Text(stringResource(R.string.ajustes_version), style = MaterialTheme.typography.titleMedium, color = colores.tinta)
             Text(versionDeLaApp(), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
@@ -147,6 +154,36 @@ private fun versionDeLaApp(): String {
         val debug = contexto.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         info.versionName.orEmpty() + if (debug) " (debug)" else ""
     }
+}
+
+/**
+ * Lo que se gastó en ElevenLabs y en Claude sumando todas las Reuniones, con las mismas filas
+ * que las estadísticas de una Reunión. Las Reuniones sin datos de Costo no suman: una nota lo dice.
+ */
+@Composable
+private fun SeccionEstadisticasGlobales(estadisticas: EstadisticasGlobales) {
+    val colores = Pizarra.colores
+    Seccion(stringResource(R.string.estadisticas_titulo))
+    Text(
+        stringResource(R.string.ajustes_estadisticas_texto),
+        style = MaterialTheme.typography.bodyLarge,
+        color = colores.tinta2,
+    )
+    Spacer(Modifier.height(4.dp))
+    CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
+    if (estadisticas.reunionesSinDatos > 0) {
+        Text(
+            pluralStringResource(R.plurals.ajustes_estadisticas_sin_datos, estadisticas.reunionesSinDatos, estadisticas.reunionesSinDatos),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colores.tinta2,
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+    Text(
+        stringResource(R.string.estadisticas_nota, Precios.REVISADOS),
+        style = MaterialTheme.typography.bodyMedium,
+        color = colores.tinta2,
+    )
 }
 
 /** Título de sección con su trazo, como en el diseño. */

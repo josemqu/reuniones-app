@@ -15,6 +15,11 @@
     <string name="ajustes_claves">Claves</string>
     <string name="ajustes_apariencia">Apariencia</string>
     <string name="ajustes_acerca">Acerca de</string>
+    <string name="grupo_abierto">Abierto</string>
+    <string name="grupo_plegado">Plegado</string>
+    <plurals name="grupo_cantidad"><item quantity="one">%1$d Reunión</item><item quantity="other">%1$d Reuniones</item></plurals>
+    <string name="ajustes_estadisticas_texto">Lo que se gastó en cada servicio, sumando todas las Reuniones.</string>
+    <plurals name="ajustes_estadisticas_sin_datos"><item quantity="one">%1$d Reunión no tiene datos de costo y no suma.</item><item quantity="other">%1$d Reuniones no tienen datos de costo y no suman.</item></plurals>
     <string name="ajustes_version">Versión</string>
     <string name="tema_sistema">Sistema</string>
     <string name="tema_claro">Claro</string>

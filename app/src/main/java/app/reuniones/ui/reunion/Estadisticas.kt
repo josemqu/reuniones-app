@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
+import app.reuniones.reuniones.CostoClaude
+import app.reuniones.reuniones.CostoElevenLabs
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.Precios
 import app.reuniones.reuniones.TiempoHablante
@@ -70,20 +72,7 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
         }
         AnimatedVisibility(visible = abierta) {
             Column {
-                FilaCosto(
-                    servicio = stringResource(R.string.estadisticas_elevenlabs),
-                    uso = estadisticas.elevenLabs?.let { stringResource(R.string.estadisticas_minutos, formatoMinutos(it.minutos)) },
-                    dolares = estadisticas.elevenLabs?.dolares,
-                )
-                FilaCosto(
-                    servicio = stringResource(R.string.estadisticas_claude),
-                    uso = estadisticas.claude?.let {
-                        val numero = NumberFormat.getIntegerInstance()
-                        stringResource(R.string.estadisticas_tokens, numero.format(it.tokensEntrada), numero.format(it.tokensSalida))
-                    },
-                    dolares = estadisticas.claude?.dolares,
-                )
-                FilaTotal(estadisticas.totalDolares)
+                CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
                 FilaHablantes(estadisticas.hablantes)
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -97,7 +86,31 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
     }
 }
 
-/** El total en dólares estimados de la Reunión. Sin datos, "Sin datos". */
+/**
+ * Una fila por servicio (uso y dólares estimados) y el total. La usan la Reunión y las estadísticas
+ * de todas las Reuniones en Ajustes. Un servicio vacío (null) dice "Sin datos".
+ */
+@Composable
+internal fun CostosPorServicio(elevenLabs: CostoElevenLabs?, claude: CostoClaude?, totalDolares: Double?) {
+    Column {
+        FilaCosto(
+            servicio = stringResource(R.string.estadisticas_elevenlabs),
+            uso = elevenLabs?.let { stringResource(R.string.estadisticas_minutos, formatoMinutos(it.minutos)) },
+            dolares = elevenLabs?.dolares,
+        )
+        FilaCosto(
+            servicio = stringResource(R.string.estadisticas_claude),
+            uso = claude?.let {
+                val numero = NumberFormat.getIntegerInstance()
+                stringResource(R.string.estadisticas_tokens, numero.format(it.tokensEntrada), numero.format(it.tokensSalida))
+            },
+            dolares = claude?.dolares,
+        )
+        FilaTotal(totalDolares)
+    }
+}
+
+/** El total en dólares estimados. Sin datos, "Sin datos". */
 @Composable
 private fun FilaTotal(dolares: Double?) {
     val colores = Pizarra.colores
