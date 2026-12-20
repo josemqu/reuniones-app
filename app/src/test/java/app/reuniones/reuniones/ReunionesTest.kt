@@ -94,7 +94,7 @@ class ReunionesTest {
         reuniones.descartar(iniciada.id)
 
         assertTrue(reuniones.lista().first().isEmpty())
-        assertEquals(listOf("grabaciones/${iniciada.id}/grabacion.m4a"), grabador.borradas)
+        assertEquals(listOf(iniciada.id), grabador.carpetasBorradas)
         assertEquals(null, reuniones.porConfirmarDescarte.value)
     }
 
@@ -108,7 +108,7 @@ class ReunionesTest {
         reuniones.conservar(iniciada.id)
 
         assertEquals(listOf(iniciada.id), reuniones.lista().first().map { it.id })
-        assertTrue(grabador.borradas.isEmpty())
+        assertTrue(grabador.carpetasBorradas.isEmpty())
         assertEquals(null, reuniones.porConfirmarDescarte.value)
     }
 

@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import app.reuniones.ui.BorrarGrabacionDialog
+import app.reuniones.ui.BorrarReunionDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -81,8 +86,14 @@ fun ReunionScreen(
     onVolver: () -> Unit,
     onAjustes: () -> Unit = {},
     onReintentar: () -> Unit = {},
+    onBorrarGrabacion: () -> Unit = {},
+    onBorrarReunion: () -> Unit = {},
 ) {
     val colores = Pizarra.colores
+    var menuAbierto by remember { mutableStateOf(false) }
+    var confirmar by remember { mutableStateOf<Borrado?>(null) }
+    // Sin Transcripción todavía hace falta el audio, así que no se ofrece borrarlo.
+    val puedeBorrarGrabacion = reunion.rutaGrabacion != null && transcripcion != null
     Scaffold(
         containerColor = colores.fondo,
         topBar = {
@@ -96,6 +107,35 @@ fun ReunionScreen(
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.volver))
+                    }
+                },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuAbierto = true }) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.mas_opciones))
+                        }
+                        DropdownMenu(
+                            expanded = menuAbierto,
+                            onDismissRequest = { menuAbierto = false },
+                            containerColor = colores.fondo,
+                        ) {
+                            if (puedeBorrarGrabacion) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.borrar_grabacion)) },
+                                    onClick = {
+                                        menuAbierto = false
+                                        confirmar = Borrado.GRABACION
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.borrar_reunion)) },
+                                onClick = {
+                                    menuAbierto = false
+                                    confirmar = Borrado.REUNION
+                                },
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colores.fondo),
@@ -146,7 +186,28 @@ fun ReunionScreen(
             }
         }
     }
+
+    when (confirmar) {
+        Borrado.GRABACION -> BorrarGrabacionDialog(
+            onBorrar = {
+                confirmar = null
+                onBorrarGrabacion()
+            },
+            onCancelar = { confirmar = null },
+        )
+        Borrado.REUNION -> BorrarReunionDialog(
+            onBorrar = {
+                confirmar = null
+                onBorrarReunion()
+            },
+            onCancelar = { confirmar = null },
+        )
+        null -> Unit
+    }
 }
+
+/** Qué pidió borrar el usuario, mientras se espera que lo confirme. */
+private enum class Borrado { GRABACION, REUNION }
 
 @Composable
 private fun TextoSuelto(texto: String) {
