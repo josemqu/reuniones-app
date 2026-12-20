@@ -224,6 +224,9 @@ class Reuniones(
     /** El Resumen de una Reunión. Vacío (null) mientras no se resumió, o si no se detectó voz. */
     fun resumen(id: Long): Flow<Resumen?> = repositorio.observarResumen(id)
 
+    /** Las estadísticas de una Reunión. Se actualizan mientras se procesa. Sin datos en las Reuniones viejas. */
+    fun estadisticas(id: Long): Flow<Estadisticas> = repositorio.observarCosto(id).map { Estadisticas.de(it) }
+
     /**
      * Marca como hecha (o abierta otra vez) la Tarea número [indice] del Resumen de la Reunión.
      * No hace nada si la Reunión no tiene Resumen o no tiene esa Tarea.
@@ -274,6 +277,8 @@ class Reuniones(
                 }
                 throw e
             } catch (e: FalloDeServicio) {
+                // Un intento fallido que el servicio igual cobró suma al Costo.
+                e.costo?.let { mutex.withLock { sumarCosto(id, it) } }
                 e
             } catch (e: Exception) {
                 // Un error que el adaptador no esperaba: se trata como un fallo pasajero del servicio.
@@ -324,6 +329,12 @@ class Reuniones(
         repositorio.guardar(reunion.cambio())
     }
 
+    /** Suma [costo] al de la Reunión, si todavía existe. Hay que llamarla con [mutex] tomado. */
+    private suspend fun sumarCosto(id: Long, costo: Costo) {
+        if (repositorio.buscar(id) == null) return
+        repositorio.guardarCosto(id, repositorio.costo(id)?.plus(costo) ?: costo)
+    }
+
     /**
      * Un paso del procesamiento. [hecho] mira si su resultado ya está guardado;
      * [hacer] lo calcula y lo guarda.
@@ -358,10 +369,11 @@ class Reuniones(
             hacer = { reunion ->
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
-                val segmentos = transcriptor.transcribir(ruta)
+                val transcrita = transcriptor.transcribir(ruta)
                 // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
                 mutex.withLock {
-                    if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)
+                    sumarCosto(reunion.id, Costo(segundosAudio = transcrita.segundosAudio))
+                    if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, transcrita.segmentos)
                 }
             },
         ),

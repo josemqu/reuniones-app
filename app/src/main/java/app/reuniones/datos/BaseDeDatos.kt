@@ -29,15 +29,16 @@ import kotlinx.coroutines.flow.Flow
  * Versión 5: cuántas veces seguidas falló el servicio al procesar la Reunión.
  * Versión 6: qué Tareas del Resumen marcó el usuario como hechas.
  * Versión 7: si la Grabación de la Reunión es un audio cargado.
+ * Versión 8: tabla del Costo de cada Reunión. Las Reuniones de antes no tienen fila: quedan sin datos.
  */
 @Database(
-    entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class],
-    version = 7,
+    entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class, CostoEntidad::class],
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
     ],
 )
 abstract class BaseDeDatos : RoomDatabase() {
@@ -45,6 +46,7 @@ abstract class BaseDeDatos : RoomDatabase() {
     abstract fun transcripciones(): TranscripcionesDao
     abstract fun resumenes(): ResumenesDao
     abstract fun hablantes(): HablantesDao
+    abstract fun costos(): CostosDao
 
     companion object {
         fun abrir(context: Context): BaseDeDatos =
@@ -152,6 +154,33 @@ interface HablantesDao {
     suspend fun borrarTodos(reunionId: Long)
 }
 
+/**
+ * El Costo acumulado de una Reunión. Sin fila, la Reunión no tiene datos (por ejemplo, si es de antes de la versión 8).
+ * Cada columna vacía es "sin datos" de ese servicio, no cero.
+ */
+@Entity(tableName = "costos")
+data class CostoEntidad(
+    @PrimaryKey val reunionId: Long,
+    /** Segundos de audio enviados a ElevenLabs. */
+    val segundosAudio: Double?,
+    /** Tokens de entrada de Claude. */
+    val tokensEntrada: Long?,
+    /** Tokens de salida de Claude. */
+    val tokensSalida: Long?,
+)
+
+@Dao
+interface CostosDao {
+    @Query("SELECT * FROM costos WHERE reunionId = :reunionId")
+    fun observar(reunionId: Long): Flow<CostoEntidad?>
+
+    @Query("SELECT * FROM costos WHERE reunionId = :reunionId")
+    suspend fun buscar(reunionId: Long): CostoEntidad?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun guardar(costo: CostoEntidad)
+}
+
 data class TranscripcionConSegmentos(
     @Embedded val transcripcion: TranscripcionEntidad,
     @Relation(parentColumn = "reunionId", entityColumn = "reunionId")
@@ -172,15 +201,19 @@ abstract class ReunionesDao {
     @Update
     abstract suspend fun actualizar(reunion: ReunionEntidad)
 
-    /** Borra la Reunión con su Transcripción, su Resumen y los nombres de sus Hablantes: todo o nada. */
+    /** Borra la Reunión con su Transcripción, su Resumen, los nombres de sus Hablantes y su Costo: todo o nada. */
     @Transaction
     open suspend fun borrarConTodo(id: Long) {
         borrarSegmentos(id)
         borrarTranscripcion(id)
         borrarResumen(id)
         borrarHablantes(id)
+        borrarCosto(id)
         borrar(id)
     }
+
+    @Query("DELETE FROM costos WHERE reunionId = :id")
+    protected abstract suspend fun borrarCosto(id: Long)
 
     @Query("DELETE FROM segmentos WHERE reunionId = :id")
     protected abstract suspend fun borrarSegmentos(id: Long)

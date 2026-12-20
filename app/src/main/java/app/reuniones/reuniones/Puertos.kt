@@ -36,6 +36,14 @@ interface RepositorioReuniones {
 
     /** Guarda el nombre de un Hablante. Sin nombre (null), el Hablante vuelve a "Hablante N". */
     suspend fun guardarNombreHablante(reunionId: Long, hablante: Int, nombre: String?)
+
+    /** El Costo acumulado de una Reunión. Vacío (null) si no hay datos, como en las Reuniones viejas. */
+    fun observarCosto(reunionId: Long): Flow<Costo?>
+
+    suspend fun costo(reunionId: Long): Costo?
+
+    /** Reemplaza el Costo de la Reunión. Se borra solo al borrar la Reunión entera. */
+    suspend fun guardarCosto(reunionId: Long, costo: Costo)
 }
 
 /**
