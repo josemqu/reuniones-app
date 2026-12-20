@@ -69,6 +69,15 @@ interface Grabador {
     /** Empieza a grabar la Reunión [reunionId]. */
     fun iniciar(reunionId: Long)
 
+    /** Qué tan fuerte suena lo que capta el micrófono ahora, de 0 (silencio) a 1. 0 si no graba. */
+    fun nivel(): Float
+
+    /**
+     * La marca del [Reloj] en que se cerró el último pedazo de la Grabación en curso.
+     * Vacío si todavía no se cerró ninguno. Un pedazo cerrado ya está a salvo en disco.
+     */
+    fun ultimoGuardado(): Duration?
+
     /** Deja de grabar sin cerrar la Grabación. Lo que se diga en la pausa no queda. */
     fun pausar()
 
