@@ -1,0 +1,184 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "cdacc4d581bc091b1e475cb02e66b85d",
+    "entities": [
+      {
+        "tableName": "reuniones",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `titulo` TEXT, `inicioMs` INTEGER NOT NULL, `duracionMs` INTEGER NOT NULL, `estado` TEXT NOT NULL, `rutaGrabacion` TEXT, `errorPaso` TEXT, `errorTipo` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "inicioMs",
+            "columnName": "inicioMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "duracionMs",
+            "columnName": "duracionMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "estado",
+            "columnName": "estado",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rutaGrabacion",
+            "columnName": "rutaGrabacion",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "errorPaso",
+            "columnName": "errorPaso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "errorTipo",
+            "columnName": "errorTipo",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "transcripciones",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`reunionId` INTEGER NOT NULL, PRIMARY KEY(`reunionId`))",
+        "fields": [
+          {
+            "fieldPath": "reunionId",
+            "columnName": "reunionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "reunionId"
+          ]
+        }
+      },
+      {
+        "tableName": "segmentos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`reunionId` INTEGER NOT NULL, `orden` INTEGER NOT NULL, `hablante` INTEGER NOT NULL, `inicioMs` INTEGER NOT NULL, `finMs` INTEGER NOT NULL, `texto` TEXT NOT NULL, PRIMARY KEY(`reunionId`, `orden`))",
+        "fields": [
+          {
+            "fieldPath": "reunionId",
+            "columnName": "reunionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orden",
+            "columnName": "orden",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hablante",
+            "columnName": "hablante",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inicioMs",
+            "columnName": "inicioMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "finMs",
+            "columnName": "finMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "texto",
+            "columnName": "texto",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "reunionId",
+            "orden"
+          ]
+        }
+      },
+      {
+        "tableName": "resumenes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`reunionId` INTEGER NOT NULL, `titulo` TEXT NOT NULL, `temas` TEXT NOT NULL, `decisiones` TEXT NOT NULL, `tareas` TEXT NOT NULL, `pendientes` TEXT NOT NULL, PRIMARY KEY(`reunionId`))",
+        "fields": [
+          {
+            "fieldPath": "reunionId",
+            "columnName": "reunionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "temas",
+            "columnName": "temas",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "decisiones",
+            "columnName": "decisiones",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tareas",
+            "columnName": "tareas",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pendientes",
+            "columnName": "pendientes",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "reunionId"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'cdacc4d581bc091b1e475cb02e66b85d')"
+    ]
+  }
+}

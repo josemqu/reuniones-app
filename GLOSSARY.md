@@ -12,6 +12,10 @@ _Avoid_: Sesión, llamada, meeting
 El audio de una Reunión, capturado con el micrófono del teléfono.
 _Avoid_: Audio, archivo, nota de voz
 
+**Pedazo**:
+Una parte de pocos minutos de una Grabación, guardada aparte mientras se graba. Si la app se cierra de golpe, solo se pierde el Pedazo que se estaba grabando. Al procesar, los Pedazos se unen en una sola Grabación.
+_Avoid_: Parte, fragmento, chunk, segmento (Segmento es una parte de la Transcripción)
+
 **Transcripción**:
 El texto de todo lo que se dijo en una Grabación, separado por Hablante.
 _Avoid_: Texto, subtítulos, dictado

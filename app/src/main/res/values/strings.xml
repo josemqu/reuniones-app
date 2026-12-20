@@ -6,7 +6,140 @@
     <string name="grabar">Grabar</string>
     <string name="lista_vacia_titulo">Todavía no hay Reuniones</string>
     <string name="lista_vacia_texto">Tocá Grabar cuando empiece una reunión. Podés dejar el teléfono en la mesa con la pantalla apagada.</string>
-    <string name="grabar_pronto">Grabar todavía no funciona. Llega en la próxima versión.</string>
-    <string name="ajustes_pronto">Ajustes llega en la próxima versión.</string>
+    <string name="volver">Volver</string>
+    <string name="guardar">Guardar</string>
+    <string name="ajustes_claves_texto">Pegá las claves de los dos servicios. Quedan guardadas cifradas en este teléfono.</string>
+    <string name="clave_elevenlabs">Clave de ElevenLabs (transcripción)</string>
+    <string name="clave_anthropic">Clave de Anthropic (resumen)</string>
+    <string name="clave_pegar">Pegar clave nueva</string>
+    <string name="clave_guardada">Guardada %1$s</string>
+    <string name="clave_guardada_aviso">Clave guardada</string>
+    <string name="clave_borrada_aviso">Clave borrada</string>
+    <string name="clave_no_se_guardo">No se pudo guardar la clave. Probá de nuevo.</string>
+    <string name="probar">Probar</string>
+    <string name="clave_probando">Probando la clave…</string>
+    <string name="clave_funciona">La clave funciona</string>
+    <string name="clave_no_es_valida">La clave no es válida</string>
+    <string name="clave_sin_conexion">Sin conexión</string>
+    <string name="clave_no_respondio">El servicio no respondió</string>
+    <string name="clave_falta">Falta la clave</string>
+    <string name="aviso_clave_falta_una">Falta la clave de %1$s. Sin ella no se puede procesar una Reunión.</string>
+    <string name="aviso_claves_faltan">Faltan las claves de ElevenLabs y de Anthropic. Sin ellas no se puede procesar una Reunión.</string>
+    <string name="ir_a_ajustes">Ir a Ajustes</string>
     <string name="reunion_sin_titulo">Reunión sin título</string>
+    <string name="lista_meta">%1$s · %2$s</string>
+    <string name="lista_meta_grabando">%1$s · grabando</string>
+    <string name="lista_meta_pausada">%1$s · en pausa</string>
+
+    <!-- Grabación -->
+    <string name="grabando">Grabando</string>
+    <string name="terminar">Terminar</string>
+    <string name="grabando_aviso">Podés apagar la pantalla. La Grabación sigue y la controlás desde la notificación.</string>
+    <string name="notificacion_grabando_texto">Podés apagar la pantalla.</string>
+    <string name="canal_grabacion">Grabación</string>
+    <string name="pausada">Pausada</string>
+    <string name="seguir">Seguir</string>
+    <string name="pausada_por_llamada">Se pausó por una llamada. Sigue sola al cortar.</string>
+    <string name="notificacion_pausada_titulo">Pausada · %1$s</string>
+    <string name="notificacion_pausada_texto">Tocá Seguir para grabar de nuevo.</string>
+    <string name="grabacion_no_termino">No se pudo terminar bien la Grabación. Al abrir la app se recupera lo grabado.</string>
+    <string name="grabacion_no_empezo">No se pudo empezar la Grabación. Puede que otra app esté usando el micrófono.</string>
+
+    <!-- Permisos -->
+    <string name="permisos_titulo">Antes de grabar</string>
+    <string name="permiso_microfono">Micrófono</string>
+    <string name="permiso_microfono_para">Para grabar la Reunión.</string>
+    <string name="permiso_notificaciones">Notificaciones</string>
+    <string name="permiso_notificaciones_para">Para ver que la Grabación sigue y terminarla sin abrir la app.</string>
+    <string name="permitir">Permitir</string>
+    <string name="ahora_no">Ahora no</string>
+    <string name="permiso_microfono_negado">Sin el micrófono no se puede grabar. Podés darle permiso desde los ajustes del teléfono.</string>
+
+    <!-- Descartar -->
+    <string name="descartar_titulo">¿Descartás la Grabación?</string>
+    <string name="descartar_texto">Duró menos de 30 segundos. Si la descartás, la Reunión no queda en la lista.</string>
+    <string name="descartar">Descartar</string>
+    <string name="conservar">Conservar</string>
+
+    <!-- Reunión -->
+    <string name="reunion_meta">%1$s · %2$s · %3$s</string>
+    <string name="reunion_sin_procesar">La Transcripción y el Resumen todavía no están.</string>
+    <string name="reproducir">Reproducir</string>
+    <string name="pausar">Pausar</string>
+    <string name="reproductor_tiempo">%1$s / %2$s</string>
+    <string name="reproductor_error">No se pudo abrir la Grabación.</string>
+
+    <string name="compartir">Compartir</string>
+    <string name="compartir_resumen">Compartir el Resumen</string>
+    <string name="compartir_parte_vacia">No hay %1$s en esta Reunión.</string>
+
+    <!-- Borrar -->
+    <string name="mas_opciones">Más opciones</string>
+    <string name="borrar_grabacion">Borrar Grabación</string>
+    <string name="borrar_reunion">Borrar Reunión</string>
+    <string name="borrar_grabacion_titulo">¿Borrás la Grabación?</string>
+    <string name="borrar_grabacion_texto">Se borra el audio para liberar espacio. La Transcripción y el Resumen quedan, pero ya no vas a poder escucharla.</string>
+    <string name="borrar_reunion_titulo">¿Borrás la Reunión?</string>
+    <string name="borrar_reunion_texto">Se borran la Grabación, la Transcripción y el Resumen. No se puede deshacer.</string>
+    <string name="borrar">Borrar</string>
+    <string name="cancelar">Cancelar</string>
+
+    <!-- Procesamiento -->
+    <string name="canal_procesamiento">Procesamiento</string>
+    <string name="notificacion_procesando">Procesando una Reunión</string>
+    <string name="estado_esperando_internet">Esperando internet</string>
+    <string name="estado_transcribiendo">Transcribiendo</string>
+    <string name="estado_resumiendo">Resumiendo</string>
+    <string name="estado_con_error">Con error</string>
+    <string name="reintentar">Reintentar</string>
+    <string name="canal_avisos">Avisos</string>
+    <string name="aviso_sigue_grabando_titulo">Sigue grabando</string>
+    <string name="aviso_sigue_grabando_texto">La Grabación ya lleva 3 horas. Si la Reunión terminó, tocá Terminar.</string>
+    <string name="error_unir_pedazos">No se pudo armar la Grabación</string>
+    <string name="error_transcribir">No se pudo transcribir</string>
+    <string name="error_resumir">No se pudo resumir</string>
+    <string name="error_falta_clave">Falta la clave de %1$s.</string>
+    <string name="error_clave_invalida">La clave de %1$s no es válida.</string>
+    <string name="error_limite">%1$s llegó al límite de uso de la cuenta.</string>
+    <string name="error_servidor">%1$s no respondió.</string>
+    <string name="error_sin_conexion">No se pudo conectar con %1$s.</string>
+    <string name="error_rechazado">%1$s no pudo leer la Grabación.</string>
+    <string name="error_sin_grabacion">La Reunión no tiene Grabación.</string>
+    <string name="error_revisar_clave">Revisá la clave de %1$s</string>
+    <string name="error_revisar_clave_texto">Pegá la clave en Ajustes y tocá Reintentar.</string>
+    <string name="error_reintentar_texto">La app ya probó varias veces. Al reintentar, sigue desde este paso.</string>
+    <string name="paso_grabacion_guardada">Grabación guardada</string>
+    <string name="paso_grabacion_guardada_texto">%1$s de audio</string>
+    <string name="paso_transcribiendo">Transcribiendo</string>
+    <string name="paso_transcribiendo_texto">Separando lo que dijo cada Hablante</string>
+    <string name="paso_esperando_internet">Esperando internet</string>
+    <string name="paso_esperando_internet_texto">La Transcripción empieza sola cuando haya conexión</string>
+    <string name="procesando_aviso">Podés cerrar la app. La Reunión se procesa igual.</string>
+    <string name="transcripcion_titulo">Transcripción</string>
+    <string name="transcripcion_vacia">No se detectó voz en la Grabación. La Transcripción quedó vacía.</string>
+    <string name="hablante">Hablante %1$d</string>
+    <string name="ponerle_nombre">Ponerle nombre</string>
+    <string name="cambiar_nombre">Cambiar nombre</string>
+    <string name="nombre_etiqueta">Nombre</string>
+    <string name="hablante_dice">%1$s dice «%2$s».</string>
+    <plurals name="hablante_dice_y_mas">
+        <item quantity="one">%1$s dice «%2$s» y %3$d frase más.</item>
+        <item quantity="other">%1$s dice «%2$s» y %3$d frases más.</item>
+    </plurals>
+    <string name="nombre_se_ve_en">Se ve en la Transcripción, el Resumen y el texto compartido.</string>
+    <string name="cambiar_titulo">Cambiar título</string>
+    <string name="titulo_etiqueta">Título</string>
+    <string name="paso_resumiendo">Resumiendo</string>
+    <string name="paso_resumiendo_texto">Temas, Decisiones, Tareas y Pendientes</string>
+    <string name="paso_transcripcion_guardada">Transcripción guardada</string>
+    <string name="paso_esperando_internet_resumen">El Resumen empieza solo cuando haya conexión</string>
+    <string name="error_reintentar_resumen_texto">La Transcripción ya está guardada. Al reintentar, solo se hace el Resumen.</string>
+    <string name="error_rechazado_resumen">%1$s no pudo hacer el Resumen.</string>
+
+    <!-- Resumen -->
+    <string name="resumen_decisiones">Decisiones</string>
+    <string name="resumen_tareas">Tareas</string>
+    <string name="resumen_pendientes">Pendientes</string>
+    <string name="resumen_temas">Temas</string>
+    <string name="resumen_parte_vacia">No hay %1$s en esta Reunión.</string>
 </resources>

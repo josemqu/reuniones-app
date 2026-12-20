@@ -1,41 +1,412 @@
 package app.reuniones.reuniones
 
 import java.time.Duration
-import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * El núcleo de la app. No sabe de Android ni de HTTP.
- * Por ahora solo lista Reuniones; grabar, procesar y editar llegan en los próximos issues.
+ * Graba Reuniones con un [Grabador], las guarda en un [RepositorioReuniones]
+ * y las procesa (Transcripción y Resumen) en segundo plano con una [ColaDeProcesamiento].
  */
-class Reuniones(private val repositorio: RepositorioReuniones) {
+class Reuniones(
+    private val repositorio: RepositorioReuniones,
+    private val grabador: Grabador,
+    private val reloj: Reloj,
+    private val transcriptor: Transcriptor,
+    private val resumidor: Resumidor,
+    private val cola: ColaDeProcesamiento,
+) {
 
     /** Las Reuniones, de la más nueva a la más vieja. */
-    fun lista(): List<Reunion> = repositorio.todas().sortedByDescending { it.inicio }
-}
+    fun lista(): Flow<List<Reunion>> =
+        repositorio.observarTodas().map { todas -> todas.sortedByDescending { it.inicio } }
 
-data class Reunion(
-    val id: Long,
-    val titulo: String?,
-    val inicio: Instant,
-    val duracion: Duration,
-    val estado: EstadoReunion,
-)
+    /** Una Reunión por su id. Vacío si no existe (por ejemplo, si se descartó). */
+    fun reunion(id: Long): Flow<Reunion?> =
+        repositorio.observarTodas().map { todas -> todas.firstOrNull { it.id == id } }
 
-enum class EstadoReunion {
-    GRABANDO,
-    PAUSADA,
-    ESPERANDO_PROCESAMIENTO,
-    TRANSCRIBIENDO,
-    RESUMIENDO,
-    LISTA,
-    CON_ERROR,
-}
+    /** Empieza una Reunión nueva y su Grabación. */
+    suspend fun iniciar(): Reunion = mutex.withLock {
+        enCurso.value?.let { return it }
+        val nueva = Reunion(
+            id = 0,
+            titulo = null,
+            inicio = reloj.ahora(),
+            duracion = Duration.ZERO,
+            estado = EstadoReunion.GRABANDO,
+        )
+        val reunion = nueva.copy(id = repositorio.guardar(nueva))
+        try {
+            grabador.iniciar(reunion.id)
+        } catch (e: Exception) {
+            repositorio.borrar(reunion.id)
+            throw e
+        }
+        acumulado = Duration.ZERO
+        marcaTramo = reloj.marca()
+        _enCurso.value = reunion
+        reunion
+    }
 
-interface RepositorioReuniones {
-    fun todas(): List<Reunion>
-}
+    /** Termina la Grabación en curso. La Reunión queda esperando su procesamiento. */
+    suspend fun terminar(): Unit = mutex.withLock {
+        val actual = enCurso.value ?: return
+        val duracion = tiempoGrabado()
+        val ruta = try {
+            grabador.terminar()
+        } catch (e: Exception) {
+            // El micrófono no se cerró bien: se rescata lo que quedó en disco, como tras un cierre de golpe.
+            _enCurso.value = null
+            _pausadaPorLlamada.value = false
+            rescatar(actual)
+            return
+        }
+        _enCurso.value = null
+        _pausadaPorLlamada.value = false
+        val terminada = actual.copy(
+            duracion = duracion,
+            estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+            rutaGrabacion = ruta,
+        )
+        repositorio.guardar(terminada)
+        // Una Grabación corta espera a que el usuario diga si la conserva: no se manda a nadie antes.
+        if (terminada.duracion < DURACION_MINIMA) _porConfirmarDescarte.value = terminada else cola.programar(terminada.id)
+    }
 
-class RepositorioEnMemoria(iniciales: List<Reunion> = emptyList()) : RepositorioReuniones {
-    private val reuniones = iniciales.toMutableList()
-    override fun todas(): List<Reunion> = reuniones.toList()
+    /** Pausa la Grabación en curso. El tiempo en pausa no cuenta en la duración. */
+    suspend fun pausar(): Unit = mutex.withLock { pausarSinBloquear() }
+
+    /** Sigue la Grabación en pausa, en el mismo audio. */
+    suspend fun reanudar(): Unit = mutex.withLock { reanudarSinBloquear() }
+
+    /**
+     * Entró o salió una llamada: pausa la Grabación y recuerda que fue por la llamada.
+     * Si ya estaba en pausa, no hace nada: al cortar, sigue en pausa.
+     */
+    suspend fun pausarPorLlamada(): Unit = mutex.withLock {
+        if (enCurso.value?.estado != EstadoReunion.GRABANDO) return
+        pausarSinBloquear()
+        _pausadaPorLlamada.value = true
+    }
+
+    /** Se cortó la llamada: sigue la Grabación solo si se pausó por ella. */
+    suspend fun reanudarTrasLlamada(): Unit = mutex.withLock {
+        if (!_pausadaPorLlamada.value) return
+        reanudarSinBloquear()
+    }
+
+    private val _pausadaPorLlamada = MutableStateFlow(false)
+
+    /** La Grabación en curso está en pausa por una llamada y sigue sola al cortar. */
+    val pausadaPorLlamada: StateFlow<Boolean> = _pausadaPorLlamada.asStateFlow()
+
+    private suspend fun pausarSinBloquear() {
+        val actual = enCurso.value ?: return
+        if (actual.estado != EstadoReunion.GRABANDO) return
+        grabador.pausar()
+        acumulado = tiempoGrabado()
+        marcaTramo = null
+        val pausada = actual.copy(estado = EstadoReunion.PAUSADA, duracion = acumulado)
+        repositorio.guardar(pausada)
+        _enCurso.value = pausada
+    }
+
+    private suspend fun reanudarSinBloquear() {
+        _pausadaPorLlamada.value = false
+        val actual = enCurso.value ?: return
+        if (actual.estado != EstadoReunion.PAUSADA) return
+        grabador.reanudar()
+        marcaTramo = reloj.marca()
+        val grabando = actual.copy(estado = EstadoReunion.GRABANDO)
+        repositorio.guardar(grabando)
+        _enCurso.value = grabando
+    }
+
+    /** Borra una Grabación corta que el usuario no quiere. */
+    suspend fun descartar(id: Long) = borrar(id)
+
+    /** Borra la Reunión entera: sus datos y todos sus archivos. La que se está grabando no se borra. */
+    suspend fun borrar(id: Long) = mutex.withLock {
+        if (_enCurso.value?.id == id) return@withLock
+        cola.cancelar(id)
+        grabador.borrarArchivos(id)
+        repositorio.borrar(id)
+        olvidarPregunta(id)
+    }
+
+    /**
+     * Borra solo el audio para ahorrar espacio. La Transcripción y el Resumen quedan.
+     * No hace nada mientras falte transcribir: sin el audio no se podría.
+     */
+    suspend fun borrarGrabacion(id: Long): Unit = mutex.withLock {
+        val reunion = repositorio.buscar(id) ?: return
+        val ruta = reunion.rutaGrabacion ?: return
+        if (repositorio.transcripcion(id) == null) return
+        grabador.borrar(ruta)
+        repositorio.guardar(reunion.copy(rutaGrabacion = null))
+    }
+
+    /** El usuario quiere quedarse con una Grabación corta. */
+    fun conservar(id: Long) {
+        olvidarPregunta(id)
+        cola.programar(id)
+    }
+
+    /** Cambia el título de la Reunión. Un título en blanco la deja sin título. */
+    suspend fun cambiarTitulo(id: Long, titulo: String) {
+        actualizar(id) { copy(titulo = titulo.trim().ifEmpty { null }) }
+    }
+
+    /**
+     * Le pone nombre a un Hablante de la Reunión. Un nombre en blanco lo vuelve a "Hablante N".
+     * La Transcripción y el Resumen guardados no cambian: los nombres se aplican al mostrar.
+     */
+    suspend fun nombrarHablante(id: Long, hablante: Int, nombre: String): Unit = mutex.withLock {
+        if (repositorio.buscar(id) == null) return
+        repositorio.guardarNombreHablante(id, hablante, nombre.trim().ifEmpty { null })
+    }
+
+    /** Los nombres de los Hablantes de una Reunión, por número de Hablante. Los que no tienen nombre no están. */
+    fun nombresHablantes(id: Long): Flow<Map<Int, String>> = repositorio.observarNombresHablantes(id)
+
+    /** La Transcripción de una Reunión. Vacío (null) mientras no se transcribió. */
+    fun transcripcion(id: Long): Flow<List<Segmento>?> = repositorio.observarTranscripcion(id)
+
+    /** El Resumen de una Reunión. Vacío (null) mientras no se resumió, o si no se detectó voz. */
+    fun resumen(id: Long): Flow<Resumen?> = repositorio.observarResumen(id)
+
+    /**
+     * Hace los pasos del procesamiento que faltan. Cada paso guarda su resultado,
+     * así un reintento no repite lo que ya salió bien.
+     *
+     * Un fallo pasajero deja la Reunión esperando y pide reintentar (ver [trasFallo]).
+     */
+    suspend fun procesar(id: Long): ResultadoProcesamiento {
+        val reunion = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
+        if (reunion.estado !in PROCESABLES) return ResultadoProcesamiento.TERMINADO
+        for (paso in pasos) {
+            val actual = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
+            if (paso.hecho(actual)) continue
+            actualizar(id) { copy(estado = paso.estado, error = null) }
+            val fallo = try {
+                paso.hacer(actual)
+                null
+            } catch (e: CancellationException) {
+                // Android cortó el trabajo (sin internet, sin batería) o se borró la Reunión.
+                // No queda "transcribiendo" ni "resumiendo": vuelve a esperar.
+                withContext(NonCancellable) {
+                    actualizar(id) { if (estado == paso.estado) copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO) else this }
+                }
+                throw e
+            } catch (e: FalloDeServicio) {
+                e
+            } catch (e: Exception) {
+                // Un error que el adaptador no esperaba: se trata como un fallo pasajero del servicio.
+                FalloDeServicio(TipoFallo.SERVIDOR, "Error inesperado en ${paso.nombre}", e)
+            }
+            if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo)
+            // Cada paso que sale bien empieza la cuenta de intentos de nuevo.
+            actualizar(id) { copy(fallosSeguidos = 0) }
+        }
+        actualizar(id) { copy(estado = EstadoReunion.LISTA, error = null, fallosSeguidos = 0) }
+        return ResultadoProcesamiento.TERMINADO
+    }
+
+    /**
+     * Sin internet, la Reunión espera y se reintenta sin límite: no cuenta como intento.
+     * Un fallo pasajero del servicio cuenta; al llegar a [INTENTOS_AUTOMATICOS], queda con error.
+     */
+    private suspend fun trasFallo(id: Long, paso: PasoProcesamiento, tipo: TipoFallo): ResultadoProcesamiento {
+        var resultado = ResultadoProcesamiento.TERMINADO
+        actualizar(id) {
+            val fallos = if (tipo == TipoFallo.SIN_CONEXION) fallosSeguidos else fallosSeguidos + 1
+            if (tipo.reintentable && fallos < INTENTOS_AUTOMATICOS) {
+                resultado = ResultadoProcesamiento.REINTENTAR_MAS_TARDE
+                copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, fallosSeguidos = fallos)
+            } else {
+                copy(estado = EstadoReunion.CON_ERROR, error = ErrorProcesamiento(paso, tipo), fallosSeguidos = 0)
+            }
+        }
+        return resultado
+    }
+
+    /** El botón Reintentar: borra el error y vuelve a procesar desde el paso que falló. */
+    suspend fun reintentar(id: Long): Unit = mutex.withLock {
+        val reunion = repositorio.buscar(id) ?: return
+        if (reunion.estado != EstadoReunion.CON_ERROR) return
+        repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
+        cola.programar(id, deNuevo = true)
+    }
+
+    /**
+     * Cambia una Reunión solo si todavía existe (pudo borrarse mientras se procesaba).
+     * Leer, cambiar y guardar pasa sin que otro cambio se meta en el medio.
+     */
+    private suspend fun actualizar(id: Long, cambio: Reunion.() -> Reunion): Unit = mutex.withLock {
+        val reunion = repositorio.buscar(id) ?: return
+        repositorio.guardar(reunion.cambio())
+    }
+
+    /**
+     * Un paso del procesamiento. [hecho] mira si su resultado ya está guardado;
+     * [hacer] lo calcula y lo guarda.
+     */
+    private class Paso(
+        val nombre: PasoProcesamiento,
+        val estado: EstadoReunion,
+        val hecho: suspend (Reunion) -> Boolean,
+        val hacer: suspend (Reunion) -> Unit,
+    )
+
+    private val pasos = listOf(
+        Paso(
+            nombre = PasoProcesamiento.UNIR_PEDAZOS,
+            estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+            hecho = { reunion ->
+                val ruta = reunion.rutaGrabacion
+                repositorio.transcripcion(reunion.id) != null || ruta == null || !grabador.faltaUnir(ruta)
+            },
+            hacer = { reunion ->
+                try {
+                    grabador.unir(checkNotNull(reunion.rutaGrabacion))
+                } catch (e: Exception) {
+                    throw FalloDeServicio(TipoFallo.SIN_GRABACION, "No se pudieron unir los pedazos", e)
+                }
+            },
+        ),
+        Paso(
+            nombre = PasoProcesamiento.TRANSCRIBIR,
+            estado = EstadoReunion.TRANSCRIBIENDO,
+            hecho = { repositorio.transcripcion(it.id) != null },
+            hacer = { reunion ->
+                val ruta = reunion.rutaGrabacion
+                    ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
+                val segmentos = transcriptor.transcribir(ruta)
+                // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
+                mutex.withLock {
+                    if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)
+                }
+            },
+        ),
+        Paso(
+            nombre = PasoProcesamiento.RESUMIR,
+            estado = EstadoReunion.RESUMIENDO,
+            // Sin voz no hay nada que resumir: el paso queda hecho sin pedir el Resumen.
+            hecho = { repositorio.resumen(it.id) != null || repositorio.transcripcion(it.id).isNullOrEmpty() },
+            hacer = { reunion ->
+                val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
+                val resumen = resumidor.resumir(textoTranscripcion(segmentos))
+                mutex.withLock {
+                    // Si la borraron mientras se resumía, no queda un Resumen suelto.
+                    val actual = repositorio.buscar(reunion.id) ?: return@withLock
+                    repositorio.guardarResumen(reunion.id, resumen)
+                    // El título sugerido no pisa un título que ya tenga la Reunión.
+                    repositorio.guardar(actual.copy(titulo = actual.titulo ?: resumen.titulo))
+                }
+            },
+        ),
+    )
+
+    private fun olvidarPregunta(id: Long) {
+        _porConfirmarDescarte.update { if (it?.id == id) null else it }
+    }
+
+    private val _porConfirmarDescarte = MutableStateFlow<Reunion?>(null)
+
+    /** Una Reunión que se grabó tan poco que hay que preguntar si se descarta. */
+    val porConfirmarDescarte: StateFlow<Reunion?> = _porConfirmarDescarte.asStateFlow()
+
+    /**
+     * Para llamar al abrir la app. Una Reunión que quedó grabando o en pausa sin Grabación
+     * en curso se cortó de golpe (sin batería, o Android cerró la app): se cierra con lo que
+     * quedó en disco y se manda a procesar. Si no quedó audio, se descarta.
+     *
+     * Una Grabación corta recuperada se procesa sin preguntar: nadie vio el cierre.
+     * También se manda a procesar lo que esperaba procesamiento sin estar en la cola,
+     * como una Grabación corta cuya pregunta de descarte quedó sin contestar al cerrar la app.
+     */
+    suspend fun recuperarInterrumpidas(): Unit = mutex.withLock {
+        val enEstaApp = setOfNotNull(enCurso.value?.id, porConfirmarDescarte.value?.id)
+        for (reunion in repositorio.observarTodas().first()) {
+            if (reunion.id in enEstaApp) continue
+            when (reunion.estado) {
+                EstadoReunion.GRABANDO, EstadoReunion.PAUSADA -> rescatar(reunion)
+                in PROCESABLES -> cola.programar(reunion.id)
+                else -> Unit
+            }
+        }
+    }
+
+    /**
+     * Cierra una Reunión cuya Grabación se cortó sin terminar bien, con el audio sano que quedó
+     * en disco, y la manda a procesar. Si no quedó audio, la borra.
+     */
+    private suspend fun rescatar(reunion: Reunion) {
+        val grabada = grabador.recuperar(reunion.id)
+        if (grabada == null) {
+            repositorio.borrar(reunion.id)
+            return
+        }
+        repositorio.guardar(
+            reunion.copy(
+                duracion = grabada.duracion,
+                estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+                rutaGrabacion = grabada.ruta,
+            ),
+        )
+        cola.programar(reunion.id)
+    }
+
+    /** La Grabación en curso ya lleva [AVISO_GRABACION_LARGA]: hay que avisar que sigue grabando. */
+    fun hayQueAvisarQueSigueGrabando(): Boolean = tiempoGrabado() >= AVISO_GRABACION_LARGA
+
+    /** Cuánto lleva la Grabación en curso. Cero si no se está grabando. */
+    fun tiempoGrabado(): Duration {
+        if (enCurso.value == null) return Duration.ZERO
+        val tramo = marcaTramo?.let { reloj.marca() - it } ?: Duration.ZERO
+        return acumulado + tramo
+    }
+
+    private val mutex = Mutex()
+    /** Tiempo grabado antes del tramo actual (los tramos se separan por pausas). */
+    private var acumulado: Duration = Duration.ZERO
+
+    /** Cuándo empezó el tramo que se está grabando. Vacío en pausa. */
+    private var marcaTramo: Duration? = null
+    private val _enCurso = MutableStateFlow<Reunion?>(null)
+
+    /** La Reunión que se está grabando, o vacío. */
+    val enCurso: StateFlow<Reunion?> = _enCurso.asStateFlow()
+
+    companion object {
+        /**
+         * Cuántas veces seguidas puede fallar el servicio (límite, servidor) antes de mostrar el error.
+         * La falta de internet no cuenta.
+         */
+        const val INTENTOS_AUTOMATICOS = 5
+
+        /** A este tiempo de Grabación la app avisa que sigue grabando, por si se olvidó de terminarla. */
+        val AVISO_GRABACION_LARGA: Duration = Duration.ofHours(3)
+
+        /** Una Grabación más corta que esto probablemente se hizo sin querer. */
+        private val DURACION_MINIMA: Duration = Duration.ofSeconds(30)
+
+        /** Estados desde los que se puede procesar. Transcribiendo o Resumiendo: la app se cerró a mitad. */
+        private val PROCESABLES = setOf(
+            EstadoReunion.ESPERANDO_PROCESAMIENTO,
+            EstadoReunion.TRANSCRIBIENDO,
+            EstadoReunion.RESUMIENDO,
+        )
+    }
 }
