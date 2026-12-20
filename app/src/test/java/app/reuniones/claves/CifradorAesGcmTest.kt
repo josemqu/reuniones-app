@@ -29,6 +29,19 @@ class CifradorAesGcmTest {
     }
 
     @Test
+    fun cifraConUnCipherQueNoAceptaIvAjenoComoElDelKeystore() {
+        val cifrador = CifradorAesGcm(clave(), nuevoCipher = { CipherComoKeystore() })
+        assertEquals("sk-valor-1234", cifrador.descifrar(cifrador.cifrar("sk-valor-1234")))
+    }
+
+    @Test
+    fun loCifradoConElKeystoreSeDescifraConElCipherComun() {
+        val clave = clave()
+        val texto = CifradorAesGcm(clave, nuevoCipher = { CipherComoKeystore() }).cifrar("igual")
+        assertEquals("igual", CifradorAesGcm(clave).descifrar(texto))
+    }
+
+    @Test
     fun conOtraClaveNoSeDescifra() {
         val texto = CifradorAesGcm(clave()).cifrar("secreto")
         assertEquals(null, CifradorAesGcm(clave()).descifrarONulo(texto))
