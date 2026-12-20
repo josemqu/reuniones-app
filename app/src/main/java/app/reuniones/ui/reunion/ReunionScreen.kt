@@ -19,6 +19,20 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import app.reuniones.reuniones.indiceSonandoEn
+import app.reuniones.ui.Trazo
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.TextButton
 import app.reuniones.reuniones.conNombres
 import app.reuniones.reuniones.TextosParaCompartir
@@ -64,7 +78,6 @@ import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.Segmento
 import app.reuniones.reuniones.Tarea
 import app.reuniones.ui.Trazo
-import androidx.compose.ui.graphics.Color
 import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.detalleError
 import app.reuniones.ui.esDeClave
@@ -119,6 +132,28 @@ fun ReunionScreen(
     var confirmar by remember { mutableStateOf<Borrado?>(null) }
     var editandoTitulo by remember { mutableStateOf(false) }
     var nombrando by remember { mutableStateOf<Int?>(null) }
+    val hayTranscripcion = !transcripcion.isNullOrEmpty()
+    var pestana by rememberSaveable { mutableIntStateOf(PESTANA_RESUMEN) }
+    // Estado del audio, que informa el reproductor: la Transcripción lo sigue mientras suena.
+    var sonando by remember { mutableStateOf(false) }
+    var posicionMs by remember { mutableIntStateOf(0) }
+    var siguiendo by remember { mutableStateOf(true) }
+    val lista = rememberLazyListState()
+    val segmentoSonando = if (sonando && hayTranscripcion) transcripcion?.indiceSonandoEn(Duration.ofMillis(posicionMs.toLong())) else null
+    val enTranscripcion = hayTranscripcion && pestana == PESTANA_TRANSCRIPCION
+    // Si el usuario mueve la lista con el dedo, deja de seguir al audio.
+    val dejarDeSeguir = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) siguiendo = false
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(pestana) { lista.scrollToItem(0) }
+    LaunchedEffect(segmentoSonando, siguiendo, enTranscripcion) {
+        if (enTranscripcion && siguiendo && segmentoSonando != null) lista.animateScrollToItem(PRIMER_SEGMENTO + segmentoSonando)
+    }
     // Sin Transcripción todavía hace falta el audio, así que no se ofrece borrarlo.
     val puedeBorrarGrabacion = reunion.rutaGrabacion != null && transcripcion != null
     Scaffold(
@@ -184,10 +219,19 @@ fun ReunionScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colores.fondo),
             )
         },
-        bottomBar = { reunion.rutaGrabacion?.let { Reproductor(it) } },
+        bottomBar = {
+            reunion.rutaGrabacion?.let {
+                Reproductor(it) { suena, posicion ->
+                    sonando = suena
+                    posicionMs = posicion
+                }
+            }
+        },
     ) { padding ->
+      Box(Modifier.fillMaxSize().padding(padding)) {
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
+            Modifier.fillMaxSize().nestedScroll(dejarDeSeguir),
+            state = lista,
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
         ) {
             item {
@@ -207,8 +251,9 @@ fun ReunionScreen(
                 }
                 Spacer(Modifier.height(24.dp))
             }
+            if (hayTranscripcion) item { Pestanas(pestana) { pestana = it } }
             val error = reunion.error
-            when {
+            if (!hayTranscripcion || pestana == PESTANA_RESUMEN) when {
                 reunion.estado == EstadoReunion.CON_ERROR && error != null -> item {
                     ConError(reunion, error, onAjustes, onReintentar)
                 }
@@ -217,21 +262,28 @@ fun ReunionScreen(
                 transcripcion.isEmpty() -> item { TextoSuelto(stringResource(R.string.transcripcion_vacia)) }
                 resumen != null -> item { PartesDelResumen(resumen, nombres) }
             }
-            // La Transcripción va abajo, también mientras se resume o si falló el Resumen.
-            if (!transcripcion.isNullOrEmpty()) {
-                item {
-                    Spacer(Modifier.height(32.dp))
-                    Text(
-                        stringResource(R.string.transcripcion_titulo).uppercase(),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colores.tinta2,
+            // La Transcripción tiene su pestaña, también mientras se resume o si falló el Resumen.
+            if (transcripcion != null && enTranscripcion) {
+                itemsIndexed(transcripcion) { i, segmento ->
+                    FilaSegmento(
+                        segmento,
+                        nombres[segmento.hablante],
+                        resaltado = i == segmentoSonando,
+                        onNombrar = { nombrando = segmento.hablante },
                     )
-                    Spacer(Modifier.height(8.dp))
                 }
-                items(transcripcion) { FilaSegmento(it, nombres[it.hablante], onNombrar = { nombrando = it.hablante }) }
             }
+            // Estadísticas queda plegada al final, en las dos pestañas.
             item { SeccionEstadisticas(estadisticas) }
         }
+        if (enTranscripcion && sonando && !siguiendo && segmentoSonando != null) {
+            Button(
+                onClick = { siguiendo = true },
+                colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.volver_al_audio), style = MaterialTheme.typography.labelLarge) }
+        }
+      }
     }
 
     if (editandoTitulo) {
@@ -529,9 +581,15 @@ private fun Paso(hecho: Boolean, titulo: String, texto: String, fallo: Boolean =
  * el botón para ponerle nombre, la hora y el texto.
  */
 @Composable
-private fun FilaSegmento(segmento: Segmento, nombre: String?, onNombrar: () -> Unit) {
+private fun FilaSegmento(segmento: Segmento, nombre: String?, resaltado: Boolean, onNombrar: () -> Unit) {
     val colores = Pizarra.colores
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (resaltado) colores.riel else Color.Transparent, RoundedCornerShape(8.dp))
+            .semantics { selected = resaltado }
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+    ) {
         Box(
             Modifier.size(26.dp).background(colores.imanes[(segmento.hablante - 1).mod(colores.imanes.size)], CircleShape),
             contentAlignment = Alignment.Center,
@@ -572,9 +630,45 @@ private fun FilaSegmento(segmento: Segmento, nombre: String?, onNombrar: () -> U
     }
 }
 
+private const val PESTANA_RESUMEN = 0
+private const val PESTANA_TRANSCRIPCION = 1
+
+/** Posición en la lista del primer Segmento: antes van la fecha y las pestañas. */
+private const val PRIMER_SEGMENTO = 2
+
+/** Pestañas Resumen / Transcripción: áreas de 48 dp y el trazo de 64×7 dp pegado al divisor bajo la activa. */
+@Composable
+private fun Pestanas(seleccionada: Int, onElegir: (Int) -> Unit) {
+    val colores = Pizarra.colores
+    val titulos = listOf(R.string.pestana_resumen, R.string.transcripcion_titulo)
+    Column {
+        Row(Modifier.fillMaxWidth()) {
+            titulos.forEachIndexed { i, titulo ->
+                val activa = i == seleccionada
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(titulo),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (activa) colores.tinta else colores.tinta2,
+                    )
+                    if (activa) Trazo(colores.tinta, Modifier.align(Alignment.BottomCenter), ancho = 64.dp, alto = 7.dp)
+                }
+            }
+        }
+        HorizontalDivider(color = colores.divisor)
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
 /** Reproductor fijo abajo: Reproducir o Pausar, barra de avance y "12:40 / 47:12". */
 @Composable
-private fun Reproductor(ruta: String) {
+private fun Reproductor(ruta: String, onEstado: (sonando: Boolean, posicionMs: Int) -> Unit) {
     val colores = Pizarra.colores
     val reproductor = remember(ruta) {
         runCatching { MediaPlayer().apply { setDataSource(ruta); prepare() } }.getOrNull()
@@ -587,6 +681,7 @@ private fun Reproductor(ruta: String) {
         reproductor?.setOnCompletionListener { sonando = false; posicion = total }
         onDispose { reproductor?.release() }
     }
+    LaunchedEffect(sonando, posicion) { onEstado(sonando, posicion) }
     LaunchedEffect(sonando) {
         while (sonando && reproductor != null) {
             posicion = reproductor.currentPosition

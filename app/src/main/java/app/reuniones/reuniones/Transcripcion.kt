@@ -10,6 +10,13 @@ data class Segmento(
     val texto: String,
 )
 
+/**
+ * Índice del Segmento que suena en [instante] de la Grabación: el último que ya empezó.
+ * En un silencio entre dos Segmentos sigue marcado el anterior. Null antes del primero o sin Segmentos.
+ */
+fun List<Segmento>.indiceSonandoEn(instante: Duration): Int? =
+    indexOfLast { it.inicio <= instante }.takeIf { it >= 0 }
+
 /** Pasa una Grabación a texto separado por Hablante. La implementación usa ElevenLabs. */
 interface Transcriptor {
     /**
