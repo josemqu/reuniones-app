@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.Estadisticas
+import app.reuniones.reuniones.TiempoHablante
 import app.reuniones.ui.formatoDolares
 import app.reuniones.ui.formatoMinutos
 import java.text.NumberFormat
@@ -82,6 +83,7 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
                     dolares = estadisticas.claude?.dolares,
                 )
                 FilaTotal(estadisticas.totalDolares)
+                FilaHablantes(estadisticas.hablantes)
                 Spacer(Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.estadisticas_nota),
@@ -110,6 +112,30 @@ private fun FilaTotal(dolares: Double?) {
             style = MaterialTheme.typography.bodyLarge,
             color = if (dolares != null) colores.tinta else colores.tinta2,
         )
+    }
+}
+
+/** Cuánto habló cada Hablante, con el nombre que le puso el usuario. Sin datos, "Sin datos". */
+@Composable
+private fun FilaHablantes(hablantes: List<TiempoHablante>) {
+    val colores = Pizarra.colores
+    Column {
+        Text(
+            stringResource(R.string.estadisticas_hablantes),
+            style = MaterialTheme.typography.bodyLarge,
+            color = colores.tinta,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        if (hablantes.isEmpty()) {
+            Text(stringResource(R.string.estadisticas_sin_datos), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        }
+        hablantes.forEach {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Text(it.nombre, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.estadisticas_porcentaje, formatoMinutos(it.porcentaje)), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
+            }
+        }
+        HorizontalDivider(color = colores.divisor, modifier = Modifier.padding(top = 12.dp))
     }
 }
 

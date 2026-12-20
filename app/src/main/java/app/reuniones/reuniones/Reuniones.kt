@@ -225,7 +225,10 @@ class Reuniones(
     fun resumen(id: Long): Flow<Resumen?> = repositorio.observarResumen(id)
 
     /** Las estadísticas de una Reunión. Se actualizan mientras se procesa. Sin datos en las Reuniones viejas. */
-    fun estadisticas(id: Long): Flow<Estadisticas> = repositorio.observarCosto(id).map { Estadisticas.de(it) }
+    fun estadisticas(id: Long): Flow<Estadisticas> =
+        combine(repositorio.observarCosto(id), repositorio.observarTranscripcion(id), repositorio.observarNombresHablantes(id)) { costo, transcripcion, nombres ->
+            Estadisticas.de(costo, transcripcion, nombres)
+        }
 
     /**
      * Marca como hecha (o abierta otra vez) la Tarea número [indice] del Resumen de la Reunión.
