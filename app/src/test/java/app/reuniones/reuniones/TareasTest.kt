@@ -12,7 +12,8 @@ class TareasTest {
 
     private val reloj = RelojFalso(Instant.parse("2026-12-18T10:05:00Z"))
     private val resumidor = ResumidorFalso()
-    private val reuniones = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, TranscriptorFalso(), resumidor, ColaFalsa())
+    private val repositorio = RepositorioEnMemoria()
+    private val reuniones = Reuniones(repositorio, GrabadorFalso(), reloj, TranscriptorFalso(), resumidor, ColaFalsa())
 
     private suspend fun resumida(vararg tareas: Tarea): Reunion {
         resumidor.resumen = resumidor.resumen.copy(tareas = tareas.toList())
@@ -38,7 +39,7 @@ class TareasTest {
     fun unaTareaMarcadaComoHechaSaleDeLasAbiertasYQuedaHechaEnElResumen() = runTest {
         val reunion = resumida(Tarea("Pedir presupuesto", null, null), Tarea("Comprar membrana", null, null))
 
-        reuniones.marcarTarea(reunion.id, 0, hecha = true)
+        reuniones.marcarTarea(reunion.id, 0, Tarea("Pedir presupuesto", null, null), hecha = true)
 
         assertEquals(listOf("Comprar membrana"), reuniones.tareasAbiertas().first().map { it.tarea.descripcion })
         assertEquals(listOf(true, false), reuniones.resumen(reunion.id).first()!!.tareas.map { it.hecha })
@@ -47,9 +48,9 @@ class TareasTest {
     @Test
     fun desmarcarUnaTareaLaVuelveAAbrir() = runTest {
         val reunion = resumida(Tarea("Pedir presupuesto", null, null))
-        reuniones.marcarTarea(reunion.id, 0, hecha = true)
+        reuniones.marcarTarea(reunion.id, 0, Tarea("Pedir presupuesto", null, null), hecha = true)
 
-        reuniones.marcarTarea(reunion.id, 0, hecha = false)
+        reuniones.marcarTarea(reunion.id, 0, Tarea("Pedir presupuesto", null, null), hecha = false)
 
         assertEquals(listOf("Pedir presupuesto"), reuniones.tareasAbiertas().first().map { it.tarea.descripcion })
     }
@@ -83,10 +84,23 @@ class TareasTest {
     fun marcarUnaTareaQueNoExisteNoCambiaNada() = runTest {
         val reunion = resumida(Tarea("Pedir presupuesto", null, null))
 
-        reuniones.marcarTarea(reunion.id, 5, hecha = true)
-        reuniones.marcarTarea(reunion.id + 1, 0, hecha = true)
+        reuniones.marcarTarea(reunion.id, 5, Tarea("Pedir presupuesto", null, null), hecha = true)
+        reuniones.marcarTarea(reunion.id + 1, 0, Tarea("Pedir presupuesto", null, null), hecha = true)
 
         assertEquals(listOf("Pedir presupuesto"), reuniones.tareasAbiertas().first().map { it.tarea.descripcion })
+    }
+
+    @Test
+    fun siElResumenCambioMarcarUnaTareaViejaNoMarcaOtra() = runTest {
+        val reunion = resumida(Tarea("Pedir presupuesto", null, null))
+        val vista = reuniones.tareasAbiertas().first().single()
+        // Se vuelve a hacer el Resumen: en el lugar 0 queda otra Tarea.
+        val nuevo = reuniones.resumen(reunion.id).first()!!.copy(tareas = listOf(Tarea("Comprar membrana", null, null)))
+        repositorio.guardarResumen(reunion.id, nuevo)
+
+        reuniones.marcarTarea(reunion.id, vista.indice, vista.tarea, hecha = true)
+
+        assertEquals(listOf("Comprar membrana"), reuniones.tareasAbiertas().first().map { it.tarea.descripcion })
     }
 
     @Test

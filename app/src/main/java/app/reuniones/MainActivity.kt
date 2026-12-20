@@ -269,7 +269,7 @@ private fun AppReuniones(
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
-                    onMarcarTarea = { indice, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, hecha) } },
+                    onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
                     onBorrarGrabacion = { scope.launch { reuniones.borrarGrabacion(it.id) } },
                     onBorrarReunion = {
                         abierta = NINGUNA
@@ -294,7 +294,7 @@ private fun AppReuniones(
             filas = filas,
             tareasAbiertas = tareasAbiertas,
             tiempoGrabado = tiempoLista,
-            onMarcarTarea = { abierta -> scope.launch { reuniones.marcarTarea(abierta.reunion.id, abierta.indice, hecha = true) } },
+            onMarcarTarea = { tarea -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) } },
             onAjustes = { enAjustes = true },
             onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
             onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },

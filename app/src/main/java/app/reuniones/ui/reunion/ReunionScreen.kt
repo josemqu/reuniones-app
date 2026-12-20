@@ -146,7 +146,7 @@ fun ReunionScreen(
     onReintentar: () -> Unit = {},
     onBorrarGrabacion: () -> Unit = {},
     onBorrarReunion: () -> Unit = {},
-    onMarcarTarea: (indice: Int, hecha: Boolean) -> Unit = { _, _ -> },
+    onMarcarTarea: (indice: Int, tarea: Tarea, hecha: Boolean) -> Unit,
 ) {
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
@@ -441,7 +441,7 @@ private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?) {
 
 /** Las cuatro partes del Resumen, en el orden del texto compartido, cada una con su tinta y su trazo. Una parte vacía lo dice. */
 @Composable
-private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>, onMarcarTarea: (Int, Boolean) -> Unit) {
+private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>, onMarcarTarea: (Int, Tarea, Boolean) -> Unit) {
     val resumen = guardado.conNombres(nombres)
     val colores = Pizarra.colores
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -454,7 +454,7 @@ private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>, onMar
         Parte(stringResource(R.string.resumen_tareas), colores.tareas, resumen.tareas.size) {
             // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
             guardado.tareas.zip(resumen.tareas).forEachIndexed { i, (original, conNombre) ->
-                FilaTarea(original, conNombre, nombres) { onMarcarTarea(i, it) }
+                FilaTarea(original, conNombre, nombres) { onMarcarTarea(i, original, it) }
             }
         }
         Parte(stringResource(R.string.resumen_pendientes), colores.pendientes, resumen.pendientes.size) {

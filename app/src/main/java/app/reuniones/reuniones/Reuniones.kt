@@ -246,11 +246,14 @@ class Reuniones(
 
     /**
      * Marca como hecha (o abierta otra vez) la Tarea número [indice] del Resumen de la Reunión.
-     * No hace nada si la Reunión no tiene Resumen o no tiene esa Tarea.
+     * [tarea] es la Tarea que vio el usuario: si en ese lugar ahora hay otra (se volvió a hacer el Resumen),
+     * no hace nada, para no marcar una Tarea que el usuario no eligió.
+     * Tampoco hace nada si la Reunión no tiene Resumen o no tiene esa Tarea.
      */
-    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean): Unit = mutex.withLock {
+    suspend fun marcarTarea(id: Long, indice: Int, tarea: Tarea, hecha: Boolean): Unit = mutex.withLock {
         val resumen = repositorio.resumen(id) ?: return
         if (indice !in resumen.tareas.indices) return
+        if (resumen.tareas[indice].copy(hecha = false) != tarea.copy(hecha = false)) return
         val tareas = resumen.tareas.toMutableList().also { it[indice] = it[indice].copy(hecha = hecha) }
         repositorio.guardarResumen(id, resumen.copy(tareas = tareas))
     }
