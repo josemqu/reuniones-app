@@ -20,7 +20,8 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -64,8 +65,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -124,6 +125,7 @@ import app.reuniones.ui.formatoHora
 import app.reuniones.ui.theme.Pizarra
 import java.time.Duration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Una Reunión terminada: sus datos, cómo va el procesamiento (o el error con Reintentar),
@@ -155,14 +157,19 @@ fun ReunionScreen(
     var editandoTitulo by remember { mutableStateOf(false) }
     var nombrando by remember { mutableStateOf<Int?>(null) }
     val hayTranscripcion = !transcripcion.isNullOrEmpty()
-    var pestana by rememberSaveable { mutableIntStateOf(PESTANA_RESUMEN) }
+    // Una página por pestaña: tocar la pestaña o deslizar a los lados mueve la misma página.
+    val paginas = rememberPagerState(initialPage = PESTANA_RESUMEN) { if (hayTranscripcion) 2 else 1 }
+    val pestana = paginas.currentPage
+    val alcance = rememberCoroutineScope()
     // Estado del audio, que informa el reproductor: la Transcripción lo sigue mientras suena.
     val sonando = reproduccion.sonando
     val posicionMs = reproduccion.posicion
     // Si se borra la Grabación, el audio se corta.
     LaunchedEffect(reunion.rutaGrabacion) { if (reunion.rutaGrabacion == null) reproduccion.soltar() }
     var siguiendo by remember { mutableStateOf(true) }
-    val lista = rememberLazyListState()
+    // Cada pestaña guarda su propio desplazamiento.
+    val listaResumen = rememberLazyListState()
+    val listaTranscripcion = rememberLazyListState()
     val segmentoSonando = if (sonando && hayTranscripcion) transcripcion?.indiceSonandoEn(Duration.ofMillis(posicionMs.toLong())) else null
     val enTranscripcion = hayTranscripcion && pestana == PESTANA_TRANSCRIPCION
     // Si el usuario mueve la lista con el dedo, deja de seguir al audio.
@@ -174,7 +181,6 @@ fun ReunionScreen(
             }
         }
     }
-    LaunchedEffect(pestana) { lista.scrollToItem(0) }
     // Sin Transcripción todavía hace falta el audio, así que no se ofrece borrarlo.
     val puedeBorrarGrabacion = reunion.rutaGrabacion != null && transcripcion != null
     // Con Transcripción pero sin audio, la Grabación se borró: el reproductor no está y se avisa.
@@ -182,7 +188,7 @@ fun ReunionScreen(
     // Antes de los Segmentos van el aviso de Grabación borrada (si está) y la cabecera.
     val primerSegmento = if (avisoGrabacionBorrada) 2 else 1
     LaunchedEffect(segmentoSonando, siguiendo, enTranscripcion) {
-        if (enTranscripcion && siguiendo && segmentoSonando != null) lista.animateScrollToItem(primerSegmento + segmentoSonando)
+        if (enTranscripcion && siguiendo && segmentoSonando != null) listaTranscripcion.animateScrollToItem(primerSegmento + segmentoSonando)
     }
     Scaffold(
         containerColor = colores.fondo,
@@ -280,20 +286,32 @@ fun ReunionScreen(
     ) { padding ->
       Box(Modifier.fillMaxSize().padding(padding)) {
         Column(Modifier.fillMaxSize()) {
-        // Las pestañas quedan fuera de la lista: fijas arriba mientras el contenido se desplaza.
-        if (hayTranscripcion) Box(Modifier.padding(horizontal = 20.dp)) { Pestanas(pestana) { pestana = it } }
+        // Las pestañas quedan fuera de las listas: fijas arriba mientras el contenido se desplaza.
+        if (hayTranscripcion) Box(Modifier.padding(horizontal = 20.dp)) {
+            Pestanas(pestana) { alcance.launch { paginas.animateScrollToPage(it) } }
+        }
+        // Deslizar a los lados cambia de pestaña. El reproductor está fuera, en la barra de abajo,
+        // así que su barra de avance no compite con este gesto.
+        HorizontalPager(
+            state = paginas,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            userScrollEnabled = hayTranscripcion,
+            verticalAlignment = Alignment.Top,
+            key = { it },
+        ) { pagina ->
+        val enPaginaTranscripcion = hayTranscripcion && pagina == PESTANA_TRANSCRIPCION
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth().nestedScroll(dejarDeSeguir),
-            state = lista,
+            Modifier.fillMaxSize().then(if (enPaginaTranscripcion) Modifier.nestedScroll(dejarDeSeguir) else Modifier),
+            state = if (enPaginaTranscripcion) listaTranscripcion else listaResumen,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
         ) {
             if (avisoGrabacionBorrada) item {
                 Aviso(R.drawable.ic_info, stringResource(R.string.grabacion_borrada_aviso))
                 Spacer(Modifier.height(16.dp))
             }
-            if (enTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres) }
+            if (enPaginaTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres) }
             val error = reunion.error
-            if (!hayTranscripcion || pestana == PESTANA_RESUMEN) when {
+            if (!enPaginaTranscripcion) when {
                 reunion.estado == EstadoReunion.CON_ERROR && error != null -> item {
                     ConError(reunion, error, transcripcion, onAjustes, onReintentar)
                 }
@@ -303,7 +321,7 @@ fun ReunionScreen(
                 resumen != null -> item { PartesDelResumen(resumen, nombres, onMarcarTarea) }
             }
             // La Transcripción tiene su pestaña, también mientras se resume o si falló el Resumen.
-            if (transcripcion != null && enTranscripcion) {
+            if (transcripcion != null && enPaginaTranscripcion) {
                 itemsIndexed(transcripcion) { i, segmento ->
                     FilaSegmento(
                         segmento,
@@ -320,6 +338,7 @@ fun ReunionScreen(
             }
             // Estadísticas queda plegada al final, en las dos pestañas.
             item { SeccionEstadisticas(estadisticas) }
+        }
         }
         }
         if (enTranscripcion && sonando && !siguiendo && segmentoSonando != null) {
