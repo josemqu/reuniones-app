@@ -59,6 +59,9 @@
     <string name="reproductor_tiempo">%1$s / %2$s</string>
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
 
+    <string name="compartir">Compartir</string>
+    <string name="compartir_resumen">Compartir el Resumen</string>
+
     <!-- Borrar -->
     <string name="mas_opciones">Más opciones</string>
     <string name="borrar_grabacion">Borrar Grabación</string>
