@@ -29,6 +29,7 @@ import app.reuniones.claves.Ajustes
 import app.reuniones.grabacion.AudioDeUri
 import app.reuniones.grabacion.ServicioGrabacion
 import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.Reuniones
 import app.reuniones.ui.DescartarDialog
 import app.reuniones.ui.ajustes.AjustesScreen
@@ -174,6 +175,7 @@ private fun AppReuniones(
             val transcripcion by remember(abierta) { reuniones.transcripcion(abierta) }.collectAsState(initial = null)
             val resumen by remember(abierta) { reuniones.resumen(abierta) }.collectAsState(initial = null)
             val nombres by remember(abierta) { reuniones.nombresHablantes(abierta) }.collectAsState(initial = emptyMap())
+            val estadisticas by remember(abierta) { reuniones.estadisticas(abierta) }.collectAsState(initial = Estadisticas())
             BackHandler { abierta = NINGUNA }
             reunion?.let {
                 ReunionScreen(
@@ -181,6 +183,7 @@ private fun AppReuniones(
                     transcripcion = transcripcion,
                     resumen = resumen,
                     nombres = nombres,
+                    estadisticas = estadisticas,
                     onCambiarTitulo = { titulo -> scope.launch { reuniones.cambiarTitulo(it.id, titulo) } },
                     onNombrarHablante = { hablante, nombre -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre) } },
                     onVolver = { abierta = NINGUNA },

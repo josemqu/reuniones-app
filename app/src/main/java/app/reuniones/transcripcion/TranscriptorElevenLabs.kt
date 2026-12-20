@@ -4,6 +4,7 @@ import app.reuniones.reuniones.FalloDeServicio
 import app.reuniones.reuniones.Reuniones
 import app.reuniones.reuniones.Segmento
 import app.reuniones.reuniones.TipoFallo
+import app.reuniones.reuniones.Transcrita
 import app.reuniones.reuniones.Transcriptor
 import java.io.File
 import java.time.Duration
@@ -12,7 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
@@ -36,7 +39,7 @@ class TranscriptorElevenLabs(
     private val cliente: OkHttpClient = clientePorDefecto,
 ) : Transcriptor {
 
-    override suspend fun transcribir(rutaGrabacion: String): List<Segmento> = withContext(Dispatchers.IO) {
+    override suspend fun transcribir(rutaGrabacion: String): Transcrita = withContext(Dispatchers.IO) {
         val clave = claveDe(SERVICIO, clave)
         val archivo = File(rutaGrabacion)
         if (archivo.length() > Reuniones.LIMITE_AUDIO_BYTES) {
@@ -57,15 +60,26 @@ class TranscriptorElevenLabs(
             .post(cuerpo)
             .build()
 
-        segmentos(cliente.enviar(SERVICIO, pedido))
+        transcrita(cliente.enviar(SERVICIO, pedido))
     }
 
-    private fun segmentos(json: String): List<Segmento> {
-        val palabras = try {
-            (Json.parseToJsonElement(json).jsonObject["words"] as? JsonArray).orEmpty()
+    /**
+     * El uso es la duración del audio (`audio_duration_secs`): ElevenLabs cobra por segundo de audio, no por tokens.
+     * Si la respuesta no la trae, se estima con el fin de la última palabra. Si tampoco hay palabras, el uso queda sin datos (null), no en cero.
+     */
+    private fun transcrita(json: String): Transcrita {
+        val respuesta = try {
+            Json.parseToJsonElement(json).jsonObject
         } catch (e: IllegalArgumentException) {
             throw FalloDeServicio(TipoFallo.SERVIDOR, "ElevenLabs mandó una respuesta que no se entiende", e)
         }
+        val palabras = (respuesta["words"] as? JsonArray).orEmpty()
+        val duracion = (respuesta["audio_duration_secs"] as? JsonPrimitive)?.doubleOrNull
+            ?: palabras.mapNotNull { (it as? JsonObject)?.get("end")?.jsonPrimitive?.doubleOrNull }.maxOrNull()
+        return Transcrita(segmentos(palabras), duracion)
+    }
+
+    private fun segmentos(palabras: List<JsonElement>): List<Segmento> {
         // Los Hablantes se numeran por orden de aparición: el primero que habla es "Hablante 1".
         val numeros = mutableMapOf<String, Int>()
         val resultado = mutableListOf<Armado>()

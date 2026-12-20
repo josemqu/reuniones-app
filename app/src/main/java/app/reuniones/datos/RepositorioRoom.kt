@@ -1,5 +1,6 @@
 package app.reuniones.datos
 
+import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.PasoProcesamiento
@@ -22,12 +23,13 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Guarda las Reuniones, sus Transcripciones, sus Resúmenes y los nombres de sus Hablantes en la base local (Room). */
+/** Guarda las Reuniones, sus Transcripciones, sus Resúmenes, los nombres de sus Hablantes y su Costo en la base local (Room). */
 class RepositorioRoom(
     private val dao: ReunionesDao,
     private val transcripciones: TranscripcionesDao,
     private val resumenes: ResumenesDao,
     private val hablantes: HablantesDao,
+    private val costos: CostosDao,
 ) : RepositorioReuniones {
 
     override fun observarTodas(): Flow<List<Reunion>> =
@@ -79,7 +81,17 @@ class RepositorioRoom(
             hablantes.guardar(HablanteEntidad(reunionId, hablante, nombre))
         }
     }
+
+    override fun observarCosto(reunionId: Long): Flow<Costo?> = costos.observar(reunionId).map { it?.aCosto() }
+
+    override suspend fun costo(reunionId: Long): Costo? = costos.buscar(reunionId)?.aCosto()
+
+    override suspend fun guardarCosto(reunionId: Long, costo: Costo) {
+        costos.guardar(CostoEntidad(reunionId, costo.segundosAudio, costo.tokensEntrada, costo.tokensSalida))
+    }
 }
+
+private fun CostoEntidad.aCosto() = Costo(segundosAudio, tokensEntrada, tokensSalida)
 
 private fun Resumen.aEntidad(reunionId: Long) = ResumenEntidad(
     reunionId = reunionId,

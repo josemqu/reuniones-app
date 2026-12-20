@@ -23,5 +23,15 @@ fun formatoDuracion(duracion: Duration): String {
 fun formatoDia(instante: Instant): String =
     DIA.format(instante.atZone(ZoneId.systemDefault())).replace(".", "")
 
+/** "30", "1,5" o "0,2": minutos con un decimal si hace falta. */
+fun formatoMinutos(minutos: Double): String {
+    val redondeo = Math.round(minutos * 10) / 10.0
+    return if (redondeo % 1.0 == 0.0) "%.0f".format(ESPANOL, redondeo) else "%.1f".format(ESPANOL, redondeo)
+}
+
+/** "US$ 0,10". Menos de un centavo (pero algo): "menos de US$ 0,01". */
+fun formatoDolares(dolares: Double): String =
+    if (dolares > 0 && dolares < 0.005) "menos de US$ 0,01" else "US$ %.2f".format(ESPANOL, dolares)
+
 /** "10:05". */
 fun formatoHora(instante: Instant): String = HORA.format(instante.atZone(ZoneId.systemDefault()))

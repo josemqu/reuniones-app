@@ -21,6 +21,12 @@ class TranscriptorFalso : Transcriptor {
     var segmentos: List<Segmento> = listOf(Segmento(1, Duration.ZERO, Duration.ofSeconds(4), "Bueno, arranquemos."))
     var falla: TipoFallo? = null
 
+    /** Los segundos de audio que "mandó" en cada intento. */
+    var segundosAudio: Double? = 600.0
+
+    /** El uso que informa un intento fallido, como un servicio que cobra aunque falle. Vacío: no informa nada. */
+    var costoAlFallar: Costo? = null
+
     /** Una excepción que no es un FalloDeServicio, como un error que el adaptador no esperaba. */
     var excepcion: Exception? = null
     val transcritas = mutableListOf<String>()
@@ -28,12 +34,12 @@ class TranscriptorFalso : Transcriptor {
     /** Se llama mientras "transcribe", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun transcribir(rutaGrabacion: String): List<Segmento> {
+    override suspend fun transcribir(rutaGrabacion: String): Transcrita {
         transcritas += rutaGrabacion
         durante()
-        falla?.let { throw FalloDeServicio(it, "falla de prueba") }
+        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
         excepcion?.let { throw it }
-        return segmentos
+        return Transcrita(segmentos, segundosAudio)
     }
 }
 
@@ -47,16 +53,23 @@ class ResumidorFalso : Resumidor {
         pendientes = listOf("¿Se cobra entrada?"),
     )
     var falla: TipoFallo? = null
+
+    /** Los tokens que "usó" en cada intento. */
+    var tokensEntrada: Long? = 2_000
+    var tokensSalida: Long? = 500
+
+    /** El uso que informa un intento fallido, como un servicio que cobra aunque falle. Vacío: no informa nada. */
+    var costoAlFallar: Costo? = null
     val resumidas = mutableListOf<String>()
 
     /** Se llama mientras "resume", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun resumir(transcripcion: String): Resumen {
+    override suspend fun resumir(transcripcion: String): Resumida {
         resumidas += transcripcion
         durante()
-        falla?.let { throw FalloDeServicio(it, "falla de prueba") }
-        return resumen
+        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
+        return Resumida(resumen, tokensEntrada, tokensSalida)
     }
 }
 

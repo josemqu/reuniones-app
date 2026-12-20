@@ -1,5 +1,6 @@
 package app.reuniones.resumen
 
+import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.FalloDeServicio
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Tarea
@@ -7,6 +8,7 @@ import app.reuniones.reuniones.TipoFallo
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -17,6 +19,7 @@ import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -71,7 +74,7 @@ class ResumidorClaudeTest {
     fun leeElResumenDeLaRespuestaReal() = runTest {
         servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
 
-        val resumen = resumidor().resumir(transcripcion)
+        val resumen = resumidor().resumir(transcripcion).resumen
 
         assertEquals(
             Resumen(
@@ -94,6 +97,34 @@ class ResumidorClaudeTest {
             ),
             resumen,
         )
+    }
+
+    @Test
+    fun leeLosTokensDeEntradaYSalidaDelCampoUsage() = runTest {
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
+
+        val resumida = resumidor().resumir(transcripcion)
+
+        assertEquals(1601L, resumida.tokensEntrada)
+        assertEquals(327L, resumida.tokensSalida)
+    }
+
+    @Test
+    fun siLaRespuestaNoTraeUsageLosTokensQuedanSinDatos() = runTest {
+        val sinUso = Json.parseToJsonElement(recurso("respuesta.json")).jsonObject - "usage"
+        servidor.enqueue(MockResponse().setBody(JsonObject(sinUso).toString()))
+
+        val resumida = resumidor().resumir(transcripcion)
+
+        assertNull(resumida.tokensEntrada)
+        assertNull(resumida.tokensSalida)
+    }
+
+    @Test
+    fun unaRespuestaCortadaPorLargoInformaElUsoQueSeCobro() = runTest {
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json").replace("\"end_turn\"", "\"max_tokens\"")))
+
+        assertEquals(Costo(tokensEntrada = 1601, tokensSalida = 327), fallo().costo)
     }
 
     @Test

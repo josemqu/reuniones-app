@@ -36,6 +36,17 @@ class RepositorioEnMemoria(iniciales: List<Reunion> = emptyList()) : Repositorio
         transcripciones.update { it - id }
         resumenes.update { it - id }
         nombres.update { it - id }
+        costos.update { it - id }
+    }
+
+    private val costos = MutableStateFlow<Map<Long, Costo>>(emptyMap())
+
+    override fun observarCosto(reunionId: Long): Flow<Costo?> = costos.map { it[reunionId] }
+
+    override suspend fun costo(reunionId: Long): Costo? = costos.value[reunionId]
+
+    override suspend fun guardarCosto(reunionId: Long, costo: Costo) {
+        costos.update { it + (reunionId to costo) }
     }
 
     private val transcripciones = MutableStateFlow<Map<Long, List<Segmento>>>(emptyMap())
