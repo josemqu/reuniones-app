@@ -37,8 +37,8 @@ import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.Precios
 import app.reuniones.reuniones.TiempoHablante
 import app.reuniones.ui.formatoDolares
+import app.reuniones.ui.formatoEntero
 import app.reuniones.ui.formatoMinutos
-import java.text.NumberFormat
 import app.reuniones.ui.theme.Pizarra
 
 /**
@@ -101,8 +101,7 @@ internal fun CostosPorServicio(elevenLabs: CostoElevenLabs?, claude: CostoClaude
         FilaCosto(
             servicio = stringResource(R.string.estadisticas_claude),
             uso = claude?.let {
-                val numero = NumberFormat.getIntegerInstance()
-                stringResource(R.string.estadisticas_tokens, numero.format(it.tokensEntrada), numero.format(it.tokensSalida))
+                stringResource(R.string.estadisticas_tokens, formatoEntero(it.tokensEntrada), formatoEntero(it.tokensSalida))
             },
             dolares = claude?.dolares,
         )

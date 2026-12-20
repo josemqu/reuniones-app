@@ -24,6 +24,20 @@ data class Costo(
 }
 
 /**
+ * Los dólares de un servicio como se muestran: a centavos. Algo menos de medio centavo se muestra "menos de US$ 0,01" y suma un centavo.
+ * Así el total mostrado siempre es la suma de lo mostrado.
+ */
+internal fun dolaresMostrados(dolares: Double): Double {
+    val centavos = Math.round(dolares * 100)
+    return if (centavos == 0L && dolares > 0) 0.01 else centavos / 100.0
+}
+
+/** La suma de los servicios con datos, a centavos. Vacío si ninguno tiene datos. */
+internal fun totalMostrado(elevenLabs: CostoElevenLabs?, claude: CostoClaude?): Double? =
+    if (elevenLabs == null && claude == null) null
+    else Math.round(((elevenLabs?.dolares?.let(::dolaresMostrados) ?: 0.0) + (claude?.dolares?.let(::dolaresMostrados) ?: 0.0)) * 100) / 100.0
+
+/**
  * Los precios de los servicios, en dólares. Están fijos en el código: si cambian, hay que sacar un APK nuevo.
  * Por eso los dólares que muestra la app son estimados.
  */
@@ -59,9 +73,8 @@ data class Estadisticas(
     /** Cuánto habló cada Hablante, del que más al que menos. Vacío: sin datos (sin Transcripción o sin voz). */
     val hablantes: List<TiempoHablante> = emptyList(),
 ) {
-    /** La suma de los servicios con datos. Vacío si ninguno tiene datos. */
-    val totalDolares: Double? =
-        if (elevenLabs == null && claude == null) null else (elevenLabs?.dolares ?: 0.0) + (claude?.dolares ?: 0.0)
+    /** La suma de los servicios con datos, cada uno redondeado a centavos. Vacío si ninguno tiene datos. */
+    val totalDolares: Double? = totalMostrado(elevenLabs, claude)
 
     companion object {
         fun de(
@@ -112,9 +125,8 @@ data class EstadisticasGlobales(
     val claude: CostoClaude? = null,
     val reunionesSinDatos: Int = 0,
 ) {
-    /** La suma de los servicios con datos. Vacío si ninguno tiene datos. */
-    val totalDolares: Double? =
-        if (elevenLabs == null && claude == null) null else (elevenLabs?.dolares ?: 0.0) + (claude?.dolares ?: 0.0)
+    /** La suma de los servicios con datos, cada uno redondeado a centavos. Vacío si ninguno tiene datos. */
+    val totalDolares: Double? = totalMostrado(elevenLabs, claude)
 
     companion object {
         /** Suma las estadísticas de cada Reunión con su Costo guardado (null: sin datos). */

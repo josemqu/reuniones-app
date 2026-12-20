@@ -29,6 +29,13 @@ class EstadisticasGlobalesTest {
     private suspend fun globales() = reuniones.estadisticasGlobales().first()
 
     @Test
+    fun elTotalGlobalEsLaSumaDeLosServiciosRedondeadosACentavos() = runTest {
+        procesada(segundosAudio = 6566.0, tokensEntrada = 22_450, tokensSalida = 8_000)
+
+        assertEquals(0.48, globales().totalDolares!!, 1e-9)
+    }
+
+    @Test
     fun sumaElGastoDeCadaServicioEnTodasLasReuniones() = runTest {
         procesada(segundosAudio = 1800.0, tokensEntrada = 500_000, tokensSalida = 200_000)
         procesada(segundosAudio = 3600.0, tokensEntrada = 1_000_000, tokensSalida = 100_000)

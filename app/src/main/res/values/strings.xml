@@ -28,7 +28,8 @@
     <string name="clave_pegar_boton">Pegar</string>
     <string name="clave_cambiar_boton">Cambiar</string>
     <string name="clave_portapapeles_vacio">No hay nada copiado. Copiá la clave y tocá Pegar.</string>
-    <string name="clave_falta_texto">Falta la clave. Sin ella no se hace el Resumen.</string>
+    <string name="clave_falta_transcripcion">Falta la clave. Sin ella no se hace la Transcripción.</string>
+    <string name="clave_falta_resumen">Falta la clave. Sin ella no se hace el Resumen.</string>
     <string name="clave_guardada_estado">Guardada</string>
     <string name="clave_elevenlabs">ElevenLabs (Transcripción)</string>
     <string name="clave_anthropic">Anthropic (Resumen)</string>

@@ -343,7 +343,7 @@ private fun CampoClave(
         null -> if (guardada != null) {
             Linea(ok = true, texto = stringResource(R.string.clave_guardada_estado), color = colores.tinta2)
         } else {
-            Linea(ok = false, texto = stringResource(R.string.clave_falta_texto), color = colores.pendientes)
+            Linea(ok = false, texto = stringResource(if (proveedor == Proveedor.ELEVENLABS) R.string.clave_falta_transcripcion else R.string.clave_falta_resumen), color = colores.pendientes)
         }
     }
 }

@@ -209,6 +209,14 @@ class EstadisticasTest {
     }
 
     @Test
+    fun elTotalEsLaSumaDeLosServiciosRedondeadosACentavos() {
+        // ElevenLabs: US$ 0,3648 (se muestra 0,36). Claude: US$ 0,1249 (se muestra 0,12). Sumados sin redondear darían 0,49.
+        val estadisticas = Estadisticas.de(Costo(segundosAudio = 6566.0, tokensEntrada = 22_450, tokensSalida = 8_000))
+
+        assertEquals(0.48, estadisticas.totalDolares!!, 1e-9)
+    }
+
+    @Test
     fun unaReunionCargadaTieneElMismoCosto() = runTest {
         val cargada = reuniones.cargar(AudioFalso("feria.mp3", duracion = Duration.ofMinutes(45)))
         transcriptor.segundosAudio = 2700.0
