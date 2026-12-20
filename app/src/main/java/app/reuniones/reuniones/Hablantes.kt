@@ -27,3 +27,11 @@ fun Resumen.conNombres(nombres: Map<Int, String>): Resumen {
 }
 
 private val HABLANTE = Regex("""\bHablante (\d+)(?!\d)""")
+
+/** La letra del imán de un Hablante: la inicial de su nombre, o "H" si todavía es "Hablante N". */
+fun inicialHablante(hablante: Int, nombres: Map<Int, String>): String =
+    nombreHablante(hablante, nombres).trim().firstOrNull()?.uppercase() ?: "H"
+
+/** Qué Hablante es el responsable guardado de una Tarea ("Hablante 2" es el 2). Null si es un nombre o no hay. */
+fun hablanteDeResponsable(responsable: String?): Int? =
+    responsable?.let { Regex("""Hablante (\d+)""").matchEntire(it.trim()) }?.groupValues?.get(1)?.toIntOrNull()

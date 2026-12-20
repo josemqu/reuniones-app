@@ -17,6 +17,19 @@ data class Segmento(
 fun List<Segmento>.indiceSonandoEn(instante: Duration): Int? =
     indexOfLast { it.inicio <= instante }.takeIf { it >= 0 }
 
+/** La línea sobre la Transcripción: de cuándo a cuándo hablan y quiénes, en orden de aparición. */
+data class CabeceraTranscripcion(val desde: Duration, val hasta: Duration, val hablantes: List<String>)
+
+/** Null si no hay Segmentos. */
+fun cabeceraTranscripcion(segmentos: List<Segmento>, nombres: Map<Int, String>): CabeceraTranscripcion? {
+    if (segmentos.isEmpty()) return null
+    return CabeceraTranscripcion(
+        desde = segmentos.first().inicio,
+        hasta = segmentos.maxOf { it.fin },
+        hablantes = segmentos.map { it.hablante }.distinct().map { nombreHablante(it, nombres) },
+    )
+}
+
 /** Pasa una Grabación a texto separado por Hablante. La implementación usa ElevenLabs. */
 interface Transcriptor {
     /**

@@ -7,6 +7,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
@@ -100,32 +111,71 @@ fun TituloDialog(actual: String, onGuardar: (String) -> Unit, onCancelar: () -> 
     )
 
 /**
- * Le pone nombre a un Hablante. [ejemplo] es lo primero que dijo, para reconocerlo,
- * y [frases] cuántas veces habló en total.
+ * Le pone nombre a un Hablante, en una hoja inferior con el teclado abierto. [ejemplo] es lo primero
+ * que dijo, para reconocerlo, y [frases] cuántas veces habló en total.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NombreHablanteDialog(
+fun NombreHablanteHoja(
     hablante: Int,
-    actual: String,
+    nombres: Map<Int, String>,
     ejemplo: String,
     frases: Int,
     onGuardar: (String) -> Unit,
     onCancelar: () -> Unit,
 ) {
+    val colores = Pizarra.colores
     val numero = stringResource(R.string.hablante, hablante)
-    TextoDialog(
-        titulo = stringResource(R.string.ponerle_nombre),
-        explicacion = if (frases > 1) {
-            pluralStringResource(R.plurals.hablante_dice_y_mas, frases - 1, numero, ejemplo, frases - 1)
-        } else {
-            stringResource(R.string.hablante_dice, numero, ejemplo)
-        },
-        etiqueta = stringResource(R.string.nombre_etiqueta),
-        actual = actual,
-        aviso = stringResource(R.string.nombre_se_ve_en),
-        onGuardar = onGuardar,
-        onCancelar = onCancelar,
-    )
+    var valor by remember { mutableStateOf(nombres[hablante].orEmpty()) }
+    val foco = remember { FocusRequester() }
+    ModalBottomSheet(
+        onDismissRequest = onCancelar,
+        containerColor = colores.fondo,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        LaunchedEffect(Unit) { foco.requestFocus() }
+        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Text(stringResource(R.string.ponerle_nombre), style = MaterialTheme.typography.headlineSmall, color = colores.tinta)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Iman(hablante, nombres)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (frases > 1) {
+                        pluralStringResource(R.plurals.hablante_dice_y_mas, frases - 1, numero, ejemplo, frases - 1)
+                    } else {
+                        stringResource(R.string.hablante_dice, numero, ejemplo)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.tinta2,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = valor,
+                onValueChange = { valor = it },
+                label = { Text(stringResource(R.string.nombre_etiqueta)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                modifier = Modifier.fillMaxWidth().focusRequester(foco),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.nombre_se_ve_en), style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onCancelar, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge, color = colores.tinta)
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { onGuardar(valor) },
+                    colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.guardar), style = MaterialTheme.typography.labelLarge) }
+            }
+        }
+    }
 }
 
 @Composable

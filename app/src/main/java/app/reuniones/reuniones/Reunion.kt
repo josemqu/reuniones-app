@@ -22,6 +22,12 @@ data class Reunion(
     val cargada: Boolean = false,
 )
 
+private val DIA_DEL_TITULO = java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale.forLanguageTag("es-AR"))
+
+/** El título que se ofrece cuando la Reunión no tiene: "Reunión del 18 de diciembre". */
+fun tituloPropuesto(reunion: Reunion, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): String =
+    "Reunión del " + DIA_DEL_TITULO.format(reunion.inicio.atZone(zona))
+
 /** Los pasos del procesamiento, en orden. Cada uno guarda su resultado antes de seguir. */
 enum class PasoProcesamiento {
     UNIR_PEDAZOS,
