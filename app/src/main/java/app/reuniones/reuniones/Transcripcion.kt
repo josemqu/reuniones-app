@@ -39,10 +39,11 @@ class FalloDeServicio(val tipo: TipoFallo, mensaje: String, causa: Throwable? = 
 
 /**
  * La Transcripción como texto: una línea por segmento, "[0:12:05] Hablante 2: texto".
- * Es el formato que recibe el Resumidor.
+ * Sin [nombres] es el formato que recibe el Resumidor. Con [nombres], cada Hablante
+ * que tiene nombre aparece con su nombre (para mostrar o compartir).
  */
-fun textoTranscripcion(segmentos: List<Segmento>): String =
+fun textoTranscripcion(segmentos: List<Segmento>, nombres: Map<Int, String> = emptyMap()): String =
     segmentos.joinToString("\n") { s ->
         val total = s.inicio.seconds
-        "[%d:%02d:%02d] Hablante %d: %s".format(total / 3600, (total % 3600) / 60, total % 60, s.hablante, s.texto)
+        "[%d:%02d:%02d] %s: %s".format(total / 3600, (total % 3600) / 60, total % 60, nombreHablante(s.hablante, nombres), s.texto)
     }

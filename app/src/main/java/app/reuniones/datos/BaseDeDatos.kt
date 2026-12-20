@@ -24,17 +24,19 @@ import kotlinx.coroutines.flow.Flow
  *
  * Versión 2: error del procesamiento en la Reunión y tablas de la Transcripción.
  * Versión 3: tabla del Resumen, con el título sugerido.
+ * Versión 4: tabla de los nombres de los Hablantes.
  */
 @Database(
-    entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class],
-    version = 3,
+    entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class],
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class BaseDeDatos : RoomDatabase() {
     abstract fun reuniones(): ReunionesDao
     abstract fun transcripciones(): TranscripcionesDao
     abstract fun resumenes(): ResumenesDao
+    abstract fun hablantes(): HablantesDao
 
     companion object {
         fun abrir(context: Context): BaseDeDatos =
@@ -107,6 +109,30 @@ interface ResumenesDao {
 
     @Query("DELETE FROM resumenes WHERE reunionId = :reunionId")
     suspend fun borrar(reunionId: Long)
+}
+
+/** El nombre que el usuario le puso a un Hablante de una Reunión. Sin fila, es "Hablante N". */
+@Entity(tableName = "hablantes", primaryKeys = ["reunionId", "numero"])
+data class HablanteEntidad(
+    val reunionId: Long,
+    /** Número de Hablante, desde 1. */
+    val numero: Int,
+    val nombre: String,
+)
+
+@Dao
+interface HablantesDao {
+    @Query("SELECT * FROM hablantes WHERE reunionId = :reunionId")
+    fun observar(reunionId: Long): Flow<List<HablanteEntidad>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun guardar(hablante: HablanteEntidad)
+
+    @Query("DELETE FROM hablantes WHERE reunionId = :reunionId AND numero = :numero")
+    suspend fun borrar(reunionId: Long, numero: Int)
+
+    @Query("DELETE FROM hablantes WHERE reunionId = :reunionId")
+    suspend fun borrarTodos(reunionId: Long)
 }
 
 data class TranscripcionConSegmentos(
