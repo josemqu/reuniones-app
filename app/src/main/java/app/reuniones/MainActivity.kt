@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.viewModels
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -51,6 +53,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import app.reuniones.ui.grabando.BARRAS_DEL_MEDIDOR
 import app.reuniones.ui.grabando.GrabandoScreen
 import app.reuniones.ui.lista.ListaScreen
+import app.reuniones.ui.reunion.Reproduccion
 import app.reuniones.ui.reunion.ReunionScreen
 import app.reuniones.ui.theme.ReunionesTheme
 import kotlinx.coroutines.CancellationException
@@ -63,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private val reuniones: Reuniones by lazy { (application as ReunionesApp).reuniones }
     private val ajustes by lazy { Ajustes((application as ReunionesApp).claves) }
     private val preferenciaDeTema by lazy { (application as ReunionesApp).tema }
+    private val reproduccion: Reproduccion by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,9 +75,27 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { reuniones.recuperarInterrumpidas() }
         setContent {
             var tema by remember { mutableStateOf(preferenciaDeTema.actual()) }
-            ReunionesTheme(oscuro = tema.esOscuro(isSystemInDarkTheme())) {
+            val oscuro = tema.esOscuro(isSystemInDarkTheme())
+            // Los íconos de las barras del sistema siguen al Tema elegido en Ajustes, no al del teléfono.
+            DisposableEffect(oscuro) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (oscuro) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (oscuro) {
+                        SystemBarStyle.dark(VELO_OSCURO)
+                    } else {
+                        SystemBarStyle.light(VELO_CLARO, VELO_OSCURO)
+                    },
+                )
+                onDispose {}
+            }
+            ReunionesTheme(oscuro = oscuro) {
                 AppReuniones(
                     reuniones = reuniones,
+                    reproduccion = reproduccion,
                     ajustes = ajustes,
                     tema = tema,
                     onTema = { elegido -> preferenciaDeTema.elegir(elegido); tema = elegido },
@@ -112,10 +134,15 @@ class MainActivity : ComponentActivity() {
 
 private const val NINGUNA = -1L
 
+/** Velos de la barra de navegación de 3 botones, los mismos que usa enableEdgeToEdge por defecto. */
+private val VELO_CLARO = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val VELO_OSCURO = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+
 /** Navegación simple: Lista, Grabando, una Reunión abierta o Ajustes. */
 @Composable
 private fun AppReuniones(
     reuniones: Reuniones,
+    reproduccion: Reproduccion,
     ajustes: Ajustes,
     tema: Tema,
     onTema: (Tema) -> Unit,
@@ -138,6 +165,10 @@ private fun AppReuniones(
     var abierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
     var verPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
+    // El audio de una Reunión sigue al ir a Ajustes y volver; al salir de la Reunión, se corta.
+    LaunchedEffect(abierta) { if (abierta == NINGUNA) reproduccion.soltar() }
+    // La fila Claves de «Antes de grabar»: se vuelve a leer cada vez que se guarda una clave en Ajustes.
+    var clavesListas by remember { mutableStateOf(ajustes.faltantes().isEmpty()) }
     // El tiempo del chip rojo de la Lista, mientras haya una Grabación en curso.
     var tiempoLista by remember { mutableStateOf(Duration.ZERO) }
     LaunchedEffect(enCurso?.id) {
@@ -213,13 +244,15 @@ private fun AppReuniones(
                 onTema = onTema,
                 onVolver = {
                     enAjustes = false
+                    // Con una Grabación en curso, Volver lleva a Grabando: Ajustes no la deja sin camino.
+                    if (enCurso != null) verGrabando = true
                     // Una Reunión que falló por falta de clave solo ofrece «Ir a Ajustes»: al volver con las claves, sigue sola.
                     val id = abierta
                     if (id != NINGUNA && ajustes.faltantes().isEmpty()) {
                         scope.launch { reuniones.reintentarSiFaltabaLaClave(id) }
                     }
                 },
-                onCambio = {},
+                onCambio = { clavesListas = ajustes.faltantes().isEmpty() },
             )
         }
         verGrabando && enCurso != null -> {
@@ -269,7 +302,8 @@ private fun AppReuniones(
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
-                    onMarcarTarea = { indice, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, hecha) } },
+                    onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
+                    reproduccion = reproduccion,
                     onBorrarGrabacion = { scope.launch { reuniones.borrarGrabacion(it.id) } },
                     onBorrarReunion = {
                         abierta = NINGUNA
@@ -284,7 +318,7 @@ private fun AppReuniones(
                 estado = permisos,
                 onMicrofono = { pedir(it, Manifest.permission.RECORD_AUDIO, pedirMicrofono::launch) },
                 onNotificaciones = { pedir(it, Manifest.permission.POST_NOTIFICATIONS, pedirNotificaciones::launch) },
-                onClaves = { enAjustes = true },
+                clavesListas = clavesListas,
                 onAjustes = { enAjustes = true },
                 onGrabar = grabar,
                 onVolver = if (filas.isNotEmpty()) ({ verPermisos = false }) else null,
@@ -294,7 +328,7 @@ private fun AppReuniones(
             filas = filas,
             tareasAbiertas = tareasAbiertas,
             tiempoGrabado = tiempoLista,
-            onMarcarTarea = { abierta -> scope.launch { reuniones.marcarTarea(abierta.reunion.id, abierta.indice, hecha = true) } },
+            onMarcarTarea = { tarea -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) } },
             onAjustes = { enAjustes = true },
             onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
             onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },

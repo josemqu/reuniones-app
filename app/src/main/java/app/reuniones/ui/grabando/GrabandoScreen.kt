@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
@@ -39,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -176,13 +174,11 @@ fun GrabandoScreen(
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
-                // El rojo del modo oscuro es claro: el texto lleva el color del fondo para leerse bien.
-                val sobreRojo = if (colores.fondo.luminance() < 0.5f) Color(0xFF1C2622) else Color.White
                 Button(
                     onClick = onTerminar,
                     modifier = Modifier.weight(1f).height(56.dp),
                     shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(containerColor = colores.grabando, contentColor = sobreRojo),
+                    colors = ButtonDefaults.buttonColors(containerColor = colores.grabando, contentColor = colores.sobreGrabando),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp),
                 ) {

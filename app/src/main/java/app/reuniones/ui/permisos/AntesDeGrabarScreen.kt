@@ -53,7 +53,7 @@ fun AntesDeGrabarScreen(
     estado: AntesDeGrabar,
     onMicrofono: (AccionDePermiso) -> Unit,
     onNotificaciones: (AccionDePermiso) -> Unit,
-    onClaves: () -> Unit,
+    clavesListas: Boolean,
     onAjustes: () -> Unit,
     onGrabar: () -> Unit,
     onVolver: (() -> Unit)?,
@@ -133,9 +133,9 @@ fun AntesDeGrabarScreen(
                 nombre = R.string.permiso_claves,
                 para = R.string.permiso_claves_para,
                 boton = R.string.ajustes,
-                concedido = false,
+                concedido = clavesListas,
                 principal = false,
-                onClick = onClaves,
+                onClick = onAjustes,
             )
         }
     }
