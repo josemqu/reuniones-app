@@ -1,6 +1,13 @@
 package app.reuniones.ui.lista
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.ui.formatoDia
+import app.reuniones.ui.formatoDuracion
+import app.reuniones.ui.formatoHora
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,11 +52,14 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ListaScreen(reuniones: List<Reunion>) {
+fun ListaScreen(
+    reuniones: List<Reunion>,
+    onGrabar: () -> Unit = {},
+    onAbrir: (Reunion) -> Unit = {},
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+) {
     val colores = Pizarra.colores
-    val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val grabarPronto = stringResource(R.string.grabar_pronto)
     val ajustesPronto = stringResource(R.string.ajustes_pronto)
 
     Scaffold(
@@ -68,7 +78,7 @@ fun ListaScreen(reuniones: List<Reunion>) {
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { scope.launch { snackbar.showSnackbar(grabarPronto) } },
+                onClick = onGrabar,
                 icon = { Box(Modifier.size(16.dp).background(colores.grabando, CircleShape)) },
                 text = { Text(stringResource(R.string.grabar), style = MaterialTheme.typography.labelLarge) },
                 containerColor = colores.tinta,
@@ -84,17 +94,43 @@ fun ListaScreen(reuniones: List<Reunion>) {
         } else {
             LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 items(reuniones, key = { it.id }) { reunion ->
-                    Column(
-                        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp),
-                    ) {
-                        Text(
-                            reunion.titulo ?: stringResource(R.string.reunion_sin_titulo),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
+                    FilaReunion(reunion, onClick = { onAbrir(reunion) })
                     HorizontalDivider(color = colores.divisor)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FilaReunion(reunion: Reunion, onClick: () -> Unit) {
+    val colores = Pizarra.colores
+    val grabando = reunion.estado == EstadoReunion.GRABANDO
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                reunion.titulo ?: stringResource(R.string.reunion_sin_titulo),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                if (grabando) {
+                    stringResource(R.string.lista_meta_grabando, formatoHora(reunion.inicio))
+                } else {
+                    stringResource(R.string.lista_meta, formatoDia(reunion.inicio), formatoDuracion(reunion.duracion))
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = colores.tinta2,
+            )
+        }
+        if (grabando) {
+            Box(Modifier.size(10.dp).background(colores.grabando, CircleShape))
         }
     }
 }

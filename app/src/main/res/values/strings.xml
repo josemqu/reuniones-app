@@ -6,7 +6,41 @@
     <string name="grabar">Grabar</string>
     <string name="lista_vacia_titulo">Todavía no hay Reuniones</string>
     <string name="lista_vacia_texto">Tocá Grabar cuando empiece una reunión. Podés dejar el teléfono en la mesa con la pantalla apagada.</string>
-    <string name="grabar_pronto">Grabar todavía no funciona. Llega en la próxima versión.</string>
     <string name="ajustes_pronto">Ajustes llega en la próxima versión.</string>
     <string name="reunion_sin_titulo">Reunión sin título</string>
+    <string name="lista_meta">%1$s · %2$s</string>
+    <string name="lista_meta_grabando">%1$s · grabando</string>
+    <string name="volver">Volver</string>
+
+    <!-- Grabación -->
+    <string name="grabando">Grabando</string>
+    <string name="terminar">Terminar</string>
+    <string name="grabando_aviso">Podés apagar la pantalla. La Grabación sigue y la controlás desde la notificación.</string>
+    <string name="notificacion_grabando_texto">Podés apagar la pantalla.</string>
+    <string name="canal_grabacion">Grabación</string>
+    <string name="grabacion_no_empezo">No se pudo empezar la Grabación. Puede que otra app esté usando el micrófono.</string>
+
+    <!-- Permisos -->
+    <string name="permisos_titulo">Antes de grabar</string>
+    <string name="permiso_microfono">Micrófono</string>
+    <string name="permiso_microfono_para">Para grabar la Reunión.</string>
+    <string name="permiso_notificaciones">Notificaciones</string>
+    <string name="permiso_notificaciones_para">Para ver que la Grabación sigue y terminarla sin abrir la app.</string>
+    <string name="permitir">Permitir</string>
+    <string name="ahora_no">Ahora no</string>
+    <string name="permiso_microfono_negado">Sin el micrófono no se puede grabar. Podés darle permiso desde los ajustes del teléfono.</string>
+
+    <!-- Descartar -->
+    <string name="descartar_titulo">¿Descartás la Grabación?</string>
+    <string name="descartar_texto">Duró menos de 30 segundos. Si la descartás, la Reunión no queda en la lista.</string>
+    <string name="descartar">Descartar</string>
+    <string name="conservar">Conservar</string>
+
+    <!-- Reunión -->
+    <string name="reunion_meta">%1$s · %2$s · %3$s</string>
+    <string name="reunion_sin_procesar">La Transcripción y el Resumen todavía no están.</string>
+    <string name="reproducir">Reproducir</string>
+    <string name="pausar">Pausar</string>
+    <string name="reproductor_tiempo">%1$s / %2$s</string>
+    <string name="reproductor_error">No se pudo abrir la Grabación.</string>
 </resources>
