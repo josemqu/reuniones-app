@@ -42,6 +42,19 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
     private var pedazoActual: File? = null
     private var carpetaReunion: File? = null
     private var pausada = false
+    private var guardado: Duration? = null
+
+    override fun nivel(): Float {
+        val actual = grabadora ?: return 0f
+        if (pausada) return 0f
+        // getMaxAmplitude da el pico desde la última llamada, de 0 a 32767. La escala es logarítmica, como el oído.
+        val pico = try { actual.maxAmplitude } catch (e: RuntimeException) { 0 }
+        if (pico <= 0) return 0f
+        val db = 20.0 * kotlin.math.log10(pico / 32767.0)
+        return ((db + PISO_DB) / PISO_DB).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    override fun ultimoGuardado(): Duration? = guardado
 
     /** Cierra el pedazo actual y abre el siguiente. En pausa no hay audio nuevo: espera. */
     private val cortar = object : Runnable {
@@ -62,6 +75,7 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
 
     override fun iniciar(reunionId: Long) {
         check(carpetaReunion == null) { "Ya hay una Grabación en curso" }
+        guardado = null
         val destino = File(carpeta, reunionId.toString()).apply { mkdirs() }
         carpetaReunion = destino
         pausada = false
@@ -115,6 +129,7 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
         pedazoActual = null
         try {
             actual.stop()
+            guardado = RelojDelSistema.marca()
         } catch (e: RuntimeException) {
             if (archivo != null && duracion(archivo) == null) {
                 Log.w(TAG, "Pedazo sin audio descartado: ${archivo.name}", e)
@@ -289,6 +304,9 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
 
         /** Cada cuánto se cierra un pedazo. Es lo más que se pierde si la app se cierra de golpe. */
         val DURACION_PEDAZO: Duration = Duration.ofMinutes(5)
+
+        /** Por debajo de -50 dB se muestra silencio en el medidor. */
+        private const val PISO_DB = 50.0
 
         /** Muestras por cuadro AAC. */
         private const val MUESTRAS_POR_CUADRO = 1_024L

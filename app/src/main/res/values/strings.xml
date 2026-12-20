@@ -41,6 +41,9 @@
     <string name="notificacion_grabando_texto">Podés apagar la pantalla.</string>
     <string name="canal_grabacion">Grabación</string>
     <string name="pausada">Pausada</string>
+    <string name="guardado_hace">Guardado hace %1$s</string>
+    <string name="guardado_cada_pedazo">Se guarda cada 5 minutos</string>
+    <string name="notificacion_grabando_titulo">Grabando · %1$s</string>
     <string name="seguir">Seguir</string>
     <string name="pausada_por_llamada">Se pausó por una llamada. Sigue sola al cortar.</string>
     <string name="notificacion_pausada_titulo">Pausada · %1$s</string>

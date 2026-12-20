@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import app.reuniones.ui.grabando.BARRAS_DEL_MEDIDOR
 import app.reuniones.ui.grabando.GrabandoScreen
 import app.reuniones.ui.lista.ListaScreen
 import app.reuniones.ui.reunion.ReunionScreen
@@ -198,10 +199,14 @@ private fun AppReuniones(
         }
         verGrabando && enCurso != null -> {
             var tiempo by remember { mutableStateOf(Duration.ZERO) }
+            var guardadoHace by remember { mutableStateOf<Duration?>(null) }
+            var niveles by remember { mutableStateOf(emptyList<Float>()) }
             LaunchedEffect(Unit) {
                 while (true) {
                     tiempo = reuniones.tiempoGrabado()
-                    delay(250)
+                    guardadoHace = reuniones.guardadoHace()
+                    niveles = (niveles + reuniones.nivelDeSonido()).takeLast(BARRAS_DEL_MEDIDOR)
+                    delay(100)
                 }
             }
             BackHandler { verGrabando = false }
@@ -209,6 +214,8 @@ private fun AppReuniones(
                 tiempo = tiempo,
                 pausada = enCurso?.estado == EstadoReunion.PAUSADA,
                 porLlamada = pausadaPorLlamada,
+                niveles = niveles,
+                guardadoHace = guardadoHace,
                 onPausar = pausar,
                 onSeguir = reanudar,
                 onTerminar = {

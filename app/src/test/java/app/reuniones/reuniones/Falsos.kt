@@ -101,6 +101,7 @@ class GrabadorFalso : Grabador {
     override fun iniciar(reunionId: Long) {
         if (fallarAlIniciar) throw IllegalStateException("El micrófono está ocupado")
         grabandoReunion = reunionId
+        guardado = null
     }
 
     /** Al terminar, el micrófono falla después de cerrar: lo que ya estaba en disco queda ([enDisco]). */
@@ -111,6 +112,22 @@ class GrabadorFalso : Grabador {
         grabandoReunion = null
         if (fallarAlTerminar) throw IllegalStateException("El micrófono no se cerró bien")
         return ruta(id).also { sinUnir += it }
+    }
+
+    /** Lo que "oye" el micrófono ahora. */
+    var nivel = 0f
+    private var guardado: Duration? = null
+
+    override fun nivel(): Float = nivel
+    override fun ultimoGuardado(): Duration? = guardado
+
+    /** El Grabador cerró un pedazo en la marca [marca] del reloj. */
+    fun guardarPedazo(marca: Duration) {
+        guardado = marca
+    }
+
+    fun olvidarPedazos() {
+        guardado = null
     }
 
     override fun pausar() {
