@@ -5,11 +5,11 @@ App personal para Android que graba reuniones presenciales, las transcribe y res
 ## Language
 
 **Reunión**:
-Un encuentro presencial que el usuario graba de principio a fin con el teléfono. Es la unidad principal de la app.
+Un encuentro presencial del que la app tiene el audio. El usuario la graba de principio a fin con el teléfono, o la carga desde un audio que ya estaba en el teléfono. Es la unidad principal de la app.
 _Avoid_: Sesión, llamada, meeting
 
 **Grabación**:
-El audio de una Reunión, capturado con el micrófono del teléfono.
+El audio de una Reunión. Sale del micrófono del teléfono, o de un audio que el usuario carga. Una Grabación cargada no tiene Pedazos.
 _Avoid_: Audio, archivo, nota de voz
 
 **Pedazo**:
@@ -28,6 +28,10 @@ _Avoid_: Participante, persona, orador
 Los puntos más importantes de una Reunión, escritos a partir de su Transcripción.
 _Avoid_: Minuta, acta, notas
 
+**Costo**:
+Lo que la app estima que se gastó en los servicios externos para procesar una Reunión, sumando todos los intentos. Se muestra en uso (minutos de audio, tokens) y en dólares.
+_Avoid_: Gasto, precio, consumo
+
 ### Partes del Resumen
 
 **Tema**:
@@ -39,7 +43,7 @@ Algo que se acordó en la Reunión.
 _Avoid_: Acuerdo, conclusión
 
 **Tarea**:
-Algo que alguien tiene que hacer después de la Reunión. Puede tener un responsable y una fecha, si se dijeron.
+Algo que alguien tiene que hacer después de la Reunión. Puede tener un responsable y una fecha, si se dijeron. Está abierta hasta que el usuario la marca como hecha.
 _Avoid_: Acción, to-do, compromiso
 
 **Pendiente**:
