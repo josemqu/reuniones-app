@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * Graba con el micrófono del teléfono: AAC mono a 64 kbps, en un archivo .m4a por Reunión,
- * dentro de filesDir/grabaciones/<id>/.
+ * dentro de filesDir/grabaciones/<id>/. Las pausas no quedan en el archivo.
  */
 class GrabadorMediaRecorder(private val context: Context) : Grabador {
 
@@ -41,6 +41,15 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
         }
         grabadora = nueva
         archivo = destino
+    }
+
+    /** MediaRecorder.pause() deja de escribir en el mismo archivo; resume() sigue ahí. */
+    override fun pausar() {
+        checkNotNull(grabadora) { "No hay Grabación en curso" }.pause()
+    }
+
+    override fun reanudar() {
+        checkNotNull(grabadora) { "No hay Grabación en curso" }.resume()
     }
 
     override fun terminar(): String {

@@ -5,6 +5,7 @@ import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -159,6 +160,132 @@ class ReunionesTest {
 
         assertTrue(reuniones.lista().first().isEmpty())
         assertEquals(null, reuniones.enCurso.value)
+    }
+
+    @Test
+    fun pausarDejaLaReunionPausadaYElTiempoNoAvanza() = runTest {
+        val reuniones = reuniones()
+        val iniciada = reuniones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+
+        reuniones.pausar()
+        reloj.avanzar(Duration.ofMinutes(5))
+
+        assertEquals(EstadoReunion.PAUSADA, reuniones.enCurso.value?.estado)
+        assertEquals(EstadoReunion.PAUSADA, reuniones.reunion(iniciada.id).first()?.estado)
+        assertTrue(grabador.pausado)
+        assertEquals(Duration.ofMinutes(10), reuniones.tiempoGrabado())
+    }
+
+    @Test
+    fun reanudarSigueLaMismaGrabacionYLaDuracionNoCuentaLasPausas() = runTest {
+        val reuniones = reuniones()
+        val iniciada = reuniones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        reuniones.pausar()
+        reloj.avanzar(Duration.ofMinutes(5))
+
+        reuniones.reanudar()
+        reloj.avanzar(Duration.ofMinutes(20))
+        assertEquals(EstadoReunion.GRABANDO, reuniones.enCurso.value?.estado)
+        assertFalse(grabador.pausado)
+        assertEquals(iniciada.id, grabador.grabandoReunion)
+        reuniones.terminar()
+
+        val reunion = reuniones.reunion(iniciada.id).first()
+        assertEquals(Duration.ofMinutes(30), reunion?.duracion)
+        assertEquals("grabaciones/${iniciada.id}/grabacion.m4a", reunion?.rutaGrabacion)
+    }
+
+    @Test
+    fun terminarEnPausaNoCuentaLaUltimaPausa() = runTest {
+        val reuniones = reuniones()
+        val iniciada = reuniones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        reuniones.pausar()
+        reloj.avanzar(Duration.ofHours(1))
+
+        reuniones.terminar()
+
+        val reunion = reuniones.reunion(iniciada.id).first()
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion?.estado)
+        assertEquals(Duration.ofMinutes(10), reunion?.duracion)
+    }
+
+    @Test
+    fun unaLlamadaPausaLaGrabacionYAlCortarSigueSola() = runTest {
+        val reuniones = reuniones()
+        reuniones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+
+        reuniones.pausarPorLlamada()
+        assertEquals(EstadoReunion.PAUSADA, reuniones.enCurso.value?.estado)
+        assertTrue(reuniones.pausadaPorLlamada.value)
+        assertTrue(grabador.pausado)
+        reloj.avanzar(Duration.ofMinutes(3))
+
+        reuniones.reanudarTrasLlamada()
+        reloj.avanzar(Duration.ofMinutes(2))
+
+        assertEquals(EstadoReunion.GRABANDO, reuniones.enCurso.value?.estado)
+        assertFalse(reuniones.pausadaPorLlamada.value)
+        assertFalse(grabador.pausado)
+        assertEquals(Duration.ofMinutes(12), reuniones.tiempoGrabado())
+    }
+
+    @Test
+    fun siElUsuarioPausoAntesDeLaLlamadaAlCortarSigueEnPausa() = runTest {
+        val reuniones = reuniones()
+        reuniones.iniciar()
+        reuniones.pausar()
+
+        reuniones.pausarPorLlamada()
+        assertFalse(reuniones.pausadaPorLlamada.value)
+        reuniones.reanudarTrasLlamada()
+
+        assertEquals(EstadoReunion.PAUSADA, reuniones.enCurso.value?.estado)
+        assertTrue(grabador.pausado)
+    }
+
+    @Test
+    fun siElUsuarioSigueDuranteLaLlamadaAlCortarNoCambiaNada() = runTest {
+        val reuniones = reuniones()
+        reuniones.iniciar()
+        reuniones.pausarPorLlamada()
+
+        reuniones.reanudar()
+        assertFalse(reuniones.pausadaPorLlamada.value)
+        reuniones.pausar()
+        reuniones.reanudarTrasLlamada()
+
+        assertEquals(EstadoReunion.PAUSADA, reuniones.enCurso.value?.estado)
+    }
+
+    @Test
+    fun unaLlamadaSinGrabacionEnCursoNoHaceNada() = runTest {
+        val reuniones = reuniones()
+
+        reuniones.pausarPorLlamada()
+        reuniones.reanudarTrasLlamada()
+
+        assertEquals(null, reuniones.enCurso.value)
+        assertFalse(reuniones.pausadaPorLlamada.value)
+        assertTrue(reuniones.lista().first().isEmpty())
+    }
+
+    @Test
+    fun terminarDuranteUnaPausaPorLlamadaOlvidaLaLlamada() = runTest {
+        val reuniones = reuniones()
+        reuniones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        reuniones.pausarPorLlamada()
+
+        reuniones.terminar()
+        reuniones.reanudarTrasLlamada()
+
+        assertEquals(null, reuniones.enCurso.value)
+        assertFalse(reuniones.pausadaPorLlamada.value)
+        assertEquals(null, grabador.grabandoReunion)
     }
 
     private fun reunion(id: Long, inicio: String) = Reunion(

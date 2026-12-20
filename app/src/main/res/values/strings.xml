@@ -20,6 +20,7 @@
     <string name="reunion_sin_titulo">Reunión sin título</string>
     <string name="lista_meta">%1$s · %2$s</string>
     <string name="lista_meta_grabando">%1$s · grabando</string>
+    <string name="lista_meta_pausada">%1$s · en pausa</string>
 
     <!-- Grabación -->
     <string name="grabando">Grabando</string>
@@ -27,6 +28,11 @@
     <string name="grabando_aviso">Podés apagar la pantalla. La Grabación sigue y la controlás desde la notificación.</string>
     <string name="notificacion_grabando_texto">Podés apagar la pantalla.</string>
     <string name="canal_grabacion">Grabación</string>
+    <string name="pausada">Pausada</string>
+    <string name="seguir">Seguir</string>
+    <string name="pausada_por_llamada">Se pausó por una llamada. Sigue sola al cortar.</string>
+    <string name="notificacion_pausada_titulo">Pausada · %1$s</string>
+    <string name="notificacion_pausada_texto">Tocá Seguir para grabar de nuevo.</string>
     <string name="grabacion_no_empezo">No se pudo empezar la Grabación. Puede que otra app esté usando el micrófono.</string>
 
     <!-- Permisos -->
