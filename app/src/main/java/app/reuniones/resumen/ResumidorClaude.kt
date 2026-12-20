@@ -97,8 +97,8 @@ class ResumidorClaude(
                 tareas = tareasDesdeJson(resumen["tareas"]),
                 pendientes = textos(resumen["pendientes"]),
             ),
-            tokensEntrada = uso?.tokensEntrada ?: 0,
-            tokensSalida = uso?.tokensSalida ?: 0,
+            tokensEntrada = uso?.tokensEntrada,
+            tokensSalida = uso?.tokensSalida,
         )
     } catch (e: IllegalArgumentException) {
         // JSON roto (SerializationException es un IllegalArgumentException).

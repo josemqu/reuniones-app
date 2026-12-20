@@ -44,4 +44,4 @@ interface Resumidor {
 }
 
 /** Lo que devuelve el Resumidor: el [resumen] y los tokens que costó escribirlo. */
-data class Resumida(val resumen: Resumen, val tokensEntrada: Long, val tokensSalida: Long)
+data class Resumida(val resumen: Resumen, val tokensEntrada: Long?, val tokensSalida: Long?)
