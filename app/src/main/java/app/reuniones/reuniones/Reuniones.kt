@@ -63,7 +63,15 @@ class Reuniones(
     suspend fun terminar(): Unit = mutex.withLock {
         val actual = enCurso.value ?: return
         val duracion = tiempoGrabado()
-        val ruta = grabador.terminar()
+        val ruta = try {
+            grabador.terminar()
+        } catch (e: Exception) {
+            // El micrófono no se cerró bien: se rescata lo que quedó en disco, como tras un cierre de golpe.
+            _enCurso.value = null
+            _pausadaPorLlamada.value = false
+            rescatar(actual)
+            return
+        }
         _enCurso.value = null
         _pausadaPorLlamada.value = false
         val terminada = actual.copy(
@@ -333,25 +341,31 @@ class Reuniones(
         for (reunion in repositorio.observarTodas().first()) {
             if (reunion.id in enEstaApp) continue
             when (reunion.estado) {
-                EstadoReunion.GRABANDO, EstadoReunion.PAUSADA -> {
-                    val grabada = grabador.recuperar(reunion.id)
-                    if (grabada == null) {
-                        repositorio.borrar(reunion.id)
-                    } else {
-                        repositorio.guardar(
-                            reunion.copy(
-                                duracion = grabada.duracion,
-                                estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
-                                rutaGrabacion = grabada.ruta,
-                            ),
-                        )
-                        cola.programar(reunion.id)
-                    }
-                }
+                EstadoReunion.GRABANDO, EstadoReunion.PAUSADA -> rescatar(reunion)
                 in PROCESABLES -> cola.programar(reunion.id)
                 else -> Unit
             }
         }
+    }
+
+    /**
+     * Cierra una Reunión cuya Grabación se cortó sin terminar bien, con el audio sano que quedó
+     * en disco, y la manda a procesar. Si no quedó audio, la borra.
+     */
+    private suspend fun rescatar(reunion: Reunion) {
+        val grabada = grabador.recuperar(reunion.id)
+        if (grabada == null) {
+            repositorio.borrar(reunion.id)
+            return
+        }
+        repositorio.guardar(
+            reunion.copy(
+                duracion = grabada.duracion,
+                estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+                rutaGrabacion = grabada.ruta,
+            ),
+        )
+        cola.programar(reunion.id)
     }
 
     /** La Grabación en curso ya lleva [AVISO_GRABACION_LARGA]: hay que avisar que sigue grabando. */

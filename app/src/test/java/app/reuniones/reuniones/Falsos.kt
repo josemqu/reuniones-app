@@ -90,9 +90,13 @@ class GrabadorFalso : Grabador {
         grabandoReunion = reunionId
     }
 
+    /** Al terminar, el micrófono falla después de cerrar: lo que ya estaba en disco queda ([enDisco]). */
+    var fallarAlTerminar = false
+
     override fun terminar(): String {
         val id = checkNotNull(grabandoReunion) { "No hay Grabación en curso" }
         grabandoReunion = null
+        if (fallarAlTerminar) throw IllegalStateException("El micrófono no se cerró bien")
         return ruta(id).also { sinUnir += it }
     }
 

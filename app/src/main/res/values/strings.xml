@@ -33,6 +33,7 @@
     <string name="pausada_por_llamada">Se pausó por una llamada. Sigue sola al cortar.</string>
     <string name="notificacion_pausada_titulo">Pausada · %1$s</string>
     <string name="notificacion_pausada_texto">Tocá Seguir para grabar de nuevo.</string>
+    <string name="grabacion_no_termino">No se pudo terminar bien la Grabación. Al abrir la app se recupera lo grabado.</string>
     <string name="grabacion_no_empezo">No se pudo empezar la Grabación. Puede que otra app esté usando el micrófono.</string>
 
     <!-- Permisos -->
