@@ -144,7 +144,14 @@ private fun AppReuniones(
         enAjustes -> {
             AjustesScreen(
                 ajustes = ajustes,
-                onVolver = { enAjustes = false },
+                onVolver = {
+                    enAjustes = false
+                    // Una Reunión que falló por falta de clave solo ofrece «Ir a Ajustes»: al volver con las claves, sigue sola.
+                    val id = abierta
+                    if (id != NINGUNA && ajustes.faltantes().isEmpty()) {
+                        scope.launch { reuniones.reintentarSiFaltabaLaClave(id) }
+                    }
+                },
                 onCambio = { faltantes = ajustes.faltantes() },
             )
         }

@@ -118,7 +118,12 @@
     <string name="paso_transcribiendo_texto">Separando lo que dijo cada Hablante</string>
     <string name="paso_esperando_internet">Esperando internet</string>
     <string name="paso_esperando_internet_texto">La Transcripción empieza sola cuando haya conexión</string>
-    <string name="procesando_aviso">Podés cerrar la app. La Reunión se procesa igual.</string>
+    <string name="procesando_aviso">Podés cerrar la app. La Reunión se procesa igual y te avisamos cuando esté lista.</string>
+    <string name="paso_transcripcion_lista">Transcripción lista</string>
+    <string name="paso_resumen_listo">Resumen listo</string>
+    <string name="un_hablante">1 Hablante</string>
+    <string name="n_hablantes">%1$d Hablantes</string>
+    <string name="error_falta_clave_texto">Pegá la clave en Ajustes. Al volver, la Reunión sigue sola.</string>
     <string name="transcripcion_titulo">Transcripción</string>
     <string name="pestana_resumen">Resumen</string>
     <string name="volver_al_audio">Volver al audio</string>

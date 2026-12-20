@@ -86,6 +86,17 @@ import app.reuniones.ui.procesando
 import app.reuniones.ui.servicio
 import app.reuniones.ui.tituloError
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import app.reuniones.reuniones.AccionDeError
+import app.reuniones.reuniones.EstadoPaso
+import app.reuniones.reuniones.PasoVisible
+import app.reuniones.reuniones.TipoFallo
+import app.reuniones.reuniones.acciones
+import app.reuniones.reuniones.cantidadHablantes
+import app.reuniones.reuniones.pasosDeProcesamiento
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -255,9 +266,9 @@ fun ReunionScreen(
             val error = reunion.error
             if (!hayTranscripcion || pestana == PESTANA_RESUMEN) when {
                 reunion.estado == EstadoReunion.CON_ERROR && error != null -> item {
-                    ConError(reunion, error, onAjustes, onReintentar)
+                    ConError(reunion, error, transcripcion, onAjustes, onReintentar)
                 }
-                reunion.estado.procesando() -> item { Procesando(reunion, transcrita = transcripcion != null) }
+                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
                 transcripcion.isEmpty() -> item { TextoSuelto(stringResource(R.string.transcripcion_vacia)) }
                 resumen != null -> item { PartesDelResumen(resumen, nombres) }
@@ -347,50 +358,64 @@ private fun TextoSuelto(texto: String) {
     Text(texto, style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta2)
 }
 
-/**
- * Pasos con marcador de 32 dp: la Grabación ya guardada, la Transcripción y el Resumen.
- * [transcrita]: la Transcripción ya está guardada (por ejemplo, si se espera para reintentar el Resumen).
- */
+/** Los tres pasos del procesamiento: hechos con círculo relleno, el que corre con anillo, pendientes vacíos. */
 @Composable
-private fun Procesando(reunion: Reunion, transcrita: Boolean) {
+private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?) {
+    val error = reunion.error.takeIf { reunion.estado == EstadoReunion.CON_ERROR }
+    val pasos = pasosDeProcesamiento(reunion.estado, error, transcrita = transcripcion != null)
+    val esperando = reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO
+    val primeroPendiente = pasos.indexOfFirst { it.estado == EstadoPaso.PENDIENTE }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Paso(
-            hecho = true,
-            titulo = stringResource(R.string.paso_grabacion_guardada),
-            texto = stringResource(R.string.paso_grabacion_guardada_texto, formatoDuracion(reunion.duracion)),
-        )
-        if (reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO) {
-            if (transcrita) TranscripcionGuardada()
-            Paso(
-                hecho = false,
-                titulo = stringResource(R.string.paso_esperando_internet),
-                texto = stringResource(
-                    if (transcrita) R.string.paso_esperando_internet_resumen else R.string.paso_esperando_internet_texto,
-                ),
-            )
-        } else {
-            Paso(
-                hecho = reunion.estado != EstadoReunion.TRANSCRIBIENDO,
-                titulo = stringResource(R.string.paso_transcribiendo),
-                texto = stringResource(R.string.paso_transcribiendo_texto),
-            )
-            Paso(
-                hecho = false,
-                titulo = stringResource(R.string.paso_resumiendo),
-                texto = stringResource(R.string.paso_resumiendo_texto),
-            )
+        pasos.forEachIndexed { indice, p ->
+            val esperaAqui = esperando && indice == primeroPendiente
+            val (titulo, texto) = when (p.paso) {
+                PasoVisible.GRABACION -> if (p.estado == EstadoPaso.FALLO && error != null) {
+                    tituloError(error) to detalleError(error)
+                } else {
+                    stringResource(R.string.paso_grabacion_guardada) to
+                        stringResource(R.string.paso_grabacion_guardada_texto, formatoDuracion(reunion.duracion))
+                }
+                PasoVisible.TRANSCRIPCION -> when {
+                    p.estado == EstadoPaso.HECHO -> stringResource(R.string.paso_transcripcion_lista) to
+                        textoHablantes(transcripcion?.let(::cantidadHablantes) ?: 0)
+                    p.estado == EstadoPaso.FALLO && error != null -> tituloError(error) to detalleError(error)
+                    esperaAqui -> stringResource(R.string.paso_esperando_internet) to
+                        stringResource(R.string.paso_esperando_internet_texto)
+                    else -> stringResource(R.string.paso_transcribiendo) to stringResource(R.string.paso_transcribiendo_texto)
+                }
+                PasoVisible.RESUMEN -> when {
+                    p.estado == EstadoPaso.HECHO -> stringResource(R.string.paso_resumen_listo) to
+                        stringResource(R.string.paso_resumiendo_texto)
+                    p.estado == EstadoPaso.FALLO && error != null -> tituloError(error) to detalleError(error)
+                    esperaAqui -> stringResource(R.string.paso_esperando_internet) to
+                        stringResource(R.string.paso_esperando_internet_resumen)
+                    else -> stringResource(R.string.paso_resumiendo) to stringResource(R.string.paso_resumiendo_texto)
+                }
+            }
+            Paso(p.estado, titulo, texto)
         }
-        TextoSuelto(stringResource(R.string.procesando_aviso))
     }
 }
 
+/** "4 Hablantes", "1 Hablante" o nada si no se oyó a nadie. */
 @Composable
-private fun TranscripcionGuardada() {
-    Paso(
-        hecho = true,
-        titulo = stringResource(R.string.paso_transcripcion_guardada),
-        texto = stringResource(R.string.paso_transcribiendo_texto),
-    )
+private fun textoHablantes(cantidad: Int): String = when (cantidad) {
+    0 -> ""
+    1 -> stringResource(R.string.un_hablante)
+    else -> stringResource(R.string.n_hablantes, cantidad)
+}
+
+/** Pasos y la nota con ícono. [transcrita]: ya hay Transcripción guardada. */
+@Composable
+private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?) {
+    val colores = Pizarra.colores
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Pasos(reunion, transcripcion)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
+            Text(stringResource(R.string.procesando_aviso), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        }
+    }
 }
 
 /** Las cuatro partes del Resumen, cada una con su tinta y su trazo. Una parte vacía lo dice. */
@@ -494,84 +519,124 @@ private fun FilaTarea(original: Tarea, tarea: Tarea) {
 
 private val HABLANTE = Regex("Hablante (\\d+)")
 
-/** El paso que falló y la caja de error con Ir a Ajustes (si es la clave) y Reintentar. */
+/** Los pasos, con el que falló, y la caja de error con la acción útil: Ir a Ajustes y/o Reintentar. */
 @Composable
-private fun ConError(reunion: Reunion, error: ErrorProcesamiento, onAjustes: () -> Unit, onReintentar: () -> Unit) {
+private fun ConError(
+    reunion: Reunion,
+    error: ErrorProcesamiento,
+    transcripcion: List<Segmento>?,
+    onAjustes: () -> Unit,
+    onReintentar: () -> Unit,
+) {
     val colores = Pizarra.colores
     val deClave = error.esDeClave()
-    val reintentable = error.sePuedeReintentar()
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (reunion.rutaGrabacion != null) Paso(
-            hecho = true,
-            titulo = stringResource(R.string.paso_grabacion_guardada),
-            texto = stringResource(R.string.paso_grabacion_guardada_texto, formatoDuracion(reunion.duracion)),
-        )
-        if (error.paso == PasoProcesamiento.RESUMIR) TranscripcionGuardada()
-        Paso(hecho = false, titulo = tituloError(error), texto = detalleError(error), fallo = true)
-        Column(
+    val acciones = error.acciones()
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Pasos(reunion, transcripcion)
+        Row(
             Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(16.dp))
                 .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                if (deClave) stringResource(R.string.error_revisar_clave, error.paso.servicio()) else detalleError(error),
-                style = MaterialTheme.typography.titleMedium,
-                color = colores.pendientes,
+            Icon(
+                painterResource(if (deClave) R.drawable.ic_key_off else R.drawable.ic_error),
+                contentDescription = null,
+                tint = colores.pendientes,
+                modifier = Modifier.size(24.dp),
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(
-                    when {
-                        !reintentable -> R.string.error_audio_muy_grande_texto
-                        error.paso == PasoProcesamiento.RESUMIR -> R.string.error_reintentar_resumen_texto
-                        deClave -> R.string.error_revisar_clave_texto
-                        else -> R.string.error_reintentar_texto
-                    },
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colores.tinta,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (deClave) {
-                    OutlinedButton(onClick = onAjustes, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.ir_a_ajustes), color = colores.tinta)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (deClave) stringResource(R.string.error_revisar_clave, error.paso.servicio()) else detalleError(error),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colores.pendientes,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(
+                        when {
+                            AccionDeError.REINTENTAR !in acciones && !deClave -> R.string.error_audio_muy_grande_texto
+                            error.tipo == TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto
+                            error.paso == PasoProcesamiento.RESUMIR -> R.string.error_reintentar_resumen_texto
+                            deClave -> R.string.error_revisar_clave_texto
+                            else -> R.string.error_reintentar_texto
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.tinta,
+                )
+                if (acciones.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        acciones.forEachIndexed { indice, accion ->
+                            val (texto, alTocar) = when (accion) {
+                                AccionDeError.IR_A_AJUSTES -> stringResource(R.string.ir_a_ajustes) to onAjustes
+                                AccionDeError.REINTENTAR -> stringResource(R.string.reintentar) to onReintentar
+                            }
+                            if (indice == 0) Button(
+                                onClick = alTocar,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
+                            ) { Text(texto) } else TextButton(
+                                onClick = alTocar,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text(texto, color = colores.tinta) }
+                        }
                     }
-                }
-                if (reintentable) Button(
-                    onClick = onReintentar,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
-                ) {
-                    Icon(painterResource(R.drawable.ic_refresh), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.reintentar))
                 }
             }
         }
     }
 }
 
-/** Marcador de paso: círculo de 32 dp con borde de 2 dp; con check si está hecho. */
+/**
+ * Marcador de paso, círculo de 32 dp con borde de 2 dp: hecho = relleno con tilde; en curso = anillo de progreso;
+ * pendiente = vacío; fallo = relleno rojo.
+ */
 @Composable
-private fun Paso(hecho: Boolean, titulo: String, texto: String, fallo: Boolean = false) {
+private fun Paso(estado: EstadoPaso, titulo: String, texto: String) {
     val colores = Pizarra.colores
-    val tinta = if (fallo) colores.pendientes else colores.tinta
+    val tintaTitulo = when (estado) {
+        EstadoPaso.FALLO -> colores.pendientes
+        EstadoPaso.PENDIENTE -> colores.tinta2
+        else -> colores.tinta
+    }
+    val relleno = when (estado) {
+        EstadoPaso.HECHO -> colores.decisiones
+        EstadoPaso.FALLO -> colores.pendientes
+        else -> Color.Transparent
+    }
+    val borde = when (estado) {
+        EstadoPaso.HECHO -> colores.decisiones
+        EstadoPaso.FALLO -> colores.pendientes
+        EstadoPaso.EN_CURSO -> colores.tinta
+        EstadoPaso.PENDIENTE -> colores.divisor
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(32.dp).border(2.dp, tinta, CircleShape),
+            Modifier.size(32.dp).background(relleno, CircleShape).border(2.dp, borde, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            when {
-                hecho -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = tinta, modifier = Modifier.size(18.dp))
-                fallo -> Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = tinta, modifier = Modifier.size(18.dp))
+            when (estado) {
+                EstadoPaso.HECHO -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colores.fondo, modifier = Modifier.size(18.dp))
+                EstadoPaso.FALLO -> Icon(painterResource(R.drawable.ic_priority_high), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                EstadoPaso.EN_CURSO -> Canvas(Modifier.size(20.dp)) {
+                    val trazo = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                    val lado = size.width - trazo.width
+                    val esquina = Offset(trazo.width / 2, trazo.width / 2)
+                    drawArc(colores.divisor, 0f, 360f, false, esquina, Size(lado, lado), style = trazo)
+                    drawArc(colores.tinta, -90f, 90f, false, esquina, Size(lado, lado), style = trazo)
+                }
+                EstadoPaso.PENDIENTE -> Unit
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(16.dp))
         Column {
-            Text(titulo, style = MaterialTheme.typography.titleMedium, color = tinta)
-            Text(texto, style = MaterialTheme.typography.bodyMedium, color = if (fallo) tinta else colores.tinta2)
+            Text(titulo, style = MaterialTheme.typography.titleMedium, color = tintaTitulo)
+            if (texto.isNotEmpty()) {
+                Text(texto, style = MaterialTheme.typography.bodyMedium, color = if (estado == EstadoPaso.FALLO) colores.pendientes else colores.tinta2)
+            }
         }
     }
 }
