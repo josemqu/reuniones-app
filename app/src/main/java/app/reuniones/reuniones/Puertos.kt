@@ -41,6 +41,9 @@ interface RepositorioReuniones {
 interface ColaDeProcesamiento {
     /** Pide procesar la Reunión. [deNuevo] reemplaza un procesamiento anterior (reintento a mano). */
     fun programar(reunionId: Long, deNuevo: Boolean = false)
+
+    /** Deja de procesar la Reunión: saca de la cola lo pendiente y frena lo que esté corriendo. */
+    fun cancelar(reunionId: Long)
 }
 
 /**
@@ -64,6 +67,9 @@ interface Grabador {
 
     /** Borra una Grabación ya terminada. */
     fun borrar(ruta: String)
+
+    /** Borra todos los archivos de una Reunión (Grabación, pedazos, lo que haya). */
+    fun borrarArchivos(reunionId: Long)
 }
 
 /** La hora del teléfono, separada para poder probar el tiempo. */

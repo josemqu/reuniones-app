@@ -122,11 +122,28 @@ class Reuniones(
         _enCurso.value = grabando
     }
 
-    /** Borra la Reunión y su Grabación. */
-    suspend fun descartar(id: Long) {
-        repositorio.buscar(id)?.rutaGrabacion?.let(grabador::borrar)
+    /** Borra una Grabación corta que el usuario no quiere. */
+    suspend fun descartar(id: Long) = borrar(id)
+
+    /** Borra la Reunión entera: sus datos y todos sus archivos. La que se está grabando no se borra. */
+    suspend fun borrar(id: Long) = mutex.withLock {
+        if (_enCurso.value?.id == id) return@withLock
+        cola.cancelar(id)
+        grabador.borrarArchivos(id)
         repositorio.borrar(id)
         olvidarPregunta(id)
+    }
+
+    /**
+     * Borra solo el audio para ahorrar espacio. La Transcripción y el Resumen quedan.
+     * No hace nada mientras falte transcribir: sin el audio no se podría.
+     */
+    suspend fun borrarGrabacion(id: Long) {
+        val reunion = repositorio.buscar(id) ?: return
+        val ruta = reunion.rutaGrabacion ?: return
+        if (repositorio.transcripcion(id) == null) return
+        grabador.borrar(ruta)
+        repositorio.guardar(reunion.copy(rutaGrabacion = null))
     }
 
     /** El usuario quiere quedarse con una Grabación corta. */
@@ -206,7 +223,9 @@ class Reuniones(
             hacer = { reunion ->
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
-                repositorio.guardarTranscripcion(reunion.id, transcriptor.transcribir(ruta))
+                val segmentos = transcriptor.transcribir(ruta)
+                // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
+                if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)
             },
         ),
         Paso(

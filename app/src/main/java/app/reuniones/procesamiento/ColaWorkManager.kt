@@ -25,9 +25,15 @@ class ColaWorkManager(context: Context) : ColaDeProcesamiento {
             .setInputData(workDataOf(ProcesarReunionTrabajo.REUNION to reunionId))
             .build()
         workManager.enqueueUniqueWork(
-            "procesar-$reunionId",
+            nombre(reunionId),
             if (deNuevo) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             pedido,
         )
     }
+
+    override fun cancelar(reunionId: Long) {
+        workManager.cancelUniqueWork(nombre(reunionId))
+    }
+
+    private fun nombre(reunionId: Long) = "procesar-$reunionId"
 }

@@ -64,9 +64,15 @@ class ColaFalsa : ColaDeProcesamiento {
     override fun programar(reunionId: Long, deNuevo: Boolean) {
         if (deNuevo) reprogramadas += reunionId else programadas += reunionId
     }
+
+    val canceladas = mutableListOf<Long>()
+
+    override fun cancelar(reunionId: Long) {
+        canceladas += reunionId
+    }
 }
 
-/** Grabador que no toca el micrófono: anota qué Reunión graba y qué Grabaciones se borraron. */
+/** Grabador que no toca el micrófono: anota qué Reunión graba y qué archivos se borraron. */
 class GrabadorFalso : Grabador {
     var grabandoReunion: Long? = null
         private set
@@ -98,5 +104,11 @@ class GrabadorFalso : Grabador {
 
     override fun borrar(ruta: String) {
         borradas += ruta
+    }
+
+    val carpetasBorradas = mutableListOf<Long>()
+
+    override fun borrarArchivos(reunionId: Long) {
+        carpetasBorradas += reunionId
     }
 }

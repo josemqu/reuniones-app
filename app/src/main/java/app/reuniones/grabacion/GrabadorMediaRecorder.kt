@@ -70,4 +70,8 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
         grabacion.delete()
         grabacion.parentFile?.takeIf { it.parentFile == carpeta }?.delete()
     }
+
+    override fun borrarArchivos(reunionId: Long) {
+        File(carpeta, reunionId.toString()).deleteRecursively()
+    }
 }
