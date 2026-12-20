@@ -1,5 +1,7 @@
 package app.reuniones.ui.reunion
 
+import android.content.Context
+import android.content.Intent
 import android.media.MediaPlayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -15,9 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.TextButton
 import app.reuniones.reuniones.conNombres
+import app.reuniones.reuniones.textoParaCompartir
 import app.reuniones.ui.NombreHablanteDialog
 import app.reuniones.ui.TituloDialog
 import androidx.compose.material3.DropdownMenu
@@ -45,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -129,6 +134,13 @@ fun ReunionScreen(
                     }
                 },
                 actions = {
+                    if (resumen != null) {
+                        val contexto = LocalContext.current
+                        val titulo = stringResource(R.string.compartir_resumen)
+                        IconButton(onClick = { compartir(contexto, titulo, textoParaCompartir(reunion, resumen, nombres)) }) {
+                            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.compartir))
+                        }
+                    }
                     Box {
                         IconButton(onClick = { menuAbierto = true }) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.mas_opciones))
@@ -262,6 +274,15 @@ fun ReunionScreen(
 
 /** Qué pidió borrar el usuario, mientras se espera que lo confirme. */
 private enum class Borrado { GRABACION, REUNION }
+
+/** Abre el menú de compartir de Android con el [texto] plano. */
+private fun compartir(contexto: Context, titulo: String, texto: String) {
+    val envio = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, texto)
+    }
+    contexto.startActivity(Intent.createChooser(envio, titulo))
+}
 
 @Composable
 private fun TextoSuelto(texto: String) {
