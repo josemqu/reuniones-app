@@ -1,0 +1,12 @@
+[0:00:00] Hablante 1: Bueno, arranquemos. Hoy tenemos que organizar la feria de libros del club para el mes que viene.
+[0:00:06] Hablante 2: Dale. Yo averigüé el salón grande y está libre el sábado 14.
+[0:00:10] Hablante 3: Perfecto. ¿Lo reservamos para ese día entonces?
+[0:00:13] Hablante 1: Sí, quedamos en el sábado 14. Reed, ¿podés confirmar la reserva antes del viernes?
+[0:00:19] Hablante 2: Sí, yo me encargo. El viernes lo dejo confirmado.
+[0:00:23] Hablante 3: Otra cosa, necesitamos mesas. Calculo que unas 20.
+[0:00:27] Hablante 1: Yo puedo pedir las mesas a la escuela. Lo hago esta semana.
+[0:00:31] Hablante 3: Bien. Y yo armo los carteles para difundir la feria.
+[0:00:34] Hablante 2: ¿Vamos a cobrar entrada o es gratis?
+[0:00:36] Hablante 1: Buena pregunta. No sé, eso lo tenemos que hablar con la comisión.
+[0:00:40] Hablante 3: Lo dejamos para la próxima reunión entonces.
+[0:00:43] Hablante 1: Listo. Cerramos acá. Gracias a todos.
