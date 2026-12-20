@@ -27,14 +27,15 @@ import kotlinx.coroutines.flow.Flow
  * Versión 3: tabla del Resumen, con el título sugerido.
  * Versión 4: tabla de los nombres de los Hablantes.
  * Versión 5: cuántas veces seguidas falló el servicio al procesar la Reunión.
+ * Versión 6: qué Tareas del Resumen marcó el usuario como hechas.
  */
 @Database(
     entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class BaseDeDatos : RoomDatabase() {
@@ -101,6 +102,11 @@ data class ResumenEntidad(
     val tareas: String,
     /** Lista JSON de textos. */
     val pendientes: String,
+    /**
+     * Lista JSON con los lugares (desde 0) de las Tareas hechas. Las demás están abiertas.
+     * Las Tareas de antes de la versión 6 quedan abiertas.
+     */
+    @ColumnInfo(defaultValue = "[]") val tareasHechas: String = "[]",
 )
 
 @Dao

@@ -2,12 +2,16 @@ package app.reuniones.reuniones
 
 import java.time.Duration
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -185,6 +189,32 @@ class Reuniones(
 
     /** El Resumen de una Reunión. Vacío (null) mientras no se resumió, o si no se detectó voz. */
     fun resumen(id: Long): Flow<Resumen?> = repositorio.observarResumen(id)
+
+    /**
+     * Marca como hecha (o abierta otra vez) la Tarea número [indice] del Resumen de la Reunión.
+     * No hace nada si la Reunión no tiene Resumen o no tiene esa Tarea.
+     */
+    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean): Unit = mutex.withLock {
+        val resumen = repositorio.resumen(id) ?: return
+        if (indice !in resumen.tareas.indices) return
+        val tareas = resumen.tareas.toMutableList().also { it[indice] = it[indice].copy(hecha = hecha) }
+        repositorio.guardarResumen(id, resumen.copy(tareas = tareas))
+    }
+
+    /** Las Tareas abiertas de todas las Reuniones: de la Reunión más nueva a la más vieja, en el orden del Resumen. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun tareasAbiertas(): Flow<List<TareaAbierta>> = lista().flatMapLatest { todas ->
+        if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
+        combine(todas.map { reunion -> tareasAbiertas(reunion) }) { porReunion -> porReunion.flatMap { it } }
+    }
+
+    private fun tareasAbiertas(reunion: Reunion): Flow<List<TareaAbierta>> =
+        combine(repositorio.observarResumen(reunion.id), repositorio.observarNombresHablantes(reunion.id)) { resumen, nombres ->
+            if (resumen == null) return@combine emptyList()
+            resumen.tareas.zip(resumen.conNombres(nombres).tareas).mapIndexedNotNull { indice, (tarea, conNombres) ->
+                if (tarea.hecha) null else TareaAbierta(reunion, indice, tarea, conNombres)
+            }
+        }
 
     /**
      * Hace los pasos del procesamiento que faltan. Cada paso guarda su resultado,

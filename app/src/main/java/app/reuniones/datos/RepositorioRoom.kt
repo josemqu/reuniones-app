@@ -18,6 +18,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -87,15 +88,19 @@ private fun Resumen.aEntidad(reunionId: Long) = ResumenEntidad(
     decisiones = textos(decisiones),
     tareas = tareasAJson(tareas).toString(),
     pendientes = textos(pendientes),
+    tareasHechas = JsonArray(tareas.indices.filter { tareas[it].hecha }.map(::JsonPrimitive)).toString(),
 )
 
-private fun ResumenEntidad.aResumen() = Resumen(
-    titulo = titulo,
-    temas = textos(temas),
-    decisiones = textos(decisiones),
-    tareas = tareasDesdeJson(Json.parseToJsonElement(tareas)),
-    pendientes = textos(pendientes),
-)
+private fun ResumenEntidad.aResumen(): Resumen {
+    val hechas = Json.parseToJsonElement(tareasHechas).jsonArray.mapNotNull { it.jsonPrimitive.intOrNull }.toSet()
+    return Resumen(
+        titulo = titulo,
+        temas = textos(temas),
+        decisiones = textos(decisiones),
+        tareas = tareasDesdeJson(Json.parseToJsonElement(tareas)).mapIndexed { i, tarea -> tarea.copy(hecha = i in hechas) },
+        pendientes = textos(pendientes),
+    )
+}
 
 private fun textos(lista: List<String>): String = JsonArray(lista.map(::JsonPrimitive)).toString()
 

@@ -1,10 +1,14 @@
 package app.reuniones.reuniones
 
-/** Algo que alguien tiene que hacer después de la Reunión. [responsable] y [fecha] solo si se dijeron. */
+/**
+ * Algo que alguien tiene que hacer después de la Reunión. [responsable] y [fecha] solo si se dijeron.
+ * Está abierta hasta que el usuario la marca como [hecha].
+ */
 data class Tarea(
     val descripcion: String,
     val responsable: String?,
     val fecha: String?,
+    val hecha: Boolean = false,
 )
 
 /**
@@ -17,6 +21,17 @@ data class Resumen(
     val decisiones: List<String>,
     val tareas: List<Tarea>,
     val pendientes: List<String>,
+)
+
+/**
+ * Una Tarea abierta, con la Reunión de donde salió. [indice] es su lugar en las Tareas del Resumen.
+ * [tarea] es la Tarea guardada, con "Hablante N"; [conNombres], la misma con los nombres de los Hablantes.
+ */
+data class TareaAbierta(
+    val reunion: Reunion,
+    val indice: Int,
+    val tarea: Tarea,
+    val conNombres: Tarea,
 )
 
 /** Escribe el Resumen de una Transcripción. La implementación usa Claude. */
