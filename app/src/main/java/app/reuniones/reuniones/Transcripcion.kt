@@ -10,6 +10,9 @@ data class Segmento(
     val texto: String,
 )
 
+/** Dónde empieza el Segmento en la Grabación, en milisegundos: a donde va el audio al tocarlo. */
+fun Segmento.inicioEnMs(): Int = inicio.toMillis().coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+
 /**
  * Índice del Segmento que suena en [instante] de la Grabación: el último que ya empezó.
  * En un silencio entre dos Segmentos sigue marcado el anterior. Null antes del primero o sin Segmentos.

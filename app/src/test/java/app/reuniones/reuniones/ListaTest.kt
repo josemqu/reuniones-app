@@ -67,6 +67,36 @@ class ListaTest {
     }
 
     @Test
+    fun conSoloLosDatosDeElevenLabsLaFilaTieneCostoDeElevenLabs() = runTest {
+        transcriptor.segundosAudio = 3600.0
+        resumidor.tokensEntrada = null
+        resumidor.tokensSalida = null
+        procesada()
+
+        assertEquals(0.20, reuniones.filas().first().single().costoDolares!!, 1e-9)
+    }
+
+    @Test
+    fun conSoloLosDatosDeClaudeLaFilaTieneCostoDeClaude() = runTest {
+        transcriptor.segundosAudio = null
+        resumidor.tokensEntrada = 1_000_000
+        resumidor.tokensSalida = 100_000
+        procesada()
+
+        assertEquals(3.0, reuniones.filas().first().single().costoDolares!!, 1e-9)
+    }
+
+    @Test
+    fun elCostoDeLaFilaSumaElevenLabsYClaude() = runTest {
+        transcriptor.segundosAudio = 3600.0
+        resumidor.tokensEntrada = 1_000_000
+        resumidor.tokensSalida = 100_000
+        procesada()
+
+        assertEquals(3.20, reuniones.filas().first().single().costoDolares!!, 1e-9)
+    }
+
+    @Test
     fun unaReunionListaSinResumenEsSinVoz() = runTest {
         transcriptor.segmentos = emptyList()
         procesada()

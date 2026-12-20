@@ -16,6 +16,20 @@ class SegmentoSonandoTest {
     private fun en(segundos: Long) = segmentos.indiceSonandoEn(Duration.ofSeconds(segundos))
 
     @Test
+    fun `tocar un Segmento lleva el audio a su inicio en milisegundos`() {
+        val segmento = Segmento(1, Duration.ofMillis(12_345), Duration.ofSeconds(20), "texto")
+
+        assertEquals(12_345, segmento.inicioEnMs())
+    }
+
+    @Test
+    fun `el inicio de un Segmento cae en ese mismo Segmento`() {
+        val inicio = segmentos[1].inicioEnMs()
+
+        assertEquals(1, segmentos.indiceSonandoEn(Duration.ofMillis(inicio.toLong())))
+    }
+
+    @Test
     fun `dentro de un Segmento suena ese Segmento`() {
         assertEquals(0, en(5))
         assertEquals(1, en(15))
