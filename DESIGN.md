@@ -1,0 +1,338 @@
+---
+name: Reuniones
+description: Pizarra de oficina. El Resumen es lo que queda escrito en la pizarra cuando todos se van.
+colors:
+  bg-light: "#F6F7F4"
+  surface-light: "#FFFFFF"
+  rail-light: "#ECEEE9"
+  ink-light: "#1E2226"
+  ink-2-light: "#565D64"
+  divider-light: "#E1E4DE"
+  on-ink-light: "#F6F7F4"
+  ink-temas-light: "#1E2226"
+  ink-decisiones-light: "#1E7A4C"
+  ink-tareas-light: "#1F4FB8"
+  ink-pendientes-light: "#C8312B"
+  recording-light: "#D3352B"
+  error-container-light: "#FBE9E7"
+  ok-container-light: "#E3F0E7"
+  chip-light: "#ECEEE9"
+  shade-light: "#E4E7E2"
+  notification-light: "#FFFFFF"
+  magnet-1-light: "#8A6508"
+  magnet-2-light: "#6B4FA3"
+  magnet-3-light: "#1A6F8C"
+  magnet-4-light: "#A8336E"
+  bg-dark: "#1C2622"
+  surface-dark: "#222D29"
+  rail-dark: "#27332E"
+  ink-dark: "#E9ECE6"
+  ink-2-dark: "#A6B0AA"
+  divider-dark: "#33413B"
+  on-ink-dark: "#1C2622"
+  ink-temas-dark: "#E9ECE6"
+  ink-decisiones-dark: "#7CCB98"
+  ink-tareas-dark: "#93B2F2"
+  ink-pendientes-dark: "#F2897C"
+  recording-dark: "#F2675B"
+  error-container-dark: "#3A2925"
+  ok-container-dark: "#25382D"
+  chip-dark: "#2C3934"
+  shade-dark: "#121917"
+  notification-dark: "#26302C"
+  magnet-1-dark: "#E2B84A"
+  magnet-2-dark: "#B39AE6"
+  magnet-3-dark: "#6CC3E0"
+  magnet-4-dark: "#E07AAE"
+typography:
+  timer:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "88px"
+    fontWeight: 300
+    lineHeight: 1
+    letterSpacing: "-0.02em"
+    fontVariation: "wdth 75"
+  headline-large:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "26px"
+    fontWeight: 800
+    lineHeight: 1.15
+    letterSpacing: "-0.015em"
+    fontVariation: "wdth 80"
+  headline-medium:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "24px"
+    fontWeight: 800
+    fontVariation: "wdth 82"
+  title-large:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "21px"
+    fontWeight: 750
+    letterSpacing: "-0.01em"
+    fontVariation: "wdth 82"
+  title-medium:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "16px"
+    fontWeight: 620
+  body-large:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.45
+  body-medium:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.45
+  label-large:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "16px"
+    fontWeight: 650
+  label-medium:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "14px"
+    fontWeight: 650
+  label-small:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+  section-label:
+    fontFamily: "Roboto Flex, sans-serif"
+    fontSize: "14px"
+    fontWeight: 800
+    letterSpacing: "0.07em"
+    fontVariation: "wdth 80"
+rounded:
+  xs: "8px"
+  sm: "12px"
+  md: "16px"
+  lg: "24px"
+  xl: "28px"
+  full: "999px"
+spacing:
+  unit: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  screen-edge: "20px"
+  touch: "48px"
+components:
+  button-fill-ink:
+    backgroundColor: "{colors.ink-light}"
+    textColor: "{colors.on-ink-light}"
+    typography: "{typography.label-large}"
+    rounded: "{rounded.md}"
+    height: "56px"
+  button-fill-recording:
+    backgroundColor: "{colors.recording-light}"
+    textColor: "#FFFFFF"
+    typography: "{typography.label-large}"
+    rounded: "{rounded.md}"
+    height: "56px"
+  button-tonal:
+    backgroundColor: "{colors.rail-light}"
+    textColor: "{colors.ink-light}"
+    typography: "{typography.label-large}"
+    rounded: "{rounded.md}"
+    height: "56px"
+  fab-extended:
+    backgroundColor: "{colors.ink-light}"
+    textColor: "{colors.on-ink-light}"
+    typography: "{typography.label-large}"
+    rounded: "{rounded.md}"
+    height: "56px"
+  chip-state:
+    backgroundColor: "{colors.chip-light}"
+    textColor: "{colors.ink-2-light}"
+    typography: "{typography.label-small}"
+    rounded: "{rounded.xs}"
+    height: "28px"
+  chip-state-error:
+    backgroundColor: "{colors.error-container-light}"
+    textColor: "{colors.ink-pendientes-light}"
+  field:
+    backgroundColor: "{colors.surface-light}"
+    textColor: "{colors.ink-light}"
+    rounded: "{rounded.sm}"
+    height: "56px"
+  list-row:
+    backgroundColor: "{colors.bg-light}"
+    textColor: "{colors.ink-light}"
+    padding: "12px 20px"
+    height: "72px"
+  speaker-magnet:
+    backgroundColor: "{colors.magnet-1-light}"
+    textColor: "#FFFFFF"
+    rounded: "{rounded.full}"
+    size: "30px"
+  bottom-sheet:
+    backgroundColor: "{colors.bg-light}"
+    rounded: "{rounded.xl}"
+  notification:
+    backgroundColor: "{colors.notification-light}"
+    rounded: "{rounded.lg}"
+---
+
+# Sistema de diseño: Reuniones
+
+Fuente de verdad: `design/pantallas.html` (tablero de pantallas, claro y oscuro). La app Compose todavía no existe; cuando exista, este archivo se vuelve a derivar del código.
+
+## Overview
+
+**Creative North Star: "La pizarra de oficina"**
+
+El Resumen es lo que queda escrito en la pizarra cuando todos se van. Claro: esmalte de pizarra blanca con tinta de fibrón. Oscuro: pizarrón verde con tiza. La interfaz es quieta, plana y de lectura: se usa después de la Reunión, no durante.
+
+Cada parte del Resumen tiene una tinta fija (Temas, Decisiones, Tareas, Pendientes). Los Hablantes son imanes redondos con su inicial, en una paleta aparte. No hay tarjetas con sombra: las filas se separan con divisores de 1 dp. Roboto Flex da títulos angostos y pesados, cuerpo normal y números tabulares. Se rechaza la grabadora Material genérica de tarjetas tonales violetas.
+
+**Key Characteristics:**
+- Fondo plano de pizarra; la jerarquía sale de la tinta, el peso y los divisores, no de superficies elevadas.
+- Una tinta por parte del Resumen, la misma en claro y oscuro (con su variante de tiza).
+- Imanes de Hablante con inicial, en una paleta que no repite las tintas del Resumen.
+- Rojo = pide atención (grabando, error, Pendientes), siempre con ícono o texto.
+- Grilla de 4 dp; bordes de pantalla a 20 dp; áreas táctiles de 48 dp.
+
+## Colors
+
+Dos esquemas completos (claro y oscuro), ambos de primera clase. Neutros verde-grisáceos; la tinta de texto es casi negra (claro) o crema de tiza (oscuro).
+
+### Primary
+- **Tinta de fibrón** (claro `#1E2226` / oscuro `#E9ECE6`): texto principal, botones rellenos, FAB, botón de reproducir, indicador de pestaña, progreso. Es el único énfasis de la interfaz.
+
+### Neutral
+- **Esmalte de pizarra** (`#F6F7F4` / `#1C2622`): fondo de pantalla.
+- **Superficie** (`#FFFFFF` / `#222D29`): campos de texto.
+- **Riel** (`#ECEEE9` / `#27332E`): reproductor, barra de palabras guía, botones tonales, chips de estado.
+- **Tinta secundaria** (`#565D64` / `#A6B0AA`): metadatos, subtítulos, etiquetas, aviso de "guardado".
+- **Divisor** (`#E1E4DE` / `#33413B`): líneas de 1 dp entre filas, bajo pestañas, contorno de campos.
+
+### Tintas del Resumen (un código por dimensión)
+- **Temas**: igual que la tinta principal (`#1E2226` / `#E9ECE6`).
+- **Decisiones**: verde (`#1E7A4C` / `#7CCB98`). El verde está reservado para esta parte.
+- **Tareas**: azul (`#1F4FB8` / `#93B2F2`). También acciones de texto y "poner nombre".
+- **Pendientes**: rojo (`#C8312B` / `#F2897C`). También error.
+- **Grabando**: rojo de grabación (`#D3352B` / `#F2675B`), para el punto, el estado y el botón Terminar.
+
+### Imanes de Hablante
+Cuatro colores en el CSS: ámbar (`#8A6508` / `#E2B84A`), violeta (`#6B4FA3` / `#B39AE6`), turquesa (`#1A6F8C` / `#6CC3E0`), magenta (`#A8336E` / `#E07AAE`). La pantalla usa tres; el cuarto está definido sin uso. La inicial es blanca en claro y `#1C2622` en oscuro.
+
+### Mapa a roles Material 3
+| Rol M3 | Token |
+|---|---|
+| background / surface | esmalte de pizarra |
+| surfaceContainerLowest (campos) | superficie |
+| surfaceContainer (reproductor, tonal, chips) | riel |
+| onSurface / onBackground | tinta |
+| onSurfaceVariant | tinta secundaria |
+| outlineVariant / outline | divisor |
+| primary / onPrimary | tinta / on-ink |
+| error / onError | tinta Pendientes / blanco |
+| errorContainer | error-container |
+| secondary | tinta Decisiones |
+| tertiary | tinta Tareas |
+| scrim | `#0A0F0C` al 45 % |
+
+Las tintas de las partes, la paleta de imanes, `recording`, `okContainer` y `shade` no existen en M3: van como extensión del tema (`ReunionesColors` por `CompositionLocal`). Dynamic Color no se usa: el mundo es fijo.
+
+### Named Rules
+**La regla de una tinta por parte.** Temas, Decisiones, Tareas y Pendientes tienen cada una su tinta, y no cambia entre pantallas. Una tinta nunca se reutiliza para otra cosa.
+
+**La regla del rojo.** Rojo significa atención (grabando, error, Pendientes) y siempre va con ícono o texto. No es decoración.
+
+## Typography
+
+**Familia:** Roboto Flex (variable, ejes de peso y ancho), con `system-ui` de respaldo. Íconos: Material Symbols Rounded, 24 dp, relleno 0, peso 400. Todos los números son tabulares (`tnum`).
+
+**Carácter:** títulos angostos (ancho 75–82 %) y muy pesados (750–800), como letras de fibrón; cuerpo normal en 16 y metadatos en 14.
+
+### Hierarchy (valores del CSS, a pasar a sp)
+- **Timer** (300, 88, lh 1, ancho 75 %): cronómetro de Grabando. Escala propia.
+- **Headline Large** (800, 26, lh 1.15, ancho 80 %): título de Reunión y primer uso.
+- **Headline Medium** (800, 24, ancho 82 %): título de estado vacío; la hoja inferior usa 22 en el mismo estilo.
+- **Title Large** (750, 21, ancho 82 %): título de la barra superior.
+- **Title Medium** (620, 16): título de fila de la Lista.
+- **Body Large** (400, 16, lh 1.4–1.5): Resumen y Transcripción.
+- **Body Medium** (400, 14, lh 1.45, tinta secundaria): metadatos, subtítulos.
+- **Label Large** (650, 16): botones y FAB.
+- **Label Medium** (650, 14): botones pequeños y etiquetas de campo; pestañas a 15.
+- **Label Small** (600, 13): chips, horas, palabras guía.
+- **Section Label** (800, 14, ancho 80 %, mayúsculas, +0.07em): título de cada parte del Resumen, junto a su trazo.
+
+### Named Rules
+**La regla de los números tabulares.** Duración, fecha, hora y cuenta de Tareas usan cifras tabulares siempre.
+
+## Layout
+
+Pantalla móvil de referencia 390×844 dp. Borde horizontal de 20 dp; filas con padding 12 dp / 20 dp y alto mínimo de 72 dp. Barra superior de 56 dp. Unidad de 4 dp. Una sola columna de lectura; en pantallas anchas el contenido se limita a una columna centrada, porque no hay destinos de nivel superior.
+
+Pantalla Reunión: barra superior; título; fila fecha · duración · chip de estado; pestañas Resumen / Transcripción; contenido; reproductor fijo abajo. La Lista tiene FAB extendido «Grabar» a 16 dp del borde derecho y 28 dp del inferior.
+
+## Elevation & Depth
+
+Plano. La profundidad sale de tres capas tonales (fondo, riel, superficie) y de divisores de 1 dp. No hay tarjetas con sombra. La hoja inferior se separa con scrim, no con sombra.
+
+### Named Rules
+**La regla del divisor.** Separar con una línea de 1 dp en el color de divisor, no con tarjetas ni sombras.
+
+## Shapes
+
+Escala corta: chips 8, campos y botones pequeños 12, botones, FAB y caja de error 16, notificación 24, hoja inferior 28 arriba. Botones de ícono, reproducir e imanes son círculos. Barras de progreso y de reproducción de 4 dp con puntas redondas. Marcador de pasos: círculo de 32 dp con borde de 2 dp.
+
+## Components
+
+### Trazo de fibrón (firma)
+Trazo cónico dibujado a mano de 28×8 dp, relleno con la tinta de la parte, antes del título de cada sección del Resumen (12 dp de espacio). También abre el primer uso, a 28×8. El mismo trazo, ahusado y de 64×7 dp, es el indicador de la pestaña activa, centrado y pegado al divisor.
+- **Movimiento:** la primera vez que una sección aparece, el trazo se dibuja de izquierda a derecha en unos 250 ms con easing enfatizado de desaceleración. Con "Quitar animaciones" activado, aparece de golpe. No se repite al volver a la pestaña.
+
+### Botones
+- **Relleno tinta:** 56 dp, radio 16, fondo tinta, texto on-ink. Acción principal.
+- **Relleno grabación:** rojo de grabación, texto blanco. Terminar.
+- **Tonal:** fondo riel con borde de divisor de 1 dp.
+- **Texto:** color tinta Tareas.
+- **Pequeño:** 40 dp de alto, radio 12.
+- **FAB extendido «Grabar»:** 56 dp, radio 16, fondo tinta, punto rojo de 16 dp y texto. Solo en la Lista.
+
+### Chips de estado
+28 dp, radio 8, fondo chip, texto de 13 dp, ícono de 16 dp. Error: fondo error-container con texto Pendientes. Grabando: error-container con rojo de grabación y punto.
+
+### Fila de Reunión
+Alto mínimo 72 dp, título, metadatos en tinta secundaria, chip a la derecha, divisor inferior. Procesando agrega una barra de 4 dp. Cuentas por parte con barritas de 14×5 dp en la tinta de cada parte.
+
+### Resumen
+Cada sección: trazo, título de sección, cuenta a la derecha, lista con divisor de 1 dp. Tareas: imán del responsable de 26–30 dp, texto, "quién · fecha" en tinta secundaria.
+
+### Transcripción
+Cabecera de palabras guía sobre el riel. Cada segmento: imán de 26 dp, nombre del Hablante, hora a la derecha, texto de 16 dp. "Poner nombre" es una acción de texto en tinta Tareas dentro de 48 dp de alto táctil.
+
+### Campos
+56 dp, radio 12, borde de divisor de 1 dp sobre superficie. Foco: borde de 2 dp en tinta. Error: borde de 2 dp en tinta Pendientes y mensaje con ícono.
+
+### Reproductor
+Fijo abajo, fondo riel, borde superior de 1 dp. Botón de reproducir de 48 dp en tinta; barra de 4 dp con pulgar de 16 dp.
+
+### Hoja inferior y notificación
+Hoja: radio superior 28, asa de 32×4 dp, scrim 45 %. Notificación fija: radio 24, acciones de 40 dp de alto.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** usar la tinta de la parte para su trazo y su título.
+- **Do** separar filas con divisores de 1 dp.
+- **Do** acompañar el rojo con ícono o texto.
+- **Do** definir claro y oscuro con los mismos roles; el oscuro es un pizarrón verde, no una inversión.
+- **Do** dar 48 dp de área táctil mínima.
+- **Do** escribir tipos en sp y números tabulares.
+
+### Don't:
+- **Don't** usar tarjetas con sombra ni superficies tonales violetas.
+- **Don't** usar Dynamic Color; rompería las tintas fijas.
+- **Don't** usar el trazo para otra cosa que marcar una parte escrita o la pestaña activa.
+- **Don't** reutilizar la tinta de una parte para decorar.
+
+## Defectos y deriva no canonizados
+- Botones pequeños y acciones de notificación miden 40 dp, bajo los 48 dp de Android: en Compose, área táctil de 48 aunque el dibujo mida 40.
+- El FAB lleva sombra suave en el tablero; no se registra como elevación.
+- Verde fuera de Decisiones: el paso "hecho" de procesamiento y el mensaje de clave válida lo usan; contradice "verde reservado" y no se canoniza.
+- El cuarto imán (magenta) no tiene uso en pantalla.
+- El tablero carga Roboto Flex y Material Symbols desde Google Fonts; la app debe empaquetarlos.
+- El tablero no contiene animación; el movimiento del trazo viene del encargo, no del código construido.

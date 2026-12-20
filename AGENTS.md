@@ -4,19 +4,35 @@ App para Android que graba reuniones, las transcribe y resume los puntos más im
 
 ## Estado
 
-Proyecto recién creado. Todavía no hay código ni stack elegido.
+Esqueleto de la app (issue #3): pantalla de Lista vacía con el botón Grabar (todavía sin función), tema "Pizarra de oficina" y el módulo Reuniones con sus primeros tests. El diseño de todas las pantallas está en `design/pantallas.html`; los tokens, en `DESIGN.md`.
 
 ## Stack
 
-_A definir._
+- Kotlin nativo con Jetpack Compose y Material 3. Un solo módulo `app`.
+- Android 10 (API 29) o más nuevo. `compileSdk` y `targetSdk` 36.
+- Gradle 8.14.3 (wrapper), AGP 8.13, Kotlin 2.2. Versiones en `gradle/libs.versions.toml`.
+- Paquete: `app.reuniones`. Núcleo sin Android en `app.reuniones.reuniones`. UI en `app.reuniones.ui`.
 
 ## Comandos
 
-_A definir cuando exista el proyecto Android._
+Gradle necesita Java 17 a 24. El Java del sistema es 25, así que usá el de Android Studio:
+
+```sh
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+./gradlew assembleDebug   # APK en app/build/outputs/apk/debug/app-debug.apk
+./gradlew test            # tests del módulo Reuniones (JVM, sin emulador)
+~/Library/Android/sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Para instalar en el teléfono: mandar `app-debug.apk` por Blip y abrirlo. Emulador disponible: `Medium_Phone_API_36.1`.
 
 ## Cosas que un agente suele pasar por alto
 
 - Las tareas viven en GitHub Issues de `josemqu/reuniones-app`, no en archivos locales.
+- El APK de debug se firma con `~/.android/debug.keystore` de la Mac. Si cambia esa clave, la versión nueva no se instala encima y hay que desinstalar (se pierden las Reuniones).
+- Antes de tocar la UI, leé `DESIGN.md`: colores por parte del Resumen (`Pizarra.colores`), sin sombras, sin Dynamic Color, áreas táctiles de 48 dp.
+- La letra Roboto Flex está en `app/src/main/assets/fonts/` y se arma con `Typeface.Builder` en `ui/theme/Type.kt`. Desde `res/font` Android ignoraba el eje de ancho (`wdth`), y los títulos salían anchos.
+- `local.properties` (ruta del SDK) no se commitea; Android Studio o `echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties` lo crean.
 - Las decisiones de arquitectura van en `docs/adr/` y los términos del dominio en `GLOSSARY.md` (se crean cuando hacen falta).
 
 ## Agent skills

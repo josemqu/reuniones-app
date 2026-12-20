@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T16:36:18.372Z",
+  "title": "Design System: Reuniones",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Tinta de fibrón",
+        "canonical": "#1E2226",
+        "darkCanonical": "#E9ECE6",
+        "tonalRamp": [
+          "#1E2226",
+          "#E9ECE6"
+        ]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "Esmalte de pizarra",
+        "canonical": "#F6F7F4",
+        "darkCanonical": "#1C2622",
+        "tonalRamp": [
+          "#F6F7F4",
+          "#1C2622"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Superficie",
+        "canonical": "#FFFFFF",
+        "darkCanonical": "#222D29",
+        "tonalRamp": [
+          "#FFFFFF",
+          "#222D29"
+        ]
+      },
+      "rail": {
+        "role": "neutral",
+        "displayName": "Riel",
+        "canonical": "#ECEEE9",
+        "darkCanonical": "#27332E",
+        "tonalRamp": [
+          "#ECEEE9",
+          "#27332E"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Tinta secundaria",
+        "canonical": "#565D64",
+        "darkCanonical": "#A6B0AA",
+        "tonalRamp": [
+          "#565D64",
+          "#A6B0AA"
+        ]
+      },
+      "divider": {
+        "role": "neutral",
+        "displayName": "Divisor",
+        "canonical": "#E1E4DE",
+        "darkCanonical": "#33413B",
+        "tonalRamp": [
+          "#E1E4DE",
+          "#33413B"
+        ]
+      },
+      "ink-decisiones": {
+        "role": "ink",
+        "displayName": "Decisiones verde",
+        "canonical": "#1E7A4C",
+        "darkCanonical": "#7CCB98",
+        "tonalRamp": [
+          "#1E7A4C",
+          "#7CCB98"
+        ]
+      },
+      "ink-tareas": {
+        "role": "ink",
+        "displayName": "Tareas azul",
+        "canonical": "#1F4FB8",
+        "darkCanonical": "#93B2F2",
+        "tonalRamp": [
+          "#1F4FB8",
+          "#93B2F2"
+        ]
+      },
+      "ink-pendientes": {
+        "role": "ink",
+        "displayName": "Pendientes rojo",
+        "canonical": "#C8312B",
+        "darkCanonical": "#F2897C",
+        "tonalRamp": [
+          "#C8312B",
+          "#F2897C"
+        ]
+      },
+      "recording": {
+        "role": "status",
+        "displayName": "Rojo de grabación",
+        "canonical": "#D3352B",
+        "darkCanonical": "#F2675B",
+        "tonalRamp": [
+          "#D3352B",
+          "#F2675B"
+        ]
+      },
+      "magnet-1": {
+        "role": "speaker",
+        "displayName": "Imán ámbar",
+        "canonical": "#8A6508",
+        "darkCanonical": "#E2B84A",
+        "tonalRamp": [
+          "#8A6508",
+          "#E2B84A"
+        ]
+      },
+      "magnet-2": {
+        "role": "speaker",
+        "displayName": "Imán violeta",
+        "canonical": "#6B4FA3",
+        "darkCanonical": "#B39AE6",
+        "tonalRamp": [
+          "#6B4FA3",
+          "#B39AE6"
+        ]
+      },
+      "magnet-3": {
+        "role": "speaker",
+        "displayName": "Imán turquesa",
+        "canonical": "#1A6F8C",
+        "darkCanonical": "#6CC3E0",
+        "tonalRamp": [
+          "#1A6F8C",
+          "#6CC3E0"
+        ]
+      },
+      "magnet-4": {
+        "role": "speaker",
+        "displayName": "Imán magenta (sin uso)",
+        "canonical": "#A8336E",
+        "darkCanonical": "#E07AAE",
+        "tonalRamp": [
+          "#A8336E",
+          "#E07AAE"
+        ]
+      }
+    },
+    "m3Mapping": {
+      "background": "bg",
+      "surface": "bg",
+      "surfaceContainerLowest": "surface",
+      "surfaceContainer": "rail",
+      "onSurface": "ink",
+      "onSurfaceVariant": "ink-2",
+      "outlineVariant": "divider",
+      "outline": "divider",
+      "primary": "ink",
+      "onPrimary": "on-ink",
+      "error": "ink-pendientes",
+      "errorContainer": "error-container",
+      "secondary": "ink-decisiones",
+      "tertiary": "ink-tareas",
+      "scrim": "#0A0F0C @ 45%"
+    },
+    "typographyMeta": {
+      "timer": {
+        "displayName": "Timer",
+        "purpose": "Cronómetro de Grabando."
+      },
+      "headline-large": {
+        "displayName": "Headline Large",
+        "purpose": "Título de Reunión y primer uso."
+      },
+      "title-large": {
+        "displayName": "Title Large",
+        "purpose": "Barra superior."
+      },
+      "body-large": {
+        "displayName": "Body Large",
+        "purpose": "Resumen y Transcripción."
+      },
+      "section-label": {
+        "displayName": "Título de sección",
+        "purpose": "Nombre de cada parte del Resumen."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "trazo-dibujo",
+        "value": "250ms cubic-bezier(0.05, 0.7, 0.1, 1.0)",
+        "purpose": "El trazo se dibuja de izquierda a derecha la primera vez que aparece una sección. Quitar animaciones = instantáneo."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "390dp referencia"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Trazo de fibrón",
+      "kind": "custom",
+      "refersTo": "signature",
+      "description": "Marca de cada parte del Resumen y de la pestaña activa.",
+      "html": "<span class=\"ds-stroke\"><svg viewBox=\"0 0 28 8\" width=\"28\" height=\"8\"><path d=\"M1.2 4.6C5 2.4 11 1.9 17 2.3c4 .3 7.6.6 9.8 1.5.9.4.7 2.2-.3 2.4-3.2.6-8.6-.1-13.6.3-4.6.4-8.8 1.4-11 .8-1.1-.3-1.3-2-.7-2.7z\"/></svg><b>DECISIONES</b></span>",
+      "css": ".ds-stroke{display:flex;align-items:center;gap:12px;color:#1E7A4C}.ds-stroke svg{fill:currentColor}.ds-stroke b{font-size:14px;font-weight:800;letter-spacing:.07em;color:#1E2226}"
+    },
+    {
+      "name": "Botón relleno",
+      "kind": "button",
+      "refersTo": "button-fill-ink",
+      "description": "Acción principal.",
+      "html": "<button class=\"ds-btn\">Terminar</button>",
+      "css": ".ds-btn{height:56px;padding:0 24px;border:0;border-radius:16px;background:#1E2226;color:#F6F7F4;font-size:16px;font-weight:650}.ds-btn:focus-visible{outline:2px solid #1E2226;outline-offset:2px}.ds-btn:active{opacity:.88}"
+    },
+    {
+      "name": "Botón tonal",
+      "kind": "button",
+      "refersTo": "button-tonal",
+      "description": "Acción secundaria.",
+      "html": "<button class=\"ds-ton\">Pausar</button>",
+      "css": ".ds-ton{height:56px;padding:0 24px;border:1px solid #E1E4DE;border-radius:16px;background:#ECEEE9;color:#1E2226;font-size:16px;font-weight:650}.ds-ton:focus-visible{outline:2px solid #1E2226;outline-offset:2px}"
+    },
+    {
+      "name": "Chip de estado",
+      "kind": "chip",
+      "refersTo": "chip-state",
+      "description": "Estado de la Reunión.",
+      "html": "<span class=\"ds-chip\">Transcribiendo</span>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:8px;background:#ECEEE9;color:#565D64;font-size:13px;font-weight:600}"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Clave de API.",
+      "html": "<div class=\"ds-field\" tabindex=\"0\">sk-••••••••</div>",
+      "css": ".ds-field{display:flex;align-items:center;height:56px;padding:0 14px;border:1px solid #E1E4DE;border-radius:12px;background:#fff;color:#1E2226;font-size:16px}.ds-field:focus-visible{border:2px solid #1E2226;outline:none}"
+    },
+    {
+      "name": "Imán de Hablante",
+      "kind": "custom",
+      "refersTo": "speaker-magnet",
+      "description": "Hablante con inicial.",
+      "html": "<span class=\"ds-mag\">M</span>",
+      "css": ".ds-mag{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#8A6508;color:#fff;font-size:13px;font-weight:750}"
+    },
+    {
+      "name": "Pestañas",
+      "kind": "nav",
+      "refersTo": "tabs",
+      "description": "Resumen / Transcripción con indicador de trazo.",
+      "html": "<div class=\"ds-tabs\"><a class=\"on\">Resumen</a><a>Transcripción</a></div>",
+      "css": ".ds-tabs{display:flex;border-bottom:1px solid #E1E4DE;width:320px}.ds-tabs a{flex:1;text-align:center;padding:14px 0 12px;font-size:15px;font-weight:650;color:#565D64;position:relative}.ds-tabs a.on{color:#1E2226}.ds-tabs a.on:after{content:'';position:absolute;left:50%;bottom:-1px;width:64px;margin-left:-32px;height:6px;border-radius:3px 3px 0 0;background:#1E2226}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La pizarra de oficina",
+    "overview": "El Resumen es lo que queda escrito en la pizarra cuando todos se van. Claro: esmalte de pizarra blanca con tinta de fibrón. Oscuro: pizarrón verde con tiza. Cada parte del Resumen tiene una tinta fija; los Hablantes son imanes con inicial; las filas se separan con divisores de 1 dp, sin tarjetas con sombra.",
+    "keyCharacteristics": [
+      "Fondo plano de pizarra; jerarquía por tinta, peso y divisores.",
+      "Una tinta por parte del Resumen.",
+      "Imanes de Hablante en paleta aparte.",
+      "Rojo = atención, siempre con ícono o texto.",
+      "Grilla de 4 dp, áreas táctiles de 48 dp."
+    ],
+    "rules": [
+      {
+        "name": "La regla de una tinta por parte",
+        "body": "Temas, Decisiones, Tareas y Pendientes tienen cada una su tinta, y no cambia entre pantallas.",
+        "section": "colors"
+      },
+      {
+        "name": "La regla del rojo",
+        "body": "Rojo significa atención y siempre va con ícono o texto.",
+        "section": "colors"
+      },
+      {
+        "name": "La regla de los números tabulares",
+        "body": "Duración, fecha, hora y cuenta de Tareas usan cifras tabulares siempre.",
+        "section": "typography"
+      },
+      {
+        "name": "La regla del divisor",
+        "body": "Separar con una línea de 1 dp en el color de divisor, no con tarjetas ni sombras.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do usar la tinta de la parte para su trazo y su título.",
+      "Do separar filas con divisores de 1 dp.",
+      "Do acompañar el rojo con ícono o texto.",
+      "Do dar 48 dp de área táctil mínima."
+    ],
+    "donts": [
+      "Don't usar tarjetas con sombra ni superficies tonales violetas.",
+      "Don't usar Dynamic Color.",
+      "Don't usar el trazo para otra cosa que marcar una parte escrita o la pestaña activa.",
+      "Don't reutilizar la tinta de una parte para decorar."
+    ]
+  }
+}
