@@ -125,6 +125,7 @@ private fun ReunionEntidad.aReunion() = Reunion(
         null
     },
     fallosSeguidos = fallosSeguidos,
+    cargada = cargada,
 )
 
 private fun Reunion.aEntidad() = ReunionEntidad(
@@ -137,4 +138,5 @@ private fun Reunion.aEntidad() = ReunionEntidad(
     errorPaso = error?.paso?.name,
     errorTipo = error?.tipo?.name,
     fallosSeguidos = fallosSeguidos,
+    cargada = cargada,
 )

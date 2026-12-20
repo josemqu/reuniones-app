@@ -18,6 +18,8 @@ data class Reunion(
      * Al llegar a [Reuniones.INTENTOS_AUTOMATICOS], la Reunión queda con error.
      */
     val fallosSeguidos: Int = 0,
+    /** Si su Grabación es un audio que el usuario cargó, en vez de grabarlo con la app. */
+    val cargada: Boolean = false,
 )
 
 /** Los pasos del procesamiento, en orden. Cada uno guarda su resultado antes de seguir. */

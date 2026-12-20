@@ -41,6 +41,9 @@ fun PasoProcesamiento.servicio(): String = when (this) {
 fun ErrorProcesamiento.esDeClave(): Boolean =
     tipo == TipoFallo.FALTA_CLAVE || tipo == TipoFallo.CLAVE_INVALIDA
 
+/** Reintentar puede arreglarlo. Un audio demasiado grande va a fallar igual. */
+fun ErrorProcesamiento.sePuedeReintentar(): Boolean = tipo != TipoFallo.AUDIO_MUY_GRANDE
+
 /** "No se pudo transcribir" o "No se pudo resumir". */
 @Composable
 fun tituloError(error: ErrorProcesamiento): String = when (error.paso) {
@@ -65,6 +68,7 @@ fun detalleError(error: ErrorProcesamiento): String {
             stringResource(R.string.error_rechazado, servicio)
         }
         TipoFallo.SIN_GRABACION -> stringResource(R.string.error_sin_grabacion)
+        TipoFallo.AUDIO_MUY_GRANDE -> stringResource(R.string.error_audio_muy_grande, servicio)
     }
 }
 

@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.detalleError
 import app.reuniones.ui.esDeClave
+import app.reuniones.ui.sePuedeReintentar
 import app.reuniones.ui.procesando
 import app.reuniones.ui.servicio
 import app.reuniones.ui.tituloError
@@ -443,8 +444,9 @@ private val HABLANTE = Regex("Hablante (\\d+)")
 private fun ConError(reunion: Reunion, error: ErrorProcesamiento, onAjustes: () -> Unit, onReintentar: () -> Unit) {
     val colores = Pizarra.colores
     val deClave = error.esDeClave()
+    val reintentable = error.sePuedeReintentar()
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Paso(
+        if (reunion.rutaGrabacion != null) Paso(
             hecho = true,
             titulo = stringResource(R.string.paso_grabacion_guardada),
             texto = stringResource(R.string.paso_grabacion_guardada_texto, formatoDuracion(reunion.duracion)),
@@ -466,6 +468,7 @@ private fun ConError(reunion: Reunion, error: ErrorProcesamiento, onAjustes: () 
             Text(
                 stringResource(
                     when {
+                        !reintentable -> R.string.error_audio_muy_grande_texto
                         error.paso == PasoProcesamiento.RESUMIR -> R.string.error_reintentar_resumen_texto
                         deClave -> R.string.error_revisar_clave_texto
                         else -> R.string.error_reintentar_texto
@@ -481,7 +484,7 @@ private fun ConError(reunion: Reunion, error: ErrorProcesamiento, onAjustes: () 
                         Text(stringResource(R.string.ir_a_ajustes), color = colores.tinta)
                     }
                 }
-                Button(
+                if (reintentable) Button(
                     onClick = onReintentar,
                     modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),

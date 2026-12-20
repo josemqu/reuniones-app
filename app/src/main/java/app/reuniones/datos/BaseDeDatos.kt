@@ -28,14 +28,16 @@ import kotlinx.coroutines.flow.Flow
  * Versión 4: tabla de los nombres de los Hablantes.
  * Versión 5: cuántas veces seguidas falló el servicio al procesar la Reunión.
  * Versión 6: qué Tareas del Resumen marcó el usuario como hechas.
+ * Versión 7: si la Grabación de la Reunión es un audio cargado.
  */
 @Database(
     entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class BaseDeDatos : RoomDatabase() {
@@ -66,6 +68,8 @@ data class ReunionEntidad(
     val errorTipo: String? = null,
     /** Fallos seguidos del servicio en el paso actual, sin contar la falta de internet. */
     @ColumnInfo(defaultValue = "0") val fallosSeguidos: Int = 0,
+    /** Si la Grabación es un audio que el usuario cargó. Las Reuniones de antes de la versión 7 son grabadas. */
+    @ColumnInfo(defaultValue = "0") val cargada: Boolean = false,
 )
 
 /** Marca que la Reunión ya se transcribió, aunque la Transcripción haya salido vacía. */

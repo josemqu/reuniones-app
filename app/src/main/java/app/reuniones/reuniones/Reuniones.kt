@@ -161,6 +161,40 @@ class Reuniones(
         repositorio.guardar(reunion.copy(rutaGrabacion = null))
     }
 
+    /**
+     * Crea una Reunión con un audio que ya estaba en el teléfono y la manda a procesar, como una grabada.
+     * El título es el nombre del archivo sin la extensión; la fecha, la del archivo (o la de ahora).
+     * @throws java.io.IOException si el audio no se puede leer o copiar. Entonces no queda nada.
+     */
+    suspend fun cargar(audio: AudioACargar): Reunion {
+        val nueva = Reunion(
+            id = 0,
+            titulo = audio.nombre.substringBeforeLast('.').trim().ifEmpty { null },
+            inicio = audio.fecha ?: reloj.ahora(),
+            duracion = Duration.ZERO,
+            estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+            cargada = true,
+        )
+        val bytes = audio.bytes
+        if (bytes != null && bytes > LIMITE_AUDIO_BYTES) {
+            // No se copia: no se podría transcribir, y ocuparía lugar en el teléfono.
+            val error = ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, TipoFallo.AUDIO_MUY_GRANDE)
+            val conError = nueva.copy(estado = EstadoReunion.CON_ERROR, error = error)
+            return mutex.withLock { conError.copy(id = repositorio.guardar(conError)) }
+        }
+        val id = mutex.withLock { repositorio.guardar(nueva) }
+        val grabacion = try {
+            grabador.cargar(id, audio)
+        } catch (e: Exception) {
+            withContext(NonCancellable) { borrar(id) }
+            throw e
+        }
+        val reunion = nueva.copy(id = id, rutaGrabacion = grabacion.ruta, duracion = grabacion.duracion)
+        mutex.withLock { repositorio.guardar(reunion) }
+        cola.programar(id)
+        return reunion
+    }
+
     /** El usuario quiere quedarse con una Grabación corta. */
     fun conservar(id: Long) {
         olvidarPregunta(id)
@@ -275,6 +309,8 @@ class Reuniones(
     suspend fun reintentar(id: Long): Unit = mutex.withLock {
         val reunion = repositorio.buscar(id) ?: return
         if (reunion.estado != EstadoReunion.CON_ERROR) return
+        // Un audio demasiado grande va a fallar igual: no se reintenta.
+        if (reunion.error?.tipo == TipoFallo.AUDIO_MUY_GRANDE) return
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
         cola.programar(id, deNuevo = true)
     }
@@ -425,6 +461,9 @@ class Reuniones(
          * La falta de internet no cuenta.
          */
         const val INTENTOS_AUTOMATICOS = 5
+
+        /** Lo más que pesa un audio que acepta ElevenLabs para transcribir: 3 GB. */
+        const val LIMITE_AUDIO_BYTES = 3_000_000_000L
 
         /** A este tiempo de Grabación la app avisa que sigue grabando, por si se olvidó de terminarla. */
         val AVISO_GRABACION_LARGA: Duration = Duration.ofHours(3)

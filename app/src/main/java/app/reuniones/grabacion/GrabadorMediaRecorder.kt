@@ -11,12 +11,16 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import app.reuniones.reuniones.AudioACargar
+import app.reuniones.reuniones.GrabacionCargada
 import app.reuniones.reuniones.GrabacionRecuperada
 import app.reuniones.reuniones.Grabador
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.time.Duration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Graba con el micrófono del teléfono: AAC mono a 64 kbps, en pedazos de [DURACION_PEDAZO]
@@ -301,6 +305,16 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
             }
             return MUESTRAS_POR_CUADRO * 1_000_000L / muestreo
         }
+    }
+
+    /** Copia el audio en la carpeta de la Reunión, con su extensión, y lee cuánto dura. */
+    override suspend fun cargar(reunionId: Long, audio: AudioACargar): GrabacionCargada = withContext(Dispatchers.IO) {
+        val destino = File(carpeta, reunionId.toString()).apply { mkdirs() }
+        val extension = audio.nombre.substringAfterLast('.', "").lowercase().filter(Char::isLetterOrDigit).take(5)
+        val copia = File(destino, if (extension.isEmpty()) "cargada" else "cargada.$extension")
+        audio.abrir().use { entrada -> copia.outputStream().use { entrada.copyTo(it) } }
+        val duracion = duracion(copia) ?: throw IOException("No se pudo leer la duración del audio")
+        GrabacionCargada(copia.path, duracion)
     }
 
     override fun borrarArchivos(reunionId: Long) {

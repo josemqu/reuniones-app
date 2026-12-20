@@ -21,10 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.reuniones.claves.Ajustes
+import app.reuniones.grabacion.AudioDeUri
 import app.reuniones.grabacion.ServicioGrabacion
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.Reuniones
@@ -35,6 +37,7 @@ import app.reuniones.ui.grabando.GrabandoScreen
 import app.reuniones.ui.lista.ListaScreen
 import app.reuniones.ui.reunion.ReunionScreen
 import app.reuniones.ui.theme.ReunionesTheme
+import kotlinx.coroutines.CancellationException
 import java.time.Duration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -110,6 +113,23 @@ private fun AppReuniones(
         }
     }
 
+    val context = LocalContext.current
+    val noSeLeyo = stringResource(R.string.cargar_audio_error)
+    val elegirAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        // Cancelar el selector no crea nada.
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                abierta = reuniones.cargar(AudioDeUri(context, uri)).id
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Un archivo roto, sin permiso o que no es audio: no queda nada creado.
+                snackbar.showSnackbar(noSeLeyo)
+            }
+        }
+    }
+
     val grabar = {
         if (tieneMicrofono()) {
             iniciar()
@@ -179,6 +199,7 @@ private fun AppReuniones(
             clavesFaltantes = faltantes,
             onAjustes = { enAjustes = true },
             onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
+            onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },
             onAbrir = { reunion ->
                 if (enCurso?.id == reunion.id) {
                     verGrabando = true

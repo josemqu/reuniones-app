@@ -32,6 +32,9 @@ enum class TipoFallo(val reintentable: Boolean) {
 
     /** La Reunión no tiene Grabación para mandar. */
     SIN_GRABACION(reintentable = false),
+
+    /** La Grabación pesa más de lo que acepta el servicio ([Reuniones.LIMITE_AUDIO_BYTES]). Reintentar no sirve. */
+    AUDIO_MUY_GRANDE(reintentable = false),
 }
 
 /** Un servicio externo no pudo hacer su parte. El mensaje nunca incluye la clave. */

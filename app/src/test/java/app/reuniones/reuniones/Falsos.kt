@@ -140,4 +140,26 @@ class GrabadorFalso : Grabador {
     }
 
     private fun ruta(id: Long) = "grabaciones/$id/grabacion.m4a"
+
+    /** Lo que se cargó, por Reunión. */
+    val cargadas = mutableMapOf<Long, String>()
+
+    override suspend fun cargar(reunionId: Long, audio: AudioACargar): GrabacionCargada {
+        audio.abrir().use { it.readBytes() }
+        val ruta = "grabaciones/$reunionId/" + audio.nombre
+        cargadas[reunionId] = ruta
+        return GrabacionCargada(ruta, (audio as AudioFalso).duracion)
+    }
+}
+
+/** Un audio del teléfono para cargar. Con [ilegible], abrirlo falla como un archivo roto. */
+class AudioFalso(
+    override val nombre: String,
+    override val fecha: Instant? = null,
+    override val bytes: Long? = 1_000_000,
+    val duracion: Duration = Duration.ofMinutes(30),
+    val ilegible: Boolean = false,
+) : AudioACargar {
+    override fun abrir(): java.io.InputStream =
+        if (ilegible) throw java.io.IOException("No se puede leer el audio") else ByteArray(8).inputStream()
 }

@@ -50,6 +50,9 @@ import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.Garabato
 import app.reuniones.ui.detalleError
 import app.reuniones.ui.esDeClave
+import app.reuniones.ui.sePuedeReintentar
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import app.reuniones.ui.procesando
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TextButton
@@ -65,6 +68,7 @@ fun ListaScreen(
     clavesFaltantes: List<Proveedor> = emptyList(),
     onAjustes: () -> Unit = {},
     onGrabar: () -> Unit = {},
+    onCargarAudio: () -> Unit = {},
     onAbrir: (Reunion) -> Unit = {},
     onReintentar: (Reunion) -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
@@ -89,6 +93,18 @@ fun ListaScreen(
             }
         },
         floatingActionButton = {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Menos fuerte que Grabar: grabar sigue siendo lo principal.
+            FilledTonalButton(
+                onClick = onCargarAudio,
+                modifier = Modifier.heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = colores.chip, contentColor = colores.tinta),
+            ) {
+                Icon(painterResource(R.drawable.ic_upload_file), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.cargar_audio), style = MaterialTheme.typography.labelLarge)
+            }
             ExtendedFloatingActionButton(
                 onClick = onGrabar,
                 icon = { Box(Modifier.size(16.dp).background(colores.grabando, CircleShape)) },
@@ -99,6 +115,7 @@ fun ListaScreen(
                 elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
                 modifier = Modifier.padding(bottom = 12.dp),
             )
+            }
         },
     ) { padding ->
         if (reuniones.isEmpty()) {
@@ -168,7 +185,7 @@ private fun FilaReunion(reunion: Reunion, onClick: () -> Unit, onReintentar: () 
                         Text(stringResource(R.string.ir_a_ajustes), color = colores.tareas)
                     }
                 }
-                TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
+                if (reunion.error?.sePuedeReintentar() != false) TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, tint = colores.tareas)
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.reintentar), color = colores.tareas)

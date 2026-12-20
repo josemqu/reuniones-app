@@ -4,6 +4,9 @@
     <string name="lista_titulo">Reuniones</string>
     <string name="ajustes">Ajustes</string>
     <string name="grabar">Grabar</string>
+    <string name="cargar_audio">Cargar audio</string>
+    <string name="cargar_audio_error">No se pudo leer el audio. Probá con otro archivo.</string>
+    <string name="error_audio_muy_grande_texto">Reintentar no sirve. Podés borrar la Reunión y cargar un audio más chico.</string>
     <string name="lista_vacia_titulo">Todavía no hay Reuniones</string>
     <string name="lista_vacia_texto">Tocá Grabar cuando empiece una reunión. Podés dejar el teléfono en la mesa con la pantalla apagada.</string>
     <string name="volver">Volver</string>
@@ -105,6 +108,7 @@
     <string name="error_sin_conexion">No se pudo conectar con %1$s.</string>
     <string name="error_rechazado">%1$s no pudo leer la Grabación.</string>
     <string name="error_sin_grabacion">La Reunión no tiene Grabación.</string>
+    <string name="error_audio_muy_grande">El audio pesa más de 3 GB, lo máximo que acepta %1$s.</string>
     <string name="error_revisar_clave">Revisá la clave de %1$s</string>
     <string name="error_revisar_clave_texto">Pegá la clave en Ajustes y tocá Reintentar.</string>
     <string name="error_reintentar_texto">La app ya probó varias veces. Al reintentar, sigue desde este paso.</string>
