@@ -25,7 +25,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.reuniones.R
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.TareaAbierta
@@ -111,10 +114,21 @@ private fun ImanDeResponsable(responsableGuardado: String, nombre: String, modif
 
 /** Imán de 22 dp: el color del Hablante [numero] (o el de las Tareas, si no se sabe) y una [inicial]. */
 @Composable
-internal fun ImanDeNumero(numero: Int?, inicial: String, modifier: Modifier = Modifier) {
+internal fun ImanDeNumero(
+    numero: Int?,
+    inicial: String,
+    modifier: Modifier = Modifier,
+    tamano: Dp = 22.dp,
+    borde: Color? = null,
+) {
     val colores = Pizarra.colores
     val fondo = if (numero != null) colorDeHablante(numero) else colores.tareas
-    Box(modifier.size(22.dp).background(fondo, CircleShape), contentAlignment = Alignment.Center) {
-        Text(inicial, style = MaterialTheme.typography.labelSmall, color = colores.inicialIman)
+    val conBorde = if (borde != null) modifier.size(tamano).background(borde, CircleShape).padding(2.dp) else modifier.size(tamano)
+    Box(conBorde.background(fondo, CircleShape), contentAlignment = Alignment.Center) {
+        Text(
+            inicial,
+            style = if (borde != null) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 11.sp) else MaterialTheme.typography.labelSmall,
+            color = colores.inicialIman,
+        )
     }
 }

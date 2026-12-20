@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.reuniones.R
 import app.reuniones.reuniones.CuentasDelResumen
 import app.reuniones.reuniones.EstadoReunion
@@ -61,12 +62,14 @@ internal fun FilaReunion(
     val pausada = reunion.estado == EstadoReunion.PAUSADA
     val hora = formatoHora(reunion.inicio)
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 72.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 12.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
+            // Arriba: título y metadatos a la izquierda, el chip de estado a la derecha. Lo demás usa todo el ancho.
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
                     reunion.titulo ?: stringResource(R.string.reunion_sin_titulo),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
@@ -82,29 +85,22 @@ internal fun FilaReunion(
                     style = MaterialTheme.typography.bodyMedium,
                     color = colores.tinta2,
                 )
-                fila.cuentas?.let { Cuentas(it) }
-                if (fila.sinVoz) {
-                    Text(stringResource(R.string.lista_sin_voz), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
                 }
-                if (fila.hablantes.isNotEmpty()) Hablantes(fila.hablantes)
-                // El Costo va en su propia línea: al final de la fila de Hablantes se perdía cuando no había lugar.
-                fila.costoDolares?.let { dolares ->
-                    Text(
-                        stringResource(R.string.lista_costo, formatoDolares(dolares)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colores.tinta2,
-                    )
+                if (grabando) {
+                    ChipGrabando(tiempoGrabado, Modifier.padding(start = 12.dp))
+                } else {
+                    ChipEstado(reunion.estado, Modifier.padding(start = 12.dp))
                 }
             }
-            if (grabando) {
-                ChipGrabando(tiempoGrabado, Modifier.padding(start = 12.dp))
-            } else {
-                ChipEstado(reunion.estado, Modifier.padding(start = 12.dp))
+            fila.cuentas?.let { Cuentas(it) }
+            if (fila.sinVoz) {
+                Text(stringResource(R.string.lista_sin_voz), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
             }
+            if (fila.hablantes.isNotEmpty()) Hablantes(fila.hablantes, fila.costoDolares)
         }
         if (reunion.estado == EstadoReunion.CON_ERROR) {
             val error = reunion.error
-            Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (error != null) {
                     Text(
                         detalleError(error),
@@ -168,29 +164,62 @@ private fun Cuentas(cuentas: CuentasDelResumen) {
         Triple(cuentas.tareas, colores.tareas, R.plurals.cuenta_tareas),
         Triple(cuentas.pendientes, colores.pendientes, R.plurals.cuenta_pendientes),
     ).filter { it.first > 0 }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        partes.forEach { (cantidad, color, plural) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Una sola línea: si no entra, la última cuenta se corta con puntos suspensivos.
+    val estilo = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        partes.forEachIndexed { i, (cantidad, color, plural) ->
+            val ultima = i == partes.lastIndex
+            Row(
+                if (ultima) Modifier.weight(1f, fill = false) else Modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
                 Box(Modifier.size(14.dp, 5.dp).background(color, RoundedCornerShape(3.dp)))
-                Text(pluralStringResource(plural, cantidad, cantidad), style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
+                Text(
+                    pluralStringResource(plural, cantidad, cantidad),
+                    style = estilo,
+                    color = colores.tinta2,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
 
-/** Imanes de los Hablantes y cuántos son. */
+/** Imanes superpuestos de los Hablantes, cuántos son y, a la derecha de la misma línea, el Costo. */
 @Composable
-private fun Hablantes(hablantes: List<HablanteDeFila>) {
+private fun Hablantes(hablantes: List<HablanteDeFila>, costoDolares: Double?) {
     val colores = Pizarra.colores
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        hablantes.take(4).forEachIndexed { i, hablante ->
-            ImanDeNumero(hablante.numero, hablante.nombre.firstOrNull()?.uppercase().orEmpty(), Modifier.padding(end = 4.dp))
+    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Cada imán de 20 dp se mete 4 dp bajo el anterior; el borde del color del fondo los separa.
+        Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+            hablantes.take(4).forEach { hablante ->
+                ImanDeNumero(
+                    hablante.numero,
+                    hablante.nombre.firstOrNull()?.uppercase().orEmpty(),
+                    tamano = 20.dp,
+                    borde = colores.fondo,
+                )
+            }
         }
         Text(
             pluralStringResource(R.plurals.cuenta_hablantes, hablantes.size, hablantes.size),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = colores.tinta2,
-            modifier = Modifier.padding(start = 4.dp),
+            maxLines = 1,
+            modifier = Modifier.padding(start = 10.dp),
         )
+        if (costoDolares != null) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                formatoDolares(costoDolares),
+                style = MaterialTheme.typography.labelSmall,
+                color = colores.tinta2,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
     }
 }
