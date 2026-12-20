@@ -83,6 +83,7 @@ import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.Segmento
+import app.reuniones.reuniones.inicioEnMs
 import app.reuniones.reuniones.Tarea
 import app.reuniones.ui.Trazo
 import app.reuniones.ui.ChipEstado
@@ -300,6 +301,11 @@ fun ReunionScreen(
                         nombres,
                         resaltado = i == segmentoSonando,
                         onNombrar = { nombrando = segmento.hablante },
+                        onEscuchar = {
+                            // El audio salta al Segmento y la lista vuelve a seguirlo.
+                            siguiendo = true
+                            reproduccion.sonarDesde(segmento.inicioEnMs())
+                        },
                     )
                 }
             }
@@ -700,7 +706,13 @@ private fun Paso(estado: EstadoPaso, titulo: String, texto: String) {
  * solo si todavía no tiene, la hora y el texto.
  */
 @Composable
-private fun FilaSegmento(segmento: Segmento, nombres: Map<Int, String>, resaltado: Boolean, onNombrar: () -> Unit) {
+private fun FilaSegmento(
+    segmento: Segmento,
+    nombres: Map<Int, String>,
+    resaltado: Boolean,
+    onNombrar: () -> Unit,
+    onEscuchar: () -> Unit,
+) {
     val colores = Pizarra.colores
     val nombre = nombres[segmento.hablante]
     Row(
@@ -708,6 +720,8 @@ private fun FilaSegmento(segmento: Segmento, nombres: Map<Int, String>, resaltad
             .fillMaxWidth()
             .background(if (resaltado) colores.riel else Color.Transparent, RoundedCornerShape(8.dp))
             .semantics { selected = resaltado }
+            .clickable(onClickLabel = stringResource(R.string.escuchar_desde_aqui), role = Role.Button, onClick = onEscuchar)
+            .heightIn(min = 48.dp)
             .padding(vertical = 10.dp, horizontal = 8.dp),
     ) {
         Iman(segmento.hablante, nombres)

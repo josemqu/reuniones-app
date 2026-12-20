@@ -140,6 +140,8 @@
     <string name="transcripcion_titulo">Transcripción</string>
     <string name="pestana_resumen">Resumen</string>
     <string name="volver_al_audio">Volver al audio</string>
+    <string name="lista_costo">Costo: %1$s</string>
+    <string name="escuchar_desde_aqui">Escuchar desde acá</string>
     <string name="estadisticas_titulo">Estadísticas</string>
     <string name="estadisticas_plegadas">Plegadas</string>
     <string name="estadisticas_abiertas">Abiertas</string>
