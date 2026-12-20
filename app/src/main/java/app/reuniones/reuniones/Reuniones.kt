@@ -463,6 +463,19 @@ class Reuniones(
     /** La Grabación en curso ya lleva [AVISO_GRABACION_LARGA]: hay que avisar que sigue grabando. */
     fun hayQueAvisarQueSigueGrabando(): Boolean = tiempoGrabado() >= AVISO_GRABACION_LARGA
 
+    /** El nivel de sonido de 0 a 1 para el medidor de Grabando. Cero en pausa o sin Grabación. */
+    fun nivelDeSonido(): Float {
+        if (enCurso.value?.estado != EstadoReunion.GRABANDO) return 0f
+        return grabador.nivel().coerceIn(0f, 1f)
+    }
+
+    /** Hace cuánto se guardó el último pedazo de la Grabación en curso. Vacío si todavía no se guardó ninguno. */
+    fun guardadoHace(): Duration? {
+        if (enCurso.value == null) return null
+        val marca = grabador.ultimoGuardado() ?: return null
+        return (reloj.marca() - marca).coerceAtLeast(Duration.ZERO)
+    }
+
     /** Cuánto lleva la Grabación en curso. Cero si no se está grabando. */
     fun tiempoGrabado(): Duration {
         if (enCurso.value == null) return Duration.ZERO
