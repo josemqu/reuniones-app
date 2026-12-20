@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.TextButton
 import app.reuniones.reuniones.conNombres
+import app.reuniones.reuniones.TextosParaCompartir
 import app.reuniones.reuniones.textoParaCompartir
 import app.reuniones.ui.NombreHablanteDialog
 import app.reuniones.ui.TituloDialog
@@ -137,7 +138,8 @@ fun ReunionScreen(
                     if (resumen != null) {
                         val contexto = LocalContext.current
                         val titulo = stringResource(R.string.compartir_resumen)
-                        IconButton(onClick = { compartir(contexto, titulo, textoParaCompartir(reunion, resumen, nombres)) }) {
+                        val textos = textosParaCompartir()
+                        IconButton(onClick = { compartir(contexto, titulo, textoParaCompartir(reunion, resumen, textos, nombres)) }) {
                             Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.compartir))
                         }
                     }
@@ -641,4 +643,18 @@ private fun Reproductor(ruta: String) {
             )
         }
     }
+}
+
+/** Los textos fijos del Resumen compartido, desde strings.xml. */
+@Composable
+private fun textosParaCompartir(): TextosParaCompartir {
+    val vacia = stringResource(R.string.compartir_parte_vacia)
+    return TextosParaCompartir(
+        sinTitulo = stringResource(R.string.reunion_sin_titulo),
+        temas = stringResource(R.string.resumen_temas),
+        decisiones = stringResource(R.string.resumen_decisiones),
+        tareas = stringResource(R.string.resumen_tareas),
+        pendientes = stringResource(R.string.resumen_pendientes),
+        parteVacia = { parte -> vacia.format(parte) },
+    )
 }

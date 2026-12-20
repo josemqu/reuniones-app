@@ -61,6 +61,7 @@
 
     <string name="compartir">Compartir</string>
     <string name="compartir_resumen">Compartir el Resumen</string>
+    <string name="compartir_parte_vacia">No hay %1$s en esta Reunión.</string>
 
     <!-- Borrar -->
     <string name="mas_opciones">Más opciones</string>
