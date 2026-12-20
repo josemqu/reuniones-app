@@ -74,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.ErrorProcesamiento
@@ -174,23 +175,50 @@ fun ReunionScreen(
         }
     }
     LaunchedEffect(pestana) { lista.scrollToItem(0) }
-    LaunchedEffect(segmentoSonando, siguiendo, enTranscripcion) {
-        if (enTranscripcion && siguiendo && segmentoSonando != null) lista.animateScrollToItem(PRIMER_SEGMENTO + segmentoSonando)
-    }
     // Sin Transcripción todavía hace falta el audio, así que no se ofrece borrarlo.
     val puedeBorrarGrabacion = reunion.rutaGrabacion != null && transcripcion != null
     // Con Transcripción pero sin audio, la Grabación se borró: el reproductor no está y se avisa.
     val avisoGrabacionBorrada = reunion.rutaGrabacion == null && transcripcion != null
+    // Antes de los Segmentos van el aviso de Grabación borrada (si está) y la cabecera.
+    val primerSegmento = if (avisoGrabacionBorrada) 2 else 1
+    LaunchedEffect(segmentoSonando, siguiendo, enTranscripcion) {
+        if (enTranscripcion && siguiendo && segmentoSonando != null) lista.animateScrollToItem(primerSegmento + segmentoSonando)
+    }
     Scaffold(
         containerColor = colores.fondo,
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        reunion.titulo?.let { conNombres(it, nombres) } ?: stringResource(R.string.reunion_sin_titulo),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.clickable { editandoTitulo = true },
-                    )
+                    Column {
+                        Text(
+                            reunion.titulo?.let { conNombres(it, nombres) } ?: stringResource(R.string.reunion_sin_titulo),
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable { editandoTitulo = true },
+                        )
+                        // Fecha, duración y costo: siempre visibles bajo el título.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val costo = estadisticas.totalDolares?.let { formatoDolares(it) }
+                            Text(
+                                listOfNotNull(
+                                    stringResource(
+                                        R.string.reunion_meta,
+                                        formatoDia(reunion.inicio),
+                                        formatoHora(reunion.inicio),
+                                        formatoDuracion(reunion.duracion),
+                                    ),
+                                    costo,
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colores.tinta2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            ChipEstado(reunion.estado, Modifier.padding(start = 8.dp))
+                        }
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
@@ -251,37 +279,18 @@ fun ReunionScreen(
         },
     ) { padding ->
       Box(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize()) {
+        // Las pestañas quedan fuera de la lista: fijas arriba mientras el contenido se desplaza.
+        if (hayTranscripcion) Box(Modifier.padding(horizontal = 20.dp)) { Pestanas(pestana) { pestana = it } }
         LazyColumn(
-            Modifier.fillMaxSize().nestedScroll(dejarDeSeguir),
+            Modifier.weight(1f).fillMaxWidth().nestedScroll(dejarDeSeguir),
             state = lista,
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
         ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val costo = estadisticas.totalDolares?.let { formatoDolares(it) }
-                    Text(
-                        listOfNotNull(
-                            stringResource(
-                                R.string.reunion_meta,
-                                formatoDia(reunion.inicio),
-                                formatoHora(reunion.inicio),
-                                formatoDuracion(reunion.duracion),
-                            ),
-                            costo,
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colores.tinta2,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    ChipEstado(reunion.estado, Modifier.padding(start = 12.dp))
-                }
-                Spacer(Modifier.height(if (avisoGrabacionBorrada) 12.dp else 24.dp))
-            }
             if (avisoGrabacionBorrada) item {
                 Aviso(R.drawable.ic_info, stringResource(R.string.grabacion_borrada_aviso))
                 Spacer(Modifier.height(16.dp))
             }
-            if (hayTranscripcion) item { Pestanas(pestana) { pestana = it } }
             if (enTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres) }
             val error = reunion.error
             if (!hayTranscripcion || pestana == PESTANA_RESUMEN) when {
@@ -311,6 +320,7 @@ fun ReunionScreen(
             }
             // Estadísticas queda plegada al final, en las dos pestañas.
             item { SeccionEstadisticas(estadisticas) }
+        }
         }
         if (enTranscripcion && sonando && !siguiendo && segmentoSonando != null) {
             Button(
@@ -756,9 +766,6 @@ private fun FilaSegmento(
 private const val PESTANA_RESUMEN = 0
 private const val PESTANA_TRANSCRIPCION = 1
 
-/** Posición en la lista del primer Segmento: antes van la fecha, las pestañas y la cabecera. */
-private const val PRIMER_SEGMENTO = 3
-
 /** Pestañas Resumen / Transcripción: áreas de 48 dp y el trazo de 64×7 dp pegado al divisor bajo la activa. */
 @Composable
 private fun Pestanas(seleccionada: Int, onElegir: (Int) -> Unit) {
@@ -785,7 +792,6 @@ private fun Pestanas(seleccionada: Int, onElegir: (Int) -> Unit) {
             }
         }
         HorizontalDivider(color = colores.divisor)
-        Spacer(Modifier.height(16.dp))
     }
 }
 
