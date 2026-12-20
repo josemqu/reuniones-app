@@ -6,11 +6,20 @@
     <string name="grabar">Grabar</string>
     <string name="lista_vacia_titulo">Todavía no hay Reuniones</string>
     <string name="lista_vacia_texto">Tocá Grabar cuando empiece una reunión. Podés dejar el teléfono en la mesa con la pantalla apagada.</string>
-    <string name="ajustes_pronto">Ajustes llega en la próxima versión.</string>
+    <string name="volver">Volver</string>
+    <string name="guardar">Guardar</string>
+    <string name="ajustes_claves_texto">Pegá las claves de los dos servicios. Quedan guardadas cifradas en este teléfono.</string>
+    <string name="clave_elevenlabs">Clave de ElevenLabs (transcripción)</string>
+    <string name="clave_anthropic">Clave de Anthropic (resumen)</string>
+    <string name="clave_pegar">Pegar clave nueva</string>
+    <string name="clave_guardada">Guardada: %1$s</string>
+    <string name="clave_falta">Falta la clave</string>
+    <string name="aviso_clave_falta_una">Falta la clave de %1$s. Sin ella no se puede procesar una Reunión.</string>
+    <string name="aviso_claves_faltan">Faltan las claves de ElevenLabs y de Anthropic. Sin ellas no se puede procesar una Reunión.</string>
+    <string name="ir_a_ajustes">Ir a Ajustes</string>
     <string name="reunion_sin_titulo">Reunión sin título</string>
     <string name="lista_meta">%1$s · %2$s</string>
     <string name="lista_meta_grabando">%1$s · grabando</string>
-    <string name="volver">Volver</string>
 
     <!-- Grabación -->
     <string name="grabando">Grabando</string>

@@ -23,10 +23,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import app.reuniones.claves.Ajustes
+import app.reuniones.claves.ClavesCifradas
 import app.reuniones.grabacion.ServicioGrabacion
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.Reuniones
 import app.reuniones.ui.DescartarDialog
+import app.reuniones.ui.ajustes.AjustesScreen
 import app.reuniones.ui.PermisosDialog
 import app.reuniones.ui.grabando.GrabandoScreen
 import app.reuniones.ui.lista.ListaScreen
@@ -39,6 +42,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private val reuniones: Reuniones by lazy { (application as ReunionesApp).reuniones }
+    private val ajustes by lazy { Ajustes(ClavesCifradas(applicationContext)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +51,7 @@ class MainActivity : ComponentActivity() {
             ReunionesTheme {
                 AppReuniones(
                     reuniones = reuniones,
+                    ajustes = ajustes,
                     tieneMicrofono = { tienePermiso(Manifest.permission.RECORD_AUDIO) },
                     iniciar = { ServicioGrabacion.iniciar(this) },
                     terminar = { ServicioGrabacion.terminar(this) },
@@ -67,10 +72,11 @@ private val PERMISOS = buildList {
 
 private const val NINGUNA = -1L
 
-/** Navegación simple: Lista, Grabando o una Reunión abierta. */
+/** Navegación simple: Lista, Grabando, una Reunión abierta o Ajustes. */
 @Composable
 private fun AppReuniones(
     reuniones: Reuniones,
+    ajustes: Ajustes,
     tieneMicrofono: () -> Boolean,
     iniciar: () -> Unit,
     terminar: () -> Unit,
@@ -84,6 +90,8 @@ private fun AppReuniones(
     var verGrabando by rememberSaveable { mutableStateOf(false) }
     var abierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
     var explicarPermisos by rememberSaveable { mutableStateOf(false) }
+    var enAjustes by rememberSaveable { mutableStateOf(false) }
+    var faltantes by remember { mutableStateOf(ajustes.faltantes()) }
 
     val sinMicrofono = stringResource(R.string.permiso_microfono_negado)
     val pedirPermisos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { dados ->
@@ -105,6 +113,13 @@ private fun AppReuniones(
     }
 
     when {
+        enAjustes -> {
+            AjustesScreen(
+                ajustes = ajustes,
+                onVolver = { enAjustes = false },
+                onCambio = { faltantes = ajustes.faltantes() },
+            )
+        }
         verGrabando && enCurso != null -> {
             var tiempo by remember { mutableStateOf(Duration.ZERO) }
             LaunchedEffect(Unit) {
@@ -130,6 +145,8 @@ private fun AppReuniones(
         }
         else -> ListaScreen(
             reuniones = lista,
+            clavesFaltantes = faltantes,
+            onAjustes = { enAjustes = true },
             onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
             onAbrir = { reunion ->
                 if (reunion.estado == EstadoReunion.GRABANDO && enCurso?.id == reunion.id) {

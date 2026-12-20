@@ -1,0 +1,69 @@
+package app.reuniones.claves
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private class ClavesEnMemoria : Claves {
+    val guardadas = mutableMapOf<Proveedor, String>()
+    override fun leer(proveedor: Proveedor) = guardadas[proveedor]
+    override fun guardar(proveedor: Proveedor, valor: String) { guardadas[proveedor] = valor }
+    override fun borrar(proveedor: Proveedor) { guardadas.remove(proveedor) }
+}
+
+class AjustesTest {
+    private val claves = ClavesEnMemoria()
+    private val ajustes = Ajustes(claves)
+
+    @Test
+    fun sinClavesFaltanLasDos() {
+        assertEquals(listOf(Proveedor.ELEVENLABS, Proveedor.ANTHROPIC), ajustes.faltantes())
+        assertNull(ajustes.vista(Proveedor.ELEVENLABS))
+    }
+
+    @Test
+    fun guardarUnaClaveLaSacaDeLasFaltantes() {
+        ajustes.guardar(Proveedor.ELEVENLABS, "abcdef1234567890")
+        assertEquals(listOf(Proveedor.ANTHROPIC), ajustes.faltantes())
+        ajustes.guardar(Proveedor.ANTHROPIC, "zzzzzzzzzzzz9999")
+        assertTrue(ajustes.faltantes().isEmpty())
+    }
+
+    @Test
+    fun laVistaMuestraSoloLosUltimosCaracteres() {
+        ajustes.guardar(Proveedor.ANTHROPIC, "sk-ant-secreto-1234567890")
+        assertEquals("••••7890", ajustes.vista(Proveedor.ANTHROPIC))
+    }
+
+    @Test
+    fun unaClaveCortaMuestraMenosCaracteres() {
+        ajustes.guardar(Proveedor.ANTHROPIC, "abcdef")
+        val vista = ajustes.vista(Proveedor.ANTHROPIC)!!
+        assertFalse(vista.contains("abcd"))
+        assertTrue(vista.endsWith("ef"))
+    }
+
+    @Test
+    fun laClaveSeGuardaSinEspaciosNiSaltosDeLinea() {
+        ajustes.guardar(Proveedor.ELEVENLABS, "  abc123xyz\n")
+        assertEquals("abc123xyz", claves.leer(Proveedor.ELEVENLABS))
+    }
+
+    @Test
+    fun guardarVacioBorraLaClave() {
+        ajustes.guardar(Proveedor.ELEVENLABS, "abc123xyz")
+        ajustes.guardar(Proveedor.ELEVENLABS, "   ")
+        assertEquals(listOf(Proveedor.ELEVENLABS, Proveedor.ANTHROPIC), ajustes.faltantes())
+    }
+
+    @Test
+    fun reemplazarUnaClaveConservaLaOtra() {
+        ajustes.guardar(Proveedor.ELEVENLABS, "primera-clave-1111")
+        ajustes.guardar(Proveedor.ANTHROPIC, "otra-clave-2222")
+        ajustes.guardar(Proveedor.ELEVENLABS, "nueva-clave-3333")
+        assertEquals("••••3333", ajustes.vista(Proveedor.ELEVENLABS))
+        assertEquals("••••2222", ajustes.vista(Proveedor.ANTHROPIC))
+    }
+}
