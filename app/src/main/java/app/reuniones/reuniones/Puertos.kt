@@ -1,0 +1,65 @@
+package app.reuniones.reuniones
+
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+
+/** Dónde se guardan las Reuniones. En la app es Room; en los tests, memoria. */
+interface RepositorioReuniones {
+    fun observarTodas(): Flow<List<Reunion>>
+
+    /** Guarda la Reunión. Si su id es 0, crea una nueva. Devuelve el id. */
+    suspend fun guardar(reunion: Reunion): Long
+
+    suspend fun buscar(id: Long): Reunion?
+
+    suspend fun borrar(id: Long)
+}
+
+/**
+ * Graba el audio de una Reunión con el micrófono.
+ *
+ * Graba una Reunión por vez. Pausar y reanudar (#8) y grabar en pedazos (#9) se
+ * agregan acá sin cambiar a quien lo usa: [terminar] siempre devuelve un solo archivo.
+ */
+interface Grabador {
+    /** Empieza a grabar la Reunión [reunionId]. */
+    fun iniciar(reunionId: Long)
+
+    /** Termina la Grabación en curso y devuelve la ruta del archivo final. */
+    fun terminar(): String
+
+    /** Borra una Grabación ya terminada. */
+    fun borrar(ruta: String)
+}
+
+/** La hora del teléfono, separada para poder probar el tiempo. */
+interface Reloj {
+    /** La fecha y hora actual. */
+    fun ahora(): Instant
+
+    /** Un tiempo que solo avanza (no cambia si el usuario cambia la hora). Sirve para medir duraciones. */
+    fun marca(): Duration
+}
+
+class RepositorioEnMemoria(iniciales: List<Reunion> = emptyList()) : RepositorioReuniones {
+    private val reuniones = MutableStateFlow(iniciales.associateBy { it.id })
+    private var ultimoId = iniciales.maxOfOrNull { it.id } ?: 0
+
+    override fun observarTodas(): Flow<List<Reunion>> = reuniones.map { it.values.toList() }
+
+    override suspend fun guardar(reunion: Reunion): Long {
+        val id = if (reunion.id == 0L) ++ultimoId else reunion.id
+        reuniones.update { it + (id to reunion.copy(id = id)) }
+        return id
+    }
+
+    override suspend fun buscar(id: Long): Reunion? = reuniones.value[id]
+
+    override suspend fun borrar(id: Long) {
+        reuniones.update { it - id }
+    }
+}
