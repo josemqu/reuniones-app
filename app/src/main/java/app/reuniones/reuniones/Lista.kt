@@ -67,6 +67,20 @@ fun List<FilaDeLista>.buscar(texto: String): List<FilaDeLista> {
     return filter { buscado in it.textoBuscable }
 }
 
+private val MESES_CORTOS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+/**
+ * La fecha corta de una Reunión que no es de hoy: "18 dic", o "18 dic 2025" si no es del año actual.
+ * Si es de hoy devuelve null: la Lista muestra la hora.
+ */
+fun fechaCortaSiNoEsHoy(inicio: Instant, ahora: Instant, zona: ZoneId): String? {
+    val hoy = ahora.atZone(zona).toLocalDate()
+    val dia = inicio.atZone(zona).toLocalDate()
+    if (!dia.isBefore(hoy)) return null
+    val base = "${dia.dayOfMonth} ${MESES_CORTOS[dia.monthValue - 1]}"
+    return if (dia.year == hoy.year) base else "$base ${dia.year}"
+}
+
 /**
  * Agrupa por día de inicio, en el orden de la lista: Hoy, Esta semana (los 6 días anteriores) y Antes.
  * Los grupos vacíos no están.

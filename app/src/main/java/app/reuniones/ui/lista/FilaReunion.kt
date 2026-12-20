@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -37,6 +38,7 @@ import app.reuniones.R
 import app.reuniones.reuniones.CuentasDelResumen
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FilaDeLista
+import app.reuniones.reuniones.fechaCortaSiNoEsHoy
 import app.reuniones.reuniones.HablanteDeFila
 import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.detalleError
@@ -48,6 +50,8 @@ import app.reuniones.ui.procesando
 import app.reuniones.ui.sePuedeReintentar
 import app.reuniones.ui.theme.Pizarra
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
 
 @Composable
 internal fun FilaReunion(
@@ -61,7 +65,10 @@ internal fun FilaReunion(
     val reunion = fila.reunion
     val grabando = reunion.estado == EstadoReunion.GRABANDO
     val pausada = reunion.estado == EstadoReunion.PAUSADA
-    val hora = formatoHora(reunion.inicio)
+    // De hoy: la hora. De otro día: la fecha corta.
+    val hora = remember(reunion.inicio) {
+        fechaCortaSiNoEsHoy(reunion.inicio, Instant.now(), ZoneId.systemDefault()) ?: formatoHora(reunion.inicio)
+    }
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 72.dp)
