@@ -42,6 +42,7 @@ class ServicioGrabacion : Service() {
     private val reuniones by lazy { (application as ReunionesApp).reuniones }
     private var observarNotificacion: Job? = null
     private var vigilarDuracion: Job? = null
+    private var renovarTiempo: Job? = null
 
     /** Llegó Terminar: si Iniciar todavía no terminó de abrir el micrófono, no registra nada más. */
     private var terminando = false
@@ -124,6 +125,16 @@ class ServicioGrabacion : Service() {
                         .notify(ID_NOTIFICACION, notificacion(reunion, porLlamada))
                 }
         }
+        // El tiempo del título avanza solo mientras graba.
+        renovarTiempo = scope.launch {
+            while (true) {
+                delay(1_000)
+                val reunion = reuniones.enCurso.value ?: continue
+                if (reunion.estado != EstadoReunion.GRABANDO) continue
+                getSystemService(NotificationManager::class.java)
+                    .notify(ID_NOTIFICACION, notificacion(reunion, porLlamada = false))
+            }
+        }
     }
 
     /** A las 3 horas de Grabación avisa una vez que sigue grabando. La Grabación no se corta. */
@@ -158,6 +169,8 @@ class ServicioGrabacion : Service() {
         llamadas.terminar()
         observarNotificacion?.cancel()
         observarNotificacion = null
+        renovarTiempo?.cancel()
+        renovarTiempo = null
         vigilarDuracion?.cancel()
         vigilarDuracion = null
         getSystemService(NotificationManager::class.java).cancel(ID_AVISO)
@@ -173,7 +186,7 @@ class ServicioGrabacion : Service() {
     }
 
     /**
-     * Grabando: Android cuenta el tiempo desde que empezó la Grabación (sin las pausas).
+     * Grabando: el título dice «Grabando · 12:04» y se renueva cada segundo (ver [actualizarNotificacion]).
      * En pausa: el tiempo queda fijo en el título y el botón pasa a ser Seguir.
      */
     private fun notificacion(reunion: Reunion?, porLlamada: Boolean): Notification {
@@ -201,11 +214,10 @@ class ServicioGrabacion : Service() {
                 .addAction(R.drawable.ic_play, getString(R.string.seguir), accion(ACCION_REANUDAR, 2))
         } else {
             builder
-                .setContentTitle(getString(R.string.grabando))
+                .setContentTitle(getString(R.string.notificacion_grabando_titulo, formatoDuracion(tiempo)))
                 .setContentText(getString(R.string.notificacion_grabando_texto))
-                .setWhen(System.currentTimeMillis() - tiempo.toMillis())
-                .setShowWhen(true)
-                .setUsesChronometer(true)
+                .setShowWhen(false)
+                .setUsesChronometer(false)
                 .addAction(R.drawable.ic_pause, getString(R.string.pausar), accion(ACCION_PAUSAR, 3))
         }
         return builder

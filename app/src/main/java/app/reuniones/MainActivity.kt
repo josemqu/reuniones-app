@@ -11,7 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import app.reuniones.reuniones.Tema
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,6 +36,7 @@ import app.reuniones.reuniones.Reuniones
 import app.reuniones.ui.DescartarDialog
 import app.reuniones.ui.ajustes.AjustesScreen
 import app.reuniones.ui.PermisosDialog
+import app.reuniones.ui.grabando.BARRAS_DEL_MEDIDOR
 import app.reuniones.ui.grabando.GrabandoScreen
 import app.reuniones.ui.lista.ListaScreen
 import app.reuniones.ui.reunion.ReunionScreen
@@ -47,6 +50,7 @@ class MainActivity : ComponentActivity() {
 
     private val reuniones: Reuniones by lazy { (application as ReunionesApp).reuniones }
     private val ajustes by lazy { Ajustes((application as ReunionesApp).claves) }
+    private val preferenciaDeTema by lazy { (application as ReunionesApp).tema }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,10 +58,13 @@ class MainActivity : ComponentActivity() {
         // Si la app se cerró de golpe en medio de una Grabación, la Reunión sigue con lo grabado.
         lifecycleScope.launch { reuniones.recuperarInterrumpidas() }
         setContent {
-            ReunionesTheme {
+            var tema by remember { mutableStateOf(preferenciaDeTema.actual()) }
+            ReunionesTheme(oscuro = tema.esOscuro(isSystemInDarkTheme())) {
                 AppReuniones(
                     reuniones = reuniones,
                     ajustes = ajustes,
+                    tema = tema,
+                    onTema = { elegido -> preferenciaDeTema.elegir(elegido); tema = elegido },
                     tieneMicrofono = { tienePermiso(Manifest.permission.RECORD_AUDIO) },
                     iniciar = { ServicioGrabacion.iniciar(this) },
                     terminar = { ServicioGrabacion.terminar(this) },
@@ -85,6 +92,8 @@ private const val NINGUNA = -1L
 private fun AppReuniones(
     reuniones: Reuniones,
     ajustes: Ajustes,
+    tema: Tema,
+    onTema: (Tema) -> Unit,
     tieneMicrofono: () -> Boolean,
     iniciar: () -> Unit,
     terminar: () -> Unit,
@@ -152,16 +161,22 @@ private fun AppReuniones(
         enAjustes -> {
             AjustesScreen(
                 ajustes = ajustes,
+                tema = tema,
+                onTema = onTema,
                 onVolver = { enAjustes = false },
                 onCambio = {},
             )
         }
         verGrabando && enCurso != null -> {
             var tiempo by remember { mutableStateOf(Duration.ZERO) }
+            var guardadoHace by remember { mutableStateOf<Duration?>(null) }
+            var niveles by remember { mutableStateOf(emptyList<Float>()) }
             LaunchedEffect(Unit) {
                 while (true) {
                     tiempo = reuniones.tiempoGrabado()
-                    delay(250)
+                    guardadoHace = reuniones.guardadoHace()
+                    niveles = (niveles + reuniones.nivelDeSonido()).takeLast(BARRAS_DEL_MEDIDOR)
+                    delay(100)
                 }
             }
             BackHandler { verGrabando = false }
@@ -169,6 +184,8 @@ private fun AppReuniones(
                 tiempo = tiempo,
                 pausada = enCurso?.estado == EstadoReunion.PAUSADA,
                 porLlamada = pausadaPorLlamada,
+                niveles = niveles,
+                guardadoHace = guardadoHace,
                 onPausar = pausar,
                 onSeguir = reanudar,
                 onTerminar = {
