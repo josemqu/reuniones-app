@@ -79,3 +79,33 @@ fun DescartarDialog(onDescartar: () -> Unit, onConservar: () -> Unit) {
         },
     )
 }
+
+/** Confirma borrar solo el audio de una Reunión. */
+@Composable
+fun BorrarGrabacionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
+    BorrarDialog(R.string.borrar_grabacion_titulo, R.string.borrar_grabacion_texto, onBorrar, onCancelar)
+
+/** Confirma borrar la Reunión entera. */
+@Composable
+fun BorrarReunionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
+    BorrarDialog(R.string.borrar_reunion_titulo, R.string.borrar_reunion_texto, onBorrar, onCancelar)
+
+@Composable
+private fun BorrarDialog(titulo: Int, texto: Int, onBorrar: () -> Unit, onCancelar: () -> Unit) {
+    val colores = Pizarra.colores
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        containerColor = colores.fondo,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(stringResource(titulo), style = MaterialTheme.typography.headlineSmall) },
+        text = { Text(stringResource(texto), style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
+        confirmButton = {
+            TextButton(onClick = onBorrar) {
+                Text(stringResource(R.string.borrar), style = MaterialTheme.typography.labelLarge, color = colores.pendientes)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
+        },
+    )
+}

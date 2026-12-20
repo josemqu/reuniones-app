@@ -158,6 +158,11 @@ private fun AppReuniones(
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
+                    onBorrarGrabacion = { scope.launch { reuniones.borrarGrabacion(it.id) } },
+                    onBorrarReunion = {
+                        abierta = NINGUNA
+                        scope.launch { reuniones.borrar(it.id) }
+                    },
                 )
             }
         }
@@ -169,7 +174,7 @@ private fun AppReuniones(
             onAbrir = { reunion ->
                 if (enCurso?.id == reunion.id) {
                     verGrabando = true
-                } else if (reunion.rutaGrabacion != null) {
+                } else if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
                     abierta = reunion.id
                 }
             },

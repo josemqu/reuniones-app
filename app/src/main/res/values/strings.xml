@@ -59,6 +59,17 @@
     <string name="reproductor_tiempo">%1$s / %2$s</string>
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
 
+    <!-- Borrar -->
+    <string name="mas_opciones">Más opciones</string>
+    <string name="borrar_grabacion">Borrar Grabación</string>
+    <string name="borrar_reunion">Borrar Reunión</string>
+    <string name="borrar_grabacion_titulo">¿Borrás la Grabación?</string>
+    <string name="borrar_grabacion_texto">Se borra el audio para liberar espacio. La Transcripción y el Resumen quedan, pero ya no vas a poder escucharla.</string>
+    <string name="borrar_reunion_titulo">¿Borrás la Reunión?</string>
+    <string name="borrar_reunion_texto">Se borran la Grabación, la Transcripción y el Resumen. No se puede deshacer.</string>
+    <string name="borrar">Borrar</string>
+    <string name="cancelar">Cancelar</string>
+
     <!-- Procesamiento -->
     <string name="canal_procesamiento">Procesamiento</string>
     <string name="notificacion_procesando">Procesando una Reunión</string>
