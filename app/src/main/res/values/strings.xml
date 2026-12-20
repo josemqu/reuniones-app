@@ -67,6 +67,7 @@
     <!-- Reunión -->
     <string name="reunion_meta">%1$s · %2$s · %3$s</string>
     <string name="reunion_sin_procesar">La Transcripción y el Resumen todavía no están.</string>
+    <string name="grabacion_borrada_aviso">La Grabación se borró. El Resumen y la Transcripción siguen acá.</string>
     <string name="reproducir">Reproducir</string>
     <string name="pausar">Pausar</string>
     <string name="reproductor_tiempo">%1$s / %2$s</string>

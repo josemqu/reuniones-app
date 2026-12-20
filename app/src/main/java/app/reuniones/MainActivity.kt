@@ -189,6 +189,7 @@ private fun AppReuniones(
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
+                    onMarcarTarea = { indice, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, hecha) } },
                     onBorrarGrabacion = { scope.launch { reuniones.borrarGrabacion(it.id) } },
                     onBorrarReunion = {
                         abierta = NINGUNA
