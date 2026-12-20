@@ -212,6 +212,7 @@ Dos esquemas completos (claro y oscuro), ambos de primera clase. Neutros verde-g
 - **Tareas**: azul (`#1F4FB8` / `#93B2F2`). También acciones de texto y "poner nombre".
 - **Pendientes**: rojo (`#C8312B` / `#F2897C`). También error.
 - **Grabando**: rojo de grabación (`#D3352B` / `#F2675B`), para el punto, el estado y el botón Terminar.
+- **Sobre rojo** (`sobreGrabando`, `sobrePendientes`): blanco en claro y `#1C2622` en oscuro. Texto e ícono sobre un relleno rojo (botón Terminar, paso con fallo). En oscuro el rojo es claro y el blanco no se lee.
 
 ### Imanes de Hablante
 Cuatro colores en el CSS: ámbar (`#8A6508` / `#E2B84A`), violeta (`#6B4FA3` / `#B39AE6`), turquesa (`#1A6F8C` / `#6CC3E0`), magenta (`#A8336E` / `#E07AAE`). La pantalla usa tres; el cuarto está definido sin uso. La inicial es blanca en claro y `#1C2622` en oscuro.
@@ -226,7 +227,7 @@ Cuatro colores en el CSS: ámbar (`#8A6508` / `#E2B84A`), violeta (`#6B4FA3` / `
 | onSurfaceVariant | tinta secundaria |
 | outlineVariant / outline | divisor |
 | primary / onPrimary | tinta / on-ink |
-| error / onError | tinta Pendientes / blanco |
+| error / onError | tinta Pendientes / sobre Pendientes |
 | errorContainer | error-container |
 | secondary | tinta Decisiones |
 | tertiary | tinta Tareas |

@@ -676,7 +676,7 @@ private fun Paso(estado: EstadoPaso, titulo: String, texto: String) {
         ) {
             when (estado) {
                 EstadoPaso.HECHO -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colores.fondo, modifier = Modifier.size(18.dp))
-                EstadoPaso.FALLO -> Icon(painterResource(R.drawable.ic_priority_high), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                EstadoPaso.FALLO -> Icon(painterResource(R.drawable.ic_priority_high), contentDescription = null, tint = colores.sobrePendientes, modifier = Modifier.size(18.dp))
                 EstadoPaso.EN_CURSO -> Canvas(Modifier.size(20.dp)) {
                     val trazo = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                     val lado = size.width - trazo.width
