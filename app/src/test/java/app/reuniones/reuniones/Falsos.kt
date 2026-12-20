@@ -89,7 +89,7 @@ class GrabadorFalso : Grabador {
     override fun terminar(): String {
         val id = checkNotNull(grabandoReunion) { "No hay Grabación en curso" }
         grabandoReunion = null
-        return "grabaciones/$id/grabacion.m4a"
+        return ruta(id).also { sinUnir += it }
     }
 
     override fun pausar() {
@@ -111,4 +111,25 @@ class GrabadorFalso : Grabador {
     override fun borrarArchivos(reunionId: Long) {
         carpetasBorradas += reunionId
     }
+
+    /** Lo que quedó bien grabado en disco de cada Reunión cortada de golpe (sin el último pedazo). */
+    val enDisco = mutableMapOf<Long, Duration>()
+    private val sinUnir = mutableSetOf<String>()
+    val unidas = mutableListOf<String>()
+    var fallarAlUnir = false
+
+    override fun recuperar(reunionId: Long): GrabacionRecuperada? {
+        val duracion = enDisco[reunionId] ?: return null
+        return GrabacionRecuperada(ruta(reunionId), duracion).also { sinUnir += it.ruta }
+    }
+
+    override fun faltaUnir(ruta: String): Boolean = ruta in sinUnir
+
+    override fun unir(ruta: String) {
+        if (fallarAlUnir) throw java.io.IOException("Pedazo ilegible")
+        sinUnir -= ruta
+        unidas += ruta
+    }
+
+    private fun ruta(id: Long) = "grabaciones/$id/grabacion.m4a"
 }

@@ -319,4 +319,41 @@ class ProcesamientoTest {
 
         assertEquals(null, reuniones.resumen(reunion.id).first())
     }
+
+    @Test
+    fun losPedazosSeUnenEnUnSoloAudioAntesDeTranscribir() = runTest {
+        val reunion = grabada()
+        transcriptor.durante = { assertEquals(listOf(reunion.rutaGrabacion()), grabador.unidas) }
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(listOf(reunion.rutaGrabacion()), transcriptor.transcritas)
+    }
+
+    @Test
+    fun unReintentoNoVuelveAUnirLosPedazos() = runTest {
+        val reunion = grabada()
+        transcriptor.falla = TipoFallo.SERVIDOR
+        reuniones.procesar(reunion.id)
+        transcriptor.falla = null
+
+        reuniones.procesar(reunion.id, intento = 1)
+
+        assertEquals(1, grabador.unidas.size)
+        assertEquals(EstadoReunion.LISTA, estado(reunion.id))
+    }
+
+    @Test
+    fun siNoSePuedenUnirLosPedazosQuedaConErrorSinTranscribir() = runTest {
+        val reunion = grabada()
+        grabador.fallarAlUnir = true
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(EstadoReunion.CON_ERROR, estado(reunion.id))
+        assertEquals(PasoProcesamiento.UNIR_PEDAZOS, reuniones.reunion(reunion.id).first()?.error?.paso)
+        assertTrue(transcriptor.transcritas.isEmpty())
+    }
+
+    private suspend fun Reunion.rutaGrabacion() = reuniones.reunion(id).first()?.rutaGrabacion
 }

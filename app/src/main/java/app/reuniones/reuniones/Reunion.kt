@@ -17,6 +17,7 @@ data class Reunion(
 
 /** Los pasos del procesamiento, en orden. Cada uno guarda su resultado antes de seguir. */
 enum class PasoProcesamiento {
+    UNIR_PEDAZOS,
     TRANSCRIBIR,
     RESUMIR,
 }

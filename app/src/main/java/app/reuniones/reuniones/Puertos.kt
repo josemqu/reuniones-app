@@ -49,8 +49,9 @@ interface ColaDeProcesamiento {
 /**
  * Graba el audio de una Reunión con el micrófono.
  *
- * Graba una Reunión por vez. Grabar en pedazos (#9) se agrega acá sin cambiar
- * a quien lo usa: [terminar] siempre devuelve un solo archivo, sin las pausas.
+ * Graba una Reunión por vez, en pedazos de pocos minutos: si la app se cierra de golpe,
+ * solo se pierde el pedazo que se estaba escribiendo. Al procesar, [unir] junta los pedazos
+ * en un solo archivo, sin las pausas.
  */
 interface Grabador {
     /** Empieza a grabar la Reunión [reunionId]. */
@@ -62,8 +63,23 @@ interface Grabador {
     /** Sigue grabando en la misma Grabación. */
     fun reanudar()
 
-    /** Termina la Grabación en curso (grabando o en pausa) y devuelve la ruta del archivo final. */
+    /**
+     * Termina la Grabación en curso (grabando o en pausa) y devuelve la ruta del archivo final.
+     * El archivo existe recién después de [unir].
+     */
     fun terminar(): String
+
+    /**
+     * Lo que quedó en disco de una Grabación que se cortó de golpe (la app se cerró sin terminarla).
+     * Descarta el último pedazo si quedó a medio escribir. Vacío si no quedó ningún pedazo sano.
+     */
+    fun recuperar(reunionId: Long): GrabacionRecuperada?
+
+    /** Si la Grabación en [ruta] todavía está en pedazos. */
+    fun faltaUnir(ruta: String): Boolean
+
+    /** Une los pedazos en un solo archivo en [ruta] y borra los pedazos. */
+    fun unir(ruta: String)
 
     /** Borra una Grabación ya terminada. */
     fun borrar(ruta: String)
@@ -71,6 +87,9 @@ interface Grabador {
     /** Borra todos los archivos de una Reunión (Grabación, pedazos, lo que haya). */
     fun borrarArchivos(reunionId: Long)
 }
+
+/** Una Grabación cortada de golpe: dónde quedará unida y cuánto audio sano tiene. */
+data class GrabacionRecuperada(val ruta: String, val duracion: Duration)
 
 /** La hora del teléfono, separada para poder probar el tiempo. */
 interface Reloj {

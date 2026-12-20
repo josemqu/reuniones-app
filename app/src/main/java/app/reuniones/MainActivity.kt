@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import app.reuniones.claves.Ajustes
 import app.reuniones.claves.ClavesCifradas
 import app.reuniones.grabacion.ServicioGrabacion
@@ -47,6 +48,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Si la app se cerró de golpe en medio de una Grabación, la Reunión sigue con lo grabado.
+        lifecycleScope.launch { reuniones.recuperarInterrumpidas() }
         setContent {
             ReunionesTheme {
                 AppReuniones(
