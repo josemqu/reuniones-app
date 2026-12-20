@@ -53,16 +53,23 @@ class ResumidorFalso : Resumidor {
         pendientes = listOf("¿Se cobra entrada?"),
     )
     var falla: TipoFallo? = null
+
+    /** Los tokens que "usó" en cada intento. */
+    var tokensEntrada: Long = 2_000
+    var tokensSalida: Long = 500
+
+    /** El uso que informa un intento fallido, como un servicio que cobra aunque falle. Vacío: no informa nada. */
+    var costoAlFallar: Costo? = null
     val resumidas = mutableListOf<String>()
 
     /** Se llama mientras "resume", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun resumir(transcripcion: String): Resumen {
+    override suspend fun resumir(transcripcion: String): Resumida {
         resumidas += transcripcion
         durante()
-        falla?.let { throw FalloDeServicio(it, "falla de prueba") }
-        return resumen
+        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
+        return Resumida(resumen, tokensEntrada, tokensSalida)
     }
 }
 

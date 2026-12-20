@@ -1,5 +1,6 @@
 package app.reuniones.resumen
 
+import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.FalloDeServicio
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Tarea
@@ -71,7 +72,7 @@ class ResumidorClaudeTest {
     fun leeElResumenDeLaRespuestaReal() = runTest {
         servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
 
-        val resumen = resumidor().resumir(transcripcion)
+        val resumen = resumidor().resumir(transcripcion).resumen
 
         assertEquals(
             Resumen(
@@ -94,6 +95,23 @@ class ResumidorClaudeTest {
             ),
             resumen,
         )
+    }
+
+    @Test
+    fun leeLosTokensDeEntradaYSalidaDelCampoUsage() = runTest {
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
+
+        val resumida = resumidor().resumir(transcripcion)
+
+        assertEquals(1601L, resumida.tokensEntrada)
+        assertEquals(327L, resumida.tokensSalida)
+    }
+
+    @Test
+    fun unaRespuestaCortadaPorLargoInformaElUsoQueSeCobro() = runTest {
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json").replace("\"end_turn\"", "\"max_tokens\"")))
+
+        assertEquals(Costo(tokensEntrada = 1601, tokensSalida = 327), fallo().costo)
     }
 
     @Test

@@ -84,11 +84,94 @@ class EstadisticasTest {
     }
 
     @Test
+    fun elCostoDeClaudeSonLosTokensPorElPrecioDeCadaMillon() = runTest {
+        val reunion = grabada()
+        resumidor.tokensEntrada = 500_000
+        resumidor.tokensSalida = 200_000
+
+        reuniones.procesar(reunion.id)
+
+        // 0,5 millones de tokens de entrada a US$ 2 y 0,2 millones de salida a US$ 10.
+        val claude = estadisticas(reunion.id).claude!!
+        assertEquals(500_000L, claude.tokensEntrada)
+        assertEquals(200_000L, claude.tokensSalida)
+        assertEquals(3.0, claude.dolares, 1e-9)
+    }
+
+    @Test
+    fun elTotalSumaElevenLabsYClaude() = runTest {
+        val reunion = grabada()
+        transcriptor.segundosAudio = 1800.0
+        resumidor.tokensEntrada = 500_000
+        resumidor.tokensSalida = 200_000
+
+        reuniones.procesar(reunion.id)
+
+        // US$ 0,10 de ElevenLabs y US$ 3,00 de Claude.
+        assertEquals(3.10, estadisticas(reunion.id).totalDolares!!, 1e-9)
+    }
+
+    @Test
+    fun unReintentoDelResumenSumaLosTokensDelIntentoFallidoQueSeCobro() = runTest {
+        val reunion = grabada()
+        resumidor.falla = TipoFallo.SERVIDOR
+        resumidor.costoAlFallar = Costo(tokensEntrada = 1000, tokensSalida = 300)
+        reuniones.procesar(reunion.id)
+        resumidor.falla = null
+        resumidor.tokensEntrada = 1000
+        resumidor.tokensSalida = 400
+
+        reuniones.procesar(reunion.id)
+
+        val claude = estadisticas(reunion.id).claude!!
+        assertEquals(2000L, claude.tokensEntrada)
+        assertEquals(700L, claude.tokensSalida)
+    }
+
+    @Test
+    fun unIntentoFallidoSinUsoNoSumaTokens() = runTest {
+        val reunion = grabada()
+        resumidor.falla = TipoFallo.SIN_CONEXION
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(null, estadisticas(reunion.id).claude)
+    }
+
+    @Test
+    fun sinVozNoHayCostoDeClaudeYElTotalEsElDeElevenLabs() = runTest {
+        val reunion = grabada()
+        transcriptor.segmentos = emptyList()
+        transcriptor.segundosAudio = 1800.0
+
+        reuniones.procesar(reunion.id)
+
+        val estadisticas = estadisticas(reunion.id)
+        assertEquals(null, estadisticas.claude)
+        assertEquals(0.10, estadisticas.totalDolares!!, 1e-9)
+    }
+
+    @Test
+    fun elCostoDeClaudeSeVeMientrasSeProcesa() = runTest {
+        val reunion = grabada()
+        var antesDeResumir: Estadisticas? = null
+        resumidor.durante = { antesDeResumir = estadisticas(reunion.id) }
+
+        reuniones.procesar(reunion.id)
+
+        // Mientras resume todavía no se contó el uso de Claude; al terminar sí.
+        assertEquals(null, antesDeResumir?.claude)
+        assertEquals(2000L, estadisticas(reunion.id).claude!!.tokensEntrada)
+    }
+
+    @Test
     fun unaReunionViejaNoTieneDatos() = runTest {
         val vieja = Reunion(7, "Vieja", reloj.ahora(), Duration.ofMinutes(20), EstadoReunion.LISTA)
         val reuniones = Reuniones(RepositorioEnMemoria(listOf(vieja)), GrabadorFalso(), reloj, transcriptor, resumidor, ColaFalsa())
 
-        assertEquals(Estadisticas(elevenLabs = null), reuniones.estadisticas(vieja.id).first())
+        val estadisticas = reuniones.estadisticas(vieja.id).first()
+        assertEquals(Estadisticas(elevenLabs = null, claude = null), estadisticas)
+        assertEquals(null, estadisticas.totalDolares)
     }
 
     @Test
@@ -101,6 +184,7 @@ class EstadisticasTest {
 
         assertEquals(null, reuniones.reunion(reunion.id).first()!!.rutaGrabacion)
         assertEquals(30.0, estadisticas(reunion.id).elevenLabs!!.minutos, 0.0)
+        assertEquals(2000L, estadisticas(reunion.id).claude!!.tokensEntrada)
     }
 
     @Test

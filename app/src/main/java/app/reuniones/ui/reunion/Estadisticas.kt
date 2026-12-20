@@ -34,6 +34,7 @@ import app.reuniones.R
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.ui.formatoDolares
 import app.reuniones.ui.formatoMinutos
+import java.text.NumberFormat
 import app.reuniones.ui.theme.Pizarra
 
 /**
@@ -72,6 +73,15 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
                     uso = estadisticas.elevenLabs?.let { stringResource(R.string.estadisticas_minutos, formatoMinutos(it.minutos)) },
                     dolares = estadisticas.elevenLabs?.dolares,
                 )
+                FilaCosto(
+                    servicio = stringResource(R.string.estadisticas_claude),
+                    uso = estadisticas.claude?.let {
+                        val numero = NumberFormat.getIntegerInstance()
+                        stringResource(R.string.estadisticas_tokens, numero.format(it.tokensEntrada), numero.format(it.tokensSalida))
+                    },
+                    dolares = estadisticas.claude?.dolares,
+                )
+                FilaTotal(estadisticas.totalDolares)
                 Spacer(Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.estadisticas_nota),
@@ -81,6 +91,25 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+}
+
+/** El total en dólares estimados de la Reunión. Sin datos, "Sin datos". */
+@Composable
+private fun FilaTotal(dolares: Double?) {
+    val colores = Pizarra.colores
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.estadisticas_total),
+            style = MaterialTheme.typography.bodyLarge,
+            color = colores.tinta,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            if (dolares != null) stringResource(R.string.estadisticas_dolares, formatoDolares(dolares)) else stringResource(R.string.estadisticas_sin_datos),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (dolares != null) colores.tinta else colores.tinta2,
+        )
     }
 }
 

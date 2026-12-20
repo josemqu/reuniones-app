@@ -125,6 +125,9 @@
     <string name="estadisticas_abiertas">Abiertas</string>
     <string name="estadisticas_elevenlabs">ElevenLabs · Transcripción</string>
     <string name="estadisticas_minutos">%1$s min de audio enviados</string>
+    <string name="estadisticas_claude">Claude · Resumen</string>
+    <string name="estadisticas_tokens">%1$s tokens de entrada · %2$s de salida</string>
+    <string name="estadisticas_total">Total estimado</string>
     <string name="estadisticas_sin_datos">Sin datos</string>
     <string name="estadisticas_dolares">≈ %1$s</string>
     <string name="estadisticas_nota">Los dólares son estimados, con los precios de diciembre de 2026. Suman todos los intentos, también los reintentos.</string>

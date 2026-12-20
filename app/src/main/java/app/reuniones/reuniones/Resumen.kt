@@ -38,7 +38,10 @@ data class TareaAbierta(
 interface Resumidor {
     /**
      * Resume la Transcripción, en el formato de [textoTranscripcion].
-     * @throws FalloDeServicio si el servicio no pudo resumir.
+     * @throws FalloDeServicio si el servicio no pudo resumir. Si igual informó el uso, va en [FalloDeServicio.costo].
      */
-    suspend fun resumir(transcripcion: String): Resumen
+    suspend fun resumir(transcripcion: String): Resumida
 }
+
+/** Lo que devuelve el Resumidor: el [resumen] y los tokens que costó escribirlo. */
+data class Resumida(val resumen: Resumen, val tokensEntrada: Long, val tokensSalida: Long)

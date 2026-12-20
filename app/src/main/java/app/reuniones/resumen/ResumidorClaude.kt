@@ -1,7 +1,9 @@
 package app.reuniones.resumen
 
+import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.FalloDeServicio
 import app.reuniones.reuniones.Resumen
+import app.reuniones.reuniones.Resumida
 import app.reuniones.reuniones.Resumidor
 import app.reuniones.reuniones.TipoFallo
 import java.util.concurrent.TimeUnit
@@ -17,6 +19,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -43,7 +46,7 @@ class ResumidorClaude(
     private val cliente: OkHttpClient = clientePorDefecto,
 ) : Resumidor {
 
-    override suspend fun resumir(transcripcion: String): Resumen = withContext(Dispatchers.IO) {
+    override suspend fun resumir(transcripcion: String): Resumida = withContext(Dispatchers.IO) {
         val clave = claveDe(SERVICIO, clave)
         val cuerpo = buildJsonObject {
             put("model", MODELO)
@@ -73,23 +76,29 @@ class ResumidorClaude(
         leer(cliente.enviar(SERVICIO, pedido))
     }
 
-    private fun leer(json: String): Resumen = try {
+    private fun leer(json: String): Resumida = try {
         val respuesta = Json.parseToJsonElement(json).jsonObject
+        val uso = uso(respuesta)
         // Cortada por largo: el JSON del Resumen quedó incompleto. Otro intento puede salir bien.
+        // Claude igual cobró los tokens.
         if (respuesta["stop_reason"]?.jsonPrimitive?.contentOrNull == "max_tokens") {
-            throw FalloDeServicio(TipoFallo.SERVIDOR, "Claude cortó el Resumen por largo")
+            throw FalloDeServicio(TipoFallo.SERVIDOR, "Claude cortó el Resumen por largo", costo = uso)
         }
         val texto = respuesta["content"]!!.jsonArray
             .map { it.jsonObject }
             .first { it["type"]?.jsonPrimitive?.contentOrNull == "text" }["text"]!!
             .jsonPrimitive.content
         val resumen = Json.parseToJsonElement(texto).jsonObject
-        Resumen(
-            titulo = resumen["titulo"]!!.jsonPrimitive.content,
-            temas = textos(resumen["temas"]),
-            decisiones = textos(resumen["decisiones"]),
-            tareas = tareasDesdeJson(resumen["tareas"]),
-            pendientes = textos(resumen["pendientes"]),
+        Resumida(
+            resumen = Resumen(
+                titulo = resumen["titulo"]!!.jsonPrimitive.content,
+                temas = textos(resumen["temas"]),
+                decisiones = textos(resumen["decisiones"]),
+                tareas = tareasDesdeJson(resumen["tareas"]),
+                pendientes = textos(resumen["pendientes"]),
+            ),
+            tokensEntrada = uso?.tokensEntrada ?: 0,
+            tokensSalida = uso?.tokensSalida ?: 0,
         )
     } catch (e: IllegalArgumentException) {
         // JSON roto (SerializationException es un IllegalArgumentException).
@@ -100,6 +109,14 @@ class ResumidorClaude(
     } catch (e: NoSuchElementException) {
         // Ningún bloque de texto en la respuesta.
         throw noSeEntiende(e)
+    }
+
+    /** Los tokens del campo "usage" de la respuesta. Vacío si la respuesta no lo trae. */
+    private fun uso(respuesta: JsonObject): Costo? {
+        val uso = respuesta["usage"] as? JsonObject ?: return null
+        val entrada = uso["input_tokens"]?.jsonPrimitive?.longOrNull
+        val salida = uso["output_tokens"]?.jsonPrimitive?.longOrNull
+        return if (entrada == null && salida == null) null else Costo(tokensEntrada = entrada, tokensSalida = salida)
     }
 
     private fun noSeEntiende(causa: Exception) =
