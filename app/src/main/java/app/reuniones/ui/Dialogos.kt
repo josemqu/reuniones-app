@@ -33,44 +33,6 @@ import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.ui.theme.Pizarra
 
-/** Antes de pedir los permisos, explica para qué sirve cada uno. */
-@Composable
-fun PermisosDialog(onPermitir: () -> Unit, onCancelar: () -> Unit) {
-    val colores = Pizarra.colores
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        containerColor = colores.fondo,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(stringResource(R.string.permisos_titulo), style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column {
-                Permiso(R.drawable.ic_mic, R.string.permiso_microfono, R.string.permiso_microfono_para)
-                Spacer(Modifier.height(16.dp))
-                Permiso(R.drawable.ic_notificaciones, R.string.permiso_notificaciones, R.string.permiso_notificaciones_para)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onPermitir) { Text(stringResource(R.string.permitir), style = MaterialTheme.typography.labelLarge) }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancelar) { Text(stringResource(R.string.ahora_no), style = MaterialTheme.typography.labelLarge) }
-        },
-    )
-}
-
-@Composable
-private fun Permiso(icono: Int, nombre: Int, para: Int) {
-    val colores = Pizarra.colores
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(painterResource(icono), contentDescription = null, tint = colores.tinta)
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(stringResource(nombre), style = MaterialTheme.typography.titleMedium, color = colores.tinta)
-            Text(stringResource(para), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
-        }
-    }
-}
-
 /** Pregunta si se descarta una Grabación de menos de 30 segundos. */
 @Composable
 fun DescartarDialog(onDescartar: () -> Unit, onConservar: () -> Unit) {

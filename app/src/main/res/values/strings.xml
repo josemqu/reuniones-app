@@ -70,7 +70,13 @@
     <string name="permiso_microfono">Micrófono</string>
     <string name="permiso_microfono_para">Para grabar la Reunión.</string>
     <string name="permiso_notificaciones">Notificaciones</string>
-    <string name="permiso_notificaciones_para">Para ver que la Grabación sigue y terminarla sin abrir la app.</string>
+    <string name="permiso_notificaciones_para">Para ver la Grabación y pausarla sin abrir la app.</string>
+    <string name="permiso_microfono_bloqueado">Está negado. Dale permiso en los ajustes del teléfono.</string>
+    <string name="permiso_notificaciones_bloqueado">Están negadas. Dale permiso en los ajustes del teléfono.</string>
+    <string name="abrir_ajustes_del_telefono">Abrir ajustes</string>
+    <string name="permiso_claves">Claves</string>
+    <string name="permiso_claves_para">ElevenLabs y Anthropic. Podés grabar sin ellas: la Reunión se procesa cuando las pegues.</string>
+    <string name="permiso_dado">Permiso dado</string>
     <string name="permitir">Permitir</string>
     <string name="ahora_no">Ahora no</string>
     <string name="permiso_microfono_negado">Sin el micrófono no se puede grabar. Podés darle permiso desde los ajustes del teléfono.</string>
