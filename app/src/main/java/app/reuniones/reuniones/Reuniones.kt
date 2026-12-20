@@ -236,6 +236,8 @@ class Reuniones(
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
                 val resumen = resumidor.resumir(textoTranscripcion(segmentos))
+                // Si la borraron mientras se resumía, no queda un Resumen suelto.
+                if (repositorio.buscar(reunion.id) == null) return@Paso
                 repositorio.guardarResumen(reunion.id, resumen)
                 // El título sugerido no pisa un título que ya tenga la Reunión.
                 actualizar(reunion.id) { copy(titulo = titulo ?: resumen.titulo) }
