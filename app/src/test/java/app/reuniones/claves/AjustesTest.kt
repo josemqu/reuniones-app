@@ -13,6 +13,12 @@ private class ClavesEnMemoria : Claves {
     override fun borrar(proveedor: Proveedor) { guardadas.remove(proveedor) }
 }
 
+private class ClavesQueFallan : Claves {
+    override fun leer(proveedor: Proveedor): String? = throw IllegalStateException("Keystore roto")
+    override fun guardar(proveedor: Proveedor, valor: String) = throw IllegalStateException("Keystore roto")
+    override fun borrar(proveedor: Proveedor) = throw IllegalStateException("Keystore roto")
+}
+
 class AjustesTest {
     private val claves = ClavesEnMemoria()
     private val ajustes = Ajustes(claves)
@@ -56,6 +62,26 @@ class AjustesTest {
         ajustes.guardar(Proveedor.ELEVENLABS, "abc123xyz")
         ajustes.guardar(Proveedor.ELEVENLABS, "   ")
         assertEquals(listOf(Proveedor.ELEVENLABS, Proveedor.ANTHROPIC), ajustes.faltantes())
+    }
+
+    @Test
+    fun guardarAvisaSiSeGuardo() {
+        assertTrue(ajustes.guardar(Proveedor.ELEVENLABS, "abc123xyz"))
+        assertEquals("abc123xyz", ajustes.clave(Proveedor.ELEVENLABS))
+    }
+
+    @Test
+    fun siGuardarFallaAvisaEnVezDeTirarUnError() {
+        val rotos = Ajustes(ClavesQueFallan())
+        assertFalse(rotos.guardar(Proveedor.ELEVENLABS, "abc123xyz"))
+        assertFalse(rotos.guardar(Proveedor.ELEVENLABS, ""))
+    }
+
+    @Test
+    fun siLeerFallaLaClaveCuentaComoFaltante() {
+        val rotos = Ajustes(ClavesQueFallan())
+        assertNull(rotos.vista(Proveedor.ANTHROPIC))
+        assertEquals(listOf(Proveedor.ELEVENLABS, Proveedor.ANTHROPIC), rotos.faltantes())
     }
 
     @Test

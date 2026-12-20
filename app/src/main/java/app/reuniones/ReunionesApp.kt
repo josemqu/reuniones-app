@@ -14,9 +14,11 @@ import app.reuniones.transcripcion.TranscriptorElevenLabs
 
 /** Arma el núcleo una sola vez; lo comparten la pantalla, el servicio de Grabación y el procesamiento. */
 class ReunionesApp : Application() {
+    /** Las claves de los servicios. Una sola instancia: la usan Ajustes y el procesamiento. */
+    val claves: ClavesCifradas by lazy { ClavesCifradas(this) }
+
     val reuniones: Reuniones by lazy {
         val base = BaseDeDatos.abrir(this)
-        val claves = ClavesCifradas(this)
         Reuniones(
             repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes(), base.hablantes()),
             grabador = GrabadorMediaRecorder(this),

@@ -25,7 +25,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.reuniones.claves.Ajustes
-import app.reuniones.claves.ClavesCifradas
 import app.reuniones.grabacion.ServicioGrabacion
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.Reuniones
@@ -43,7 +42,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private val reuniones: Reuniones by lazy { (application as ReunionesApp).reuniones }
-    private val ajustes by lazy { Ajustes(ClavesCifradas(applicationContext)) }
+    private val ajustes by lazy { Ajustes((application as ReunionesApp).claves) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
