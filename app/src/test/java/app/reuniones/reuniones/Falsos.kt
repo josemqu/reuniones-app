@@ -33,6 +33,29 @@ class TranscriptorFalso : Transcriptor {
     }
 }
 
+/** Resumidor que no llama a Claude: devuelve lo que el test le pide, o falla. */
+class ResumidorFalso : Resumidor {
+    var resumen = Resumen(
+        titulo = "Organización de la feria de libros",
+        temas = listOf("Fecha y lugar de la feria"),
+        decisiones = listOf("La feria se hace el sábado 14 en el salón grande."),
+        tareas = listOf(Tarea("Pedir 20 mesas a la escuela", "Hablante 1", "esta semana")),
+        pendientes = listOf("¿Se cobra entrada?"),
+    )
+    var falla: TipoFallo? = null
+    val resumidas = mutableListOf<String>()
+
+    /** Se llama mientras "resume", para mirar cómo se ve la Reunión en ese momento. */
+    var durante: suspend () -> Unit = {}
+
+    override suspend fun resumir(transcripcion: String): Resumen {
+        resumidas += transcripcion
+        durante()
+        falla?.let { throw FalloDeServicio(it, "falla de prueba") }
+        return resumen
+    }
+}
+
 /** Cola que anota qué Reuniones se mandaron a procesar, en vez de usar WorkManager. */
 class ColaFalsa : ColaDeProcesamiento {
     val programadas = mutableListOf<Long>()

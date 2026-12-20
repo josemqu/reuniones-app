@@ -1,0 +1,64 @@
+{
+  "type": "object",
+  "properties": {
+    "titulo": {
+      "type": "string",
+      "description": "Título corto para la Reunión, de 3 a 8 palabras."
+    },
+    "temas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "decisiones": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tareas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "descripcion": {
+            "type": "string"
+          },
+          "responsable": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "descripcion",
+          "responsable",
+          "fecha"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pendientes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "titulo",
+    "temas",
+    "decisiones",
+    "tareas",
+    "pendientes"
+  ],
+  "additionalProperties": false
+}

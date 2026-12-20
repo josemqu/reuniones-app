@@ -33,16 +33,18 @@ fun EstadoReunion.procesando(): Boolean =
 /** El servicio que hace cada paso. Sirve para los mensajes de error. */
 fun PasoProcesamiento.servicio(): String = when (this) {
     PasoProcesamiento.TRANSCRIBIR -> "ElevenLabs"
+    PasoProcesamiento.RESUMIR -> "Anthropic"
 }
 
 /** El error se arregla en Ajustes (clave faltante o inválida). */
 fun ErrorProcesamiento.esDeClave(): Boolean =
     tipo == TipoFallo.FALTA_CLAVE || tipo == TipoFallo.CLAVE_INVALIDA
 
-/** "No se pudo transcribir". */
+/** "No se pudo transcribir" o "No se pudo resumir". */
 @Composable
 fun tituloError(error: ErrorProcesamiento): String = when (error.paso) {
     PasoProcesamiento.TRANSCRIBIR -> stringResource(R.string.error_transcribir)
+    PasoProcesamiento.RESUMIR -> stringResource(R.string.error_resumir)
 }
 
 /** "La clave de ElevenLabs no es válida." */
@@ -55,7 +57,10 @@ fun detalleError(error: ErrorProcesamiento): String {
         TipoFallo.LIMITE_DE_USO -> stringResource(R.string.error_limite, servicio)
         TipoFallo.SERVIDOR -> stringResource(R.string.error_servidor, servicio)
         TipoFallo.SIN_CONEXION -> stringResource(R.string.error_sin_conexion, servicio)
-        TipoFallo.RECHAZADO -> stringResource(R.string.error_rechazado, servicio)
+        TipoFallo.RECHAZADO -> when (error.paso) {
+            PasoProcesamiento.TRANSCRIBIR -> stringResource(R.string.error_rechazado, servicio)
+            PasoProcesamiento.RESUMIR -> stringResource(R.string.error_rechazado_resumen, servicio)
+        }
         TipoFallo.SIN_GRABACION -> stringResource(R.string.error_sin_grabacion)
     }
 }

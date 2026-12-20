@@ -68,6 +68,7 @@
     <string name="estado_con_error">Con error</string>
     <string name="reintentar">Reintentar</string>
     <string name="error_transcribir">No se pudo transcribir</string>
+    <string name="error_resumir">No se pudo resumir</string>
     <string name="error_falta_clave">Falta la clave de %1$s.</string>
     <string name="error_clave_invalida">La clave de %1$s no es válida.</string>
     <string name="error_limite">%1$s llegó al límite de uso de la cuenta.</string>
@@ -88,4 +89,17 @@
     <string name="transcripcion_titulo">Transcripción</string>
     <string name="transcripcion_vacia">No se detectó voz en la Grabación. La Transcripción quedó vacía.</string>
     <string name="hablante">Hablante %1$d</string>
+    <string name="paso_resumiendo">Resumiendo</string>
+    <string name="paso_resumiendo_texto">Temas, Decisiones, Tareas y Pendientes</string>
+    <string name="paso_transcripcion_guardada">Transcripción guardada</string>
+    <string name="paso_esperando_internet_resumen">El Resumen empieza solo cuando haya conexión</string>
+    <string name="error_reintentar_resumen_texto">La Transcripción ya está guardada. Al reintentar, solo se hace el Resumen.</string>
+    <string name="error_rechazado_resumen">%1$s no pudo hacer el Resumen.</string>
+
+    <!-- Resumen -->
+    <string name="resumen_decisiones">Decisiones</string>
+    <string name="resumen_tareas">Tareas</string>
+    <string name="resumen_pendientes">Pendientes</string>
+    <string name="resumen_temas">Temas</string>
+    <string name="resumen_parte_vacia">No hay %1$s en esta Reunión.</string>
 </resources>

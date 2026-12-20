@@ -14,13 +14,14 @@ import kotlinx.coroutines.sync.withLock
 /**
  * El núcleo de la app. No sabe de Android ni de HTTP.
  * Graba Reuniones con un [Grabador], las guarda en un [RepositorioReuniones]
- * y las procesa (Transcripción) en segundo plano con una [ColaDeProcesamiento].
+ * y las procesa (Transcripción y Resumen) en segundo plano con una [ColaDeProcesamiento].
  */
 class Reuniones(
     private val repositorio: RepositorioReuniones,
     private val grabador: Grabador,
     private val reloj: Reloj,
     private val transcriptor: Transcriptor,
+    private val resumidor: Resumidor,
     private val cola: ColaDeProcesamiento,
 ) {
 
@@ -137,6 +138,9 @@ class Reuniones(
     /** La Transcripción de una Reunión. Vacío (null) mientras no se transcribió. */
     fun transcripcion(id: Long): Flow<List<Segmento>?> = repositorio.observarTranscripcion(id)
 
+    /** El Resumen de una Reunión. Vacío (null) mientras no se resumió, o si no se detectó voz. */
+    fun resumen(id: Long): Flow<Resumen?> = repositorio.observarResumen(id)
+
     /**
      * Hace los pasos del procesamiento que faltan. Cada paso guarda su resultado,
      * así un reintento no repite lo que ya salió bien.
@@ -185,7 +189,7 @@ class Reuniones(
 
     /**
      * Un paso del procesamiento. [hecho] mira si su resultado ya está guardado;
-     * [hacer] lo calcula y lo guarda. Unir pedazos (#9) y Resumir (#7) se suman a [pasos].
+     * [hacer] lo calcula y lo guarda. Unir pedazos (#9) se suma a [pasos].
      */
     private class Paso(
         val nombre: PasoProcesamiento,
@@ -203,6 +207,19 @@ class Reuniones(
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
                 repositorio.guardarTranscripcion(reunion.id, transcriptor.transcribir(ruta))
+            },
+        ),
+        Paso(
+            nombre = PasoProcesamiento.RESUMIR,
+            estado = EstadoReunion.RESUMIENDO,
+            // Sin voz no hay nada que resumir: el paso queda hecho sin pedir el Resumen.
+            hecho = { repositorio.resumen(it.id) != null || repositorio.transcripcion(it.id).isNullOrEmpty() },
+            hacer = { reunion ->
+                val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
+                val resumen = resumidor.resumir(textoTranscripcion(segmentos))
+                repositorio.guardarResumen(reunion.id, resumen)
+                // El título sugerido no pisa un título que ya tenga la Reunión.
+                actualizar(reunion.id) { copy(titulo = titulo ?: resumen.titulo) }
             },
         ),
     )
