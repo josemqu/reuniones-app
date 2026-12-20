@@ -165,6 +165,27 @@ class EstadisticasTest {
     }
 
     @Test
+    fun siElServicioNoInformoElUsoNoSeInventanCeros() = runTest {
+        val reunion = grabada()
+        transcriptor.segundosAudio = null
+        resumidor.tokensEntrada = null
+        resumidor.tokensSalida = null
+
+        reuniones.procesar(reunion.id)
+
+        val estadisticas = estadisticas(reunion.id)
+        assertEquals(null, estadisticas.elevenLabs)
+        assertEquals(null, estadisticas.claude)
+        assertEquals(null, estadisticas.totalDolares)
+    }
+
+    @Test
+    fun siFaltaUnDatoDeClaudeElCostoDeClaudeQuedaSinDatos() {
+        assertEquals(null, Estadisticas.de(Costo(tokensEntrada = 1000)).claude)
+        assertEquals(null, Estadisticas.de(Costo(tokensSalida = 300)).claude)
+    }
+
+    @Test
     fun unaReunionViejaNoTieneDatos() = runTest {
         val vieja = Reunion(7, "Vieja", reloj.ahora(), Duration.ofMinutes(20), EstadoReunion.LISTA)
         val reuniones = Reuniones(RepositorioEnMemoria(listOf(vieja)), GrabadorFalso(), reloj, transcriptor, resumidor, ColaFalsa())

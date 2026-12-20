@@ -132,7 +132,7 @@
     <string name="estadisticas_porcentaje">%1$s %%</string>
     <string name="estadisticas_sin_datos">Sin datos</string>
     <string name="estadisticas_dolares">≈ %1$s</string>
-    <string name="estadisticas_nota">Los dólares son estimados, con los precios de diciembre de 2026. Suman todos los intentos, también los reintentos.</string>
+    <string name="estadisticas_nota">Los dólares son estimados, con los precios de %1$s. Suman todos los intentos, también los reintentos.</string>
     <string name="transcripcion_vacia">No se detectó voz en la Grabación. La Transcripción quedó vacía.</string>
     <string name="hablante">Hablante %1$d</string>
     <string name="ponerle_nombre">Ponerle nombre</string>

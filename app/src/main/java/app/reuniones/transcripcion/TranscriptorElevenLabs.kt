@@ -65,7 +65,7 @@ class TranscriptorElevenLabs(
 
     /**
      * El uso es la duración del audio (`audio_duration_secs`): ElevenLabs cobra por segundo de audio, no por tokens.
-     * Si la respuesta no la trae, se estima con el fin de la última palabra.
+     * Si la respuesta no la trae, se estima con el fin de la última palabra. Si tampoco hay palabras, el uso queda sin datos (null), no en cero.
      */
     private fun transcrita(json: String): Transcrita {
         val respuesta = try {
@@ -76,7 +76,6 @@ class TranscriptorElevenLabs(
         val palabras = (respuesta["words"] as? JsonArray).orEmpty()
         val duracion = (respuesta["audio_duration_secs"] as? JsonPrimitive)?.doubleOrNull
             ?: palabras.mapNotNull { (it as? JsonObject)?.get("end")?.jsonPrimitive?.doubleOrNull }.maxOrNull()
-            ?: 0.0
         return Transcrita(segmentos(palabras), duracion)
     }
 

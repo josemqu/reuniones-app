@@ -11,6 +11,7 @@ import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -85,7 +86,7 @@ class TranscriptorElevenLabsTest {
     fun informaLosSegundosDeAudioQueSeMandaron() = runTest {
         servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
 
-        assertEquals(47.421375, transcriptor().transcribir(grabacion.path).segundosAudio, 0.0)
+        assertEquals(47.421375, transcriptor().transcribir(grabacion.path).segundosAudio!!, 0.0)
     }
 
     @Test
@@ -96,7 +97,14 @@ class TranscriptorElevenLabsTest {
             ),
         )
 
-        assertEquals(12.25, transcriptor().transcribir(grabacion.path).segundosAudio, 0.0)
+        assertEquals(12.25, transcriptor().transcribir(grabacion.path).segundosAudio!!, 0.0)
+    }
+
+    @Test
+    fun siLaRespuestaNoTraeDuracionNiPalabrasElUsoQuedaSinDatos() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"language_code":"spa","text":"","words":[]}"""))
+
+        assertNull(transcriptor().transcribir(grabacion.path).segundosAudio)
     }
 
     @Test

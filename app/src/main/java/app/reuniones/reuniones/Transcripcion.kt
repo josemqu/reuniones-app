@@ -20,7 +20,7 @@ interface Transcriptor {
 }
 
 /** Lo que devuelve el [Transcriptor]: los segmentos y cuántos segundos de audio se mandaron (el uso que cobra ElevenLabs). */
-data class Transcrita(val segmentos: List<Segmento>, val segundosAudio: Double)
+data class Transcrita(val segmentos: List<Segmento>, val segundosAudio: Double?)
 
 /** Por qué falló un servicio externo (ElevenLabs o Anthropic). */
 enum class TipoFallo(val reintentable: Boolean) {

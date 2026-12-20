@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.Estadisticas
+import app.reuniones.reuniones.Precios
 import app.reuniones.reuniones.TiempoHablante
 import app.reuniones.ui.formatoDolares
 import app.reuniones.ui.formatoMinutos
@@ -86,7 +87,7 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
                 FilaHablantes(estadisticas.hablantes)
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    stringResource(R.string.estadisticas_nota),
+                    stringResource(R.string.estadisticas_nota, Precios.REVISADOS),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colores.tinta2,
                 )

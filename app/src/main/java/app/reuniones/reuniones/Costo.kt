@@ -28,6 +28,9 @@ data class Costo(
  * Por eso los dólares que muestra la app son estimados.
  */
 object Precios {
+    /** El mes en que se revisaron los precios de abajo. Lo muestra la nota de las estadísticas. */
+    const val REVISADOS = "diciembre de 2026"
+
     /**
      * ElevenLabs Speech to Text (Scribe v3, transcripción por lotes): US$ 0,20 por hora de audio, cobrado por segundo.
      * Fuente: https://elevenlabs.io/pricing/api (revisado el 2026-12-20; bajó de US$ 0,22 el 2026-11-17).
@@ -70,9 +73,8 @@ data class Estadisticas(
             elevenLabs = costo?.segundosAudio?.let { segundos ->
                 CostoElevenLabs(minutos = segundos / 60, dolares = segundos / 3600 * Precios.ELEVENLABS_DOLARES_POR_HORA)
             },
-            claude = costo?.takeIf { it.tokensEntrada != null || it.tokensSalida != null }?.let {
-                val entrada = it.tokensEntrada ?: 0
-                val salida = it.tokensSalida ?: 0
+            // Sin los dos datos no hay Costo de Claude: no se inventan ceros.
+            claude = costo?.let { c -> c.tokensEntrada?.let { entrada -> c.tokensSalida?.let { salida -> entrada to salida } } }?.let { (entrada, salida) ->
                 CostoClaude(
                     tokensEntrada = entrada,
                     tokensSalida = salida,

@@ -22,7 +22,7 @@ class TranscriptorFalso : Transcriptor {
     var falla: TipoFallo? = null
 
     /** Los segundos de audio que "mandó" en cada intento. */
-    var segundosAudio: Double = 600.0
+    var segundosAudio: Double? = 600.0
 
     /** El uso que informa un intento fallido, como un servicio que cobra aunque falle. Vacío: no informa nada. */
     var costoAlFallar: Costo? = null
@@ -55,8 +55,8 @@ class ResumidorFalso : Resumidor {
     var falla: TipoFallo? = null
 
     /** Los tokens que "usó" en cada intento. */
-    var tokensEntrada: Long = 2_000
-    var tokensSalida: Long = 500
+    var tokensEntrada: Long? = 2_000
+    var tokensSalida: Long? = 500
 
     /** El uso que informa un intento fallido, como un servicio que cobra aunque falle. Vacío: no informa nada. */
     var costoAlFallar: Costo? = null

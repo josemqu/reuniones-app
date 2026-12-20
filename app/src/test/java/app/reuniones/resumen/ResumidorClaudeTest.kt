@@ -8,6 +8,7 @@ import app.reuniones.reuniones.TipoFallo
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,6 +19,7 @@ import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -105,6 +107,17 @@ class ResumidorClaudeTest {
 
         assertEquals(1601L, resumida.tokensEntrada)
         assertEquals(327L, resumida.tokensSalida)
+    }
+
+    @Test
+    fun siLaRespuestaNoTraeUsageLosTokensQuedanSinDatos() = runTest {
+        val sinUso = Json.parseToJsonElement(recurso("respuesta.json")).jsonObject - "usage"
+        servidor.enqueue(MockResponse().setBody(JsonObject(sinUso).toString()))
+
+        val resumida = resumidor().resumir(transcripcion)
+
+        assertNull(resumida.tokensEntrada)
+        assertNull(resumida.tokensSalida)
     }
 
     @Test
