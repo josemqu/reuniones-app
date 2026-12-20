@@ -140,6 +140,18 @@ class ResumidorClaudeTest {
     }
 
     @Test
+    fun siSeCortaAMitadDeLaRespuestaSeReintentaSinMostrarLaClave() = runTest {
+        servidor.enqueue(
+            MockResponse().setBody(recurso("respuesta.json")).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY),
+        )
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.SIN_CONEXION, fallo.tipo)
+        assertFalse(fallo.stackTraceToString().contains("clave-de-prueba"))
+    }
+
+    @Test
     fun unaRespuestaCortadaPorLargoSeReintenta() = runTest {
         val cortada = recurso("respuesta.json").replace("\"end_turn\"", "\"max_tokens\"")
         servidor.enqueue(MockResponse().setBody(cortada))

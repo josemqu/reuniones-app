@@ -7,20 +7,18 @@ import app.reuniones.reuniones.RepositorioReuniones
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.Segmento
-import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
+import app.reuniones.servicios.tareasAJson
+import app.reuniones.servicios.tareasDesdeJson
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Guarda las Reuniones, sus Transcripciones, sus Resúmenes y los nombres de sus Hablantes en la base local (Room). */
@@ -87,17 +85,7 @@ private fun Resumen.aEntidad(reunionId: Long) = ResumenEntidad(
     titulo = titulo,
     temas = textos(temas),
     decisiones = textos(decisiones),
-    tareas = JsonArray(
-        tareas.map {
-            JsonObject(
-                mapOf(
-                    "descripcion" to JsonPrimitive(it.descripcion),
-                    "responsable" to JsonPrimitive(it.responsable),
-                    "fecha" to JsonPrimitive(it.fecha),
-                ),
-            )
-        },
-    ).toString(),
+    tareas = tareasAJson(tareas).toString(),
     pendientes = textos(pendientes),
 )
 
@@ -105,14 +93,7 @@ private fun ResumenEntidad.aResumen() = Resumen(
     titulo = titulo,
     temas = textos(temas),
     decisiones = textos(decisiones),
-    tareas = Json.parseToJsonElement(tareas).jsonArray.map {
-        val tarea = it.jsonObject
-        Tarea(
-            descripcion = tarea["descripcion"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            responsable = (tarea["responsable"] as? JsonPrimitive)?.takeIf { p -> p !is JsonNull }?.contentOrNull,
-            fecha = (tarea["fecha"] as? JsonPrimitive)?.takeIf { p -> p !is JsonNull }?.contentOrNull,
-        )
-    },
+    tareas = tareasDesdeJson(Json.parseToJsonElement(tareas)),
     pendientes = textos(pendientes),
 )
 

@@ -3,16 +3,13 @@ package app.reuniones.resumen
 import app.reuniones.reuniones.FalloDeServicio
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Resumidor
-import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -26,6 +23,9 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import app.reuniones.servicios.claveDe
+import app.reuniones.servicios.enviar
+import app.reuniones.servicios.tareasDesdeJson
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
@@ -41,8 +41,7 @@ class ResumidorClaude(
 ) : Resumidor {
 
     override suspend fun resumir(transcripcion: String): Resumen = withContext(Dispatchers.IO) {
-        val clave = clave()?.takeIf { it.isNotBlank() }
-            ?: throw FalloDeServicio(TipoFallo.FALTA_CLAVE, "Falta la clave de Anthropic")
+        val clave = claveDe(SERVICIO, clave)
         val cuerpo = buildJsonObject {
             put("model", MODELO)
             put("max_tokens", MAX_TOKENS)
@@ -68,24 +67,7 @@ class ResumidorClaude(
             .post(cuerpo.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        val texto = try {
-            cliente.newCall(pedido).execute().use { respuesta ->
-                val codigo = respuesta.code
-                if (!respuesta.isSuccessful) {
-                    val tipo = when {
-                        codigo == 401 || codigo == 403 -> TipoFallo.CLAVE_INVALIDA
-                        codigo == 429 -> TipoFallo.LIMITE_DE_USO
-                        codigo >= 500 || codigo == 408 -> TipoFallo.SERVIDOR
-                        else -> TipoFallo.RECHAZADO
-                    }
-                    throw FalloDeServicio(tipo, "Anthropic respondió $codigo")
-                }
-                respuesta.body?.string().orEmpty()
-            }
-        } catch (e: IOException) {
-            throw FalloDeServicio(TipoFallo.SIN_CONEXION, "No se pudo hablar con Anthropic", e)
-        }
-        leer(texto)
+        leer(cliente.enviar(SERVICIO, pedido))
     }
 
     private fun leer(json: String): Resumen = try {
@@ -103,14 +85,7 @@ class ResumidorClaude(
             titulo = resumen["titulo"]!!.jsonPrimitive.content,
             temas = textos(resumen["temas"]),
             decisiones = textos(resumen["decisiones"]),
-            tareas = (resumen["tareas"] as? JsonArray).orEmpty().map {
-                val tarea = it.jsonObject
-                Tarea(
-                    descripcion = tarea["descripcion"]!!.jsonPrimitive.content,
-                    responsable = textoONulo(tarea["responsable"]),
-                    fecha = textoONulo(tarea["fecha"]),
-                )
-            },
+            tareas = tareasDesdeJson(resumen["tareas"]),
             pendientes = textos(resumen["pendientes"]),
         )
     } catch (e: IllegalArgumentException) {
@@ -130,10 +105,8 @@ class ResumidorClaude(
     private fun textos(lista: JsonElement?): List<String> =
         (lista as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
 
-    private fun textoONulo(valor: JsonElement?): String? =
-        (valor as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull?.takeIf { it.isNotBlank() }
-
     private companion object {
+        const val SERVICIO = "Anthropic"
         const val MODELO = "claude-sonnet-5-5"
         const val MAX_TOKENS = 8000
         const val VERSION_API = "2026-10-21"
