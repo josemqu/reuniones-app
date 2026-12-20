@@ -1,24 +1,77 @@
 package app.reuniones.grabacion
 
 import android.content.Context
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import app.reuniones.reuniones.GrabacionRecuperada
 import app.reuniones.reuniones.Grabador
 import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.time.Duration
 
 /**
- * Graba con el micrófono del teléfono: AAC mono a 64 kbps, en un archivo .m4a por Reunión,
- * dentro de filesDir/grabaciones/<id>/. Las pausas no quedan en el archivo.
+ * Graba con el micrófono del teléfono: AAC mono a 64 kbps, en pedazos de [DURACION_PEDAZO]
+ * dentro de filesDir/grabaciones/<id>/ (parte-001.m4a, parte-002.m4a…).
+ *
+ * Un .m4a que no se cerró con stop() no se puede leer. Por eso los pedazos: si la app se cierra
+ * de golpe, solo se pierde el pedazo que se estaba escribiendo. Al procesar, [unir] los junta
+ * en grabacion.m4a sin recodificar.
+ *
+ * Se usa desde el hilo principal (el servicio de Grabación); el corte de pedazos también corre ahí.
  */
 class GrabadorMediaRecorder(private val context: Context) : Grabador {
 
     private val carpeta = File(context.filesDir, "grabaciones")
+    private val hilo = Handler(Looper.getMainLooper())
     private var grabadora: MediaRecorder? = null
-    private var archivo: File? = null
+    private var carpetaReunion: File? = null
+    private var pausada = false
+
+    /** Cierra el pedazo actual y abre el siguiente. En pausa no hay audio nuevo: espera. */
+    private val cortar = object : Runnable {
+        override fun run() {
+            if (carpetaReunion == null) return
+            if (!pausada) {
+                cerrarPedazo()
+                try {
+                    empezarPedazo()
+                } catch (e: Exception) {
+                    // El micrófono quedó ocupado: se prueba de nuevo en el próximo corte.
+                    Log.e(TAG, "No se pudo abrir el pedazo siguiente", e)
+                }
+            }
+            hilo.postDelayed(this, DURACION_PEDAZO.toMillis())
+        }
+    }
 
     override fun iniciar(reunionId: Long) {
-        check(grabadora == null) { "Ya hay una Grabación en curso" }
-        val destino = File(File(carpeta, reunionId.toString()).apply { mkdirs() }, "grabacion.m4a")
+        check(carpetaReunion == null) { "Ya hay una Grabación en curso" }
+        val destino = File(carpeta, reunionId.toString()).apply { mkdirs() }
+        carpetaReunion = destino
+        pausada = false
+        try {
+            empezarPedazo()
+        } catch (e: Exception) {
+            carpetaReunion = null
+            destino.deleteRecursively()
+            throw e
+        }
+        hilo.postDelayed(cortar, DURACION_PEDAZO.toMillis())
+    }
+
+    private fun empezarPedazo() {
+        val destino = checkNotNull(carpetaReunion)
+        val numero = (pedazos(destino).lastOrNull()?.name?.filter(Char::isDigit)?.toIntOrNull() ?: 0) + 1
+        val archivo = File(destino, "parte-%03d.m4a".format(numero))
         val nueva = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(context)
         } else {
@@ -29,45 +82,189 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
             nueva.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             nueva.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             nueva.setAudioChannels(1)
+            // Todos los pedazos con el mismo formato, para poder unirlos sin recodificar.
             nueva.setAudioSamplingRate(44_100)
             nueva.setAudioEncodingBitRate(64_000)
-            nueva.setOutputFile(destino.path)
+            nueva.setOutputFile(archivo.path)
             nueva.prepare()
             nueva.start()
         } catch (e: Exception) {
             nueva.release()
-            destino.delete()
+            archivo.delete()
             throw e
         }
         grabadora = nueva
-        archivo = destino
     }
 
-    /** MediaRecorder.pause() deja de escribir en el mismo archivo; resume() sigue ahí. */
-    override fun pausar() {
-        checkNotNull(grabadora) { "No hay Grabación en curso" }.pause()
-    }
-
-    override fun reanudar() {
-        checkNotNull(grabadora) { "No hay Grabación en curso" }.resume()
-    }
-
-    override fun terminar(): String {
-        val actual = checkNotNull(grabadora) { "No hay Grabación en curso" }
+    /** Cierra el pedazo en curso. Si no llegó a grabar nada, stop() falla y el pedazo se borra. */
+    private fun cerrarPedazo() {
+        val actual = grabadora ?: return
+        grabadora = null
         try {
             actual.stop()
         } catch (_: RuntimeException) {
-            // stop() falla si no llegó a grabar nada. El archivo queda vacío; igual se devuelve.
+            carpetaReunion?.let { pedazos(it).lastOrNull()?.delete() }
         } finally {
             actual.release()
-            grabadora = null
         }
-        return checkNotNull(archivo).path.also { archivo = null }
+    }
+
+    /** MediaRecorder.pause() deja de escribir en el mismo pedazo; resume() sigue ahí. */
+    override fun pausar() {
+        checkNotNull(carpetaReunion) { "No hay Grabación en curso" }
+        grabadora?.pause()
+        pausada = true
+    }
+
+    override fun reanudar() {
+        checkNotNull(carpetaReunion) { "No hay Grabación en curso" }
+        val actual = grabadora
+        if (actual != null) actual.resume() else empezarPedazo()
+        pausada = false
+    }
+
+    override fun terminar(): String {
+        val destino = checkNotNull(carpetaReunion) { "No hay Grabación en curso" }
+        hilo.removeCallbacks(cortar)
+        cerrarPedazo()
+        carpetaReunion = null
+        pausada = false
+        return File(destino, UNIDA).path
+    }
+
+    override fun recuperar(reunionId: Long): GrabacionRecuperada? {
+        val destino = File(carpeta, reunionId.toString())
+        var total = Duration.ZERO
+        for (pedazo in pedazos(destino)) {
+            val duracion = duracion(pedazo)
+            if (duracion == null) {
+                // Quedó a medio escribir cuando se cerró la app.
+                Log.w(TAG, "Pedazo ilegible descartado: ${pedazo.name}")
+                pedazo.delete()
+            } else {
+                total += duracion
+            }
+        }
+        if (total.isZero && !File(destino, UNIDA).exists()) {
+            destino.deleteRecursively()
+            return null
+        }
+        return GrabacionRecuperada(File(destino, UNIDA).path, total)
+    }
+
+    override fun faltaUnir(ruta: String): Boolean =
+        File(ruta).parentFile?.let { pedazos(it).isNotEmpty() } ?: false
+
+    override fun unir(ruta: String) {
+        val final = File(ruta)
+        val partes = final.parentFile?.let(::pedazos).orEmpty()
+        if (partes.isEmpty()) {
+            if (final.exists()) return
+            throw IOException("La Grabación no tiene pedazos")
+        }
+        val temporal = File(final.parentFile, "uniendo.m4a")
+        temporal.delete()
+        if (partes.size == 1) {
+            partes[0].copyTo(temporal, overwrite = true)
+        } else {
+            unirConMuxer(partes, temporal)
+        }
+        final.delete()
+        if (!temporal.renameTo(final)) throw IOException("No se pudo guardar la Grabación unida")
+        partes.forEach { it.delete() }
+    }
+
+    /** Copia las muestras de audio de cada pedazo, una detrás de otra, sin recodificar. */
+    private fun unirConMuxer(partes: List<File>, destino: File) {
+        val muxer = MediaMuxer(destino.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var pista = -1
+        var desfaseUs = 0L
+        val info = MediaCodec.BufferInfo()
+        var buffer = ByteBuffer.allocate(64 * 1024)
+        try {
+            for (parte in partes) {
+                val extractor = MediaExtractor()
+                try {
+                    extractor.setDataSource(parte.path)
+                    val indice = (0 until extractor.trackCount).firstOrNull {
+                        extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+                    }
+                    if (indice == null) {
+                        Log.w(TAG, "Pedazo sin audio: ${parte.name}")
+                        continue
+                    }
+                    extractor.selectTrack(indice)
+                    val formato = extractor.getTrackFormat(indice)
+                    if (formato.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                        val maximo = formato.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
+                        if (maximo > buffer.capacity()) buffer = ByteBuffer.allocate(maximo)
+                    }
+                    if (pista < 0) {
+                        pista = muxer.addTrack(formato)
+                        muxer.start()
+                    }
+                    var ultimoUs = 0L
+                    while (true) {
+                        val tamano = extractor.readSampleData(buffer, 0)
+                        if (tamano < 0) break
+                        ultimoUs = extractor.sampleTime
+                        info.set(0, tamano, desfaseUs + ultimoUs, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                        muxer.writeSampleData(pista, buffer, info)
+                        extractor.advance()
+                    }
+                    // El pedazo siguiente empieza un cuadro AAC después de la última muestra.
+                    desfaseUs += ultimoUs + CUADRO_AAC_US
+                } catch (e: IOException) {
+                    Log.w(TAG, "Pedazo ilegible al unir: ${parte.name}", e)
+                } finally {
+                    extractor.release()
+                }
+            }
+            if (pista < 0) throw IOException("Ningún pedazo se pudo leer")
+            muxer.stop()
+        } finally {
+            muxer.release()
+        }
+    }
+
+    private fun duracion(pedazo: File): Duration? {
+        val lector = MediaMetadataRetriever()
+        return try {
+            lector.setDataSource(pedazo.path)
+            lector.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+                ?.takeIf { it > 0 }
+                ?.let(Duration::ofMillis)
+        } catch (_: Exception) {
+            null
+        } finally {
+            lector.release()
+        }
     }
 
     override fun borrar(ruta: String) {
         val grabacion = File(ruta)
         grabacion.delete()
-        grabacion.parentFile?.takeIf { it.parentFile == carpeta }?.delete()
+        val carpetaDeLaReunion = grabacion.parentFile ?: return
+        if (carpetaDeLaReunion.parentFile == carpeta) {
+            pedazos(carpetaDeLaReunion).forEach { it.delete() }
+            carpetaDeLaReunion.delete()
+        }
+    }
+
+    private fun pedazos(carpetaDeLaReunion: File): List<File> =
+        carpetaDeLaReunion.listFiles { f -> f.name.startsWith("parte-") && f.name.endsWith(".m4a") }
+            ?.sortedBy { it.name }
+            .orEmpty()
+
+    companion object {
+        private const val TAG = "Grabador"
+        private const val UNIDA = "grabacion.m4a"
+
+        /** Cada cuánto se cierra un pedazo. Es lo más que se pierde si la app se cierra de golpe. */
+        val DURACION_PEDAZO: Duration = Duration.ofMinutes(5)
+
+        /** Un cuadro AAC son 1024 muestras: a 44,1 kHz, unos 23 ms. */
+        private const val CUADRO_AAC_US = 1_024L * 1_000_000L / 44_100L
     }
 }

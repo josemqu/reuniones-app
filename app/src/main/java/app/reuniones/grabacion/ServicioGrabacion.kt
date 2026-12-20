@@ -25,6 +25,7 @@ import app.reuniones.reuniones.Reunion
 import app.reuniones.ui.formatoDuracion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -39,6 +40,7 @@ class ServicioGrabacion : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val reuniones by lazy { (application as ReunionesApp).reuniones }
     private var observarNotificacion: Job? = null
+    private var vigilarDuracion: Job? = null
     private val llamadas by lazy {
         DetectorDeLlamadas(
             this,
@@ -74,6 +76,7 @@ class ServicioGrabacion : Service() {
                 reuniones.iniciar()
                 llamadas.empezar()
                 actualizarNotificacion()
+                avisarSiSigueGrabando()
             } catch (e: Exception) {
                 Log.e(TAG, "No se pudo empezar la Grabación", e)
                 Toast.makeText(this@ServicioGrabacion, R.string.grabacion_no_empezo, Toast.LENGTH_LONG).show()
@@ -105,10 +108,41 @@ class ServicioGrabacion : Service() {
         }
     }
 
+    /** A las 3 horas de Grabación avisa una vez que sigue grabando. La Grabación no se corta. */
+    private fun avisarSiSigueGrabando() {
+        if (vigilarDuracion != null) return
+        vigilarDuracion = scope.launch {
+            while (!reuniones.hayQueAvisarQueSigueGrabando()) delay(30_000)
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(
+                NotificationChannel(CANAL_AVISOS, getString(R.string.canal_avisos), NotificationManager.IMPORTANCE_DEFAULT),
+            )
+            val abrir = PendingIntent.getActivity(
+                this@ServicioGrabacion,
+                0,
+                Intent(this@ServicioGrabacion, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+            val aviso = NotificationCompat.Builder(this@ServicioGrabacion, CANAL_AVISOS)
+                .setSmallIcon(R.drawable.ic_mic)
+                .setContentTitle(getString(R.string.aviso_sigue_grabando_titulo))
+                .setContentText(getString(R.string.aviso_sigue_grabando_texto))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(getString(R.string.aviso_sigue_grabando_texto)))
+                .setContentIntent(abrir)
+                .setAutoCancel(true)
+                .addAction(R.drawable.ic_stop, getString(R.string.terminar), accion(ACCION_TERMINAR, 1))
+                .build()
+            manager.notify(ID_AVISO, aviso)
+        }
+    }
+
     private fun detener() {
         llamadas.terminar()
         observarNotificacion?.cancel()
         observarNotificacion = null
+        vigilarDuracion?.cancel()
+        vigilarDuracion = null
+        getSystemService(NotificationManager::class.java).cancel(ID_AVISO)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -175,6 +209,8 @@ class ServicioGrabacion : Service() {
         private const val TAG = "ServicioGrabacion"
         private const val CANAL = "grabacion"
         private const val ID_NOTIFICACION = 1
+        private const val CANAL_AVISOS = "avisos"
+        private const val ID_AVISO = 2
         private const val ACCION_INICIAR = "app.reuniones.INICIAR"
         private const val ACCION_TERMINAR = "app.reuniones.TERMINAR"
         private const val ACCION_PAUSAR = "app.reuniones.PAUSAR"
