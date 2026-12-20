@@ -230,6 +230,20 @@ class Reuniones(
             Estadisticas.de(costo, transcripcion, nombres)
         }
 
+    /** Las Reuniones con lo que muestra la Lista (cuentas, Hablantes, Costo), de la más nueva a la más vieja. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun filas(): Flow<List<FilaDeLista>> = lista().flatMapLatest { todas ->
+        if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
+        combine(todas.map { reunion -> fila(reunion) }) { filas -> filas.toList() }
+    }
+
+    private fun fila(reunion: Reunion): Flow<FilaDeLista> = combine(
+        repositorio.observarResumen(reunion.id),
+        repositorio.observarTranscripcion(reunion.id),
+        repositorio.observarNombresHablantes(reunion.id),
+        repositorio.observarCosto(reunion.id),
+    ) { resumen, transcripcion, nombres, costo -> filaDeLista(reunion, resumen, transcripcion, nombres, costo) }
+
     /**
      * Marca como hecha (o abierta otra vez) la Tarea número [indice] del Resumen de la Reunión.
      * No hace nada si la Reunión no tiene Resumen o no tiene esa Tarea.

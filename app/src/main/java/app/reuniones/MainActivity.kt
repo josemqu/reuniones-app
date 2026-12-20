@@ -126,7 +126,8 @@ private fun AppReuniones(
     pausar: () -> Unit,
     reanudar: () -> Unit,
 ) {
-    val lista by remember { reuniones.lista() }.collectAsState(initial = emptyList())
+    val filas by remember { reuniones.filas() }.collectAsState(initial = emptyList())
+    val tareasAbiertas by remember { reuniones.tareasAbiertas() }.collectAsState(initial = emptyList())
     val enCurso by reuniones.enCurso.collectAsState()
     val porConfirmar by reuniones.porConfirmarDescarte.collectAsState()
     val pausadaPorLlamada by reuniones.pausadaPorLlamada.collectAsState()
@@ -137,7 +138,14 @@ private fun AppReuniones(
     var abierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
     var verPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
-    var faltantes by remember { mutableStateOf(ajustes.faltantes()) }
+    // El tiempo del chip rojo de la Lista, mientras haya una Grabación en curso.
+    var tiempoLista by remember { mutableStateOf(Duration.ZERO) }
+    LaunchedEffect(enCurso?.id) {
+        while (enCurso != null) {
+            tiempoLista = reuniones.tiempoGrabado()
+            delay(1000)
+        }
+    }
 
     val context = LocalContext.current
     var permisos by remember { mutableStateOf(estadoPermisos()) }
@@ -195,7 +203,7 @@ private fun AppReuniones(
         }
     }
     // Primer uso: sin Reuniones se muestra sola. Con Reuniones, solo cuando se toca Grabar sin permisos.
-    val mostrarPermisos = permisos.hayQueMostrarla && (lista.isEmpty() || verPermisos)
+    val mostrarPermisos = permisos.hayQueMostrarla && (filas.isEmpty() || verPermisos)
 
     when {
         enAjustes -> {
@@ -211,7 +219,7 @@ private fun AppReuniones(
                         scope.launch { reuniones.reintentarSiFaltabaLaClave(id) }
                     }
                 },
-                onCambio = { faltantes = ajustes.faltantes() },
+                onCambio = {},
             )
         }
         verGrabando && enCurso != null -> {
@@ -270,7 +278,7 @@ private fun AppReuniones(
             }
         }
         mostrarPermisos && enCurso == null -> {
-            BackHandler(enabled = lista.isNotEmpty()) { verPermisos = false }
+            BackHandler(enabled = filas.isNotEmpty()) { verPermisos = false }
             AntesDeGrabarScreen(
                 estado = permisos,
                 onMicrofono = { pedir(it, Manifest.permission.RECORD_AUDIO, pedirMicrofono::launch) },
@@ -278,11 +286,14 @@ private fun AppReuniones(
                 onClaves = { enAjustes = true },
                 onAjustes = { enAjustes = true },
                 onGrabar = grabar,
-                onVolver = if (lista.isNotEmpty()) ({ verPermisos = false }) else null,
+                onVolver = if (filas.isNotEmpty()) ({ verPermisos = false }) else null,
             )
         }
         else -> ListaScreen(
-            reuniones = lista,
+            filas = filas,
+            tareasAbiertas = tareasAbiertas,
+            tiempoGrabado = tiempoLista,
+            onMarcarTarea = { abierta -> scope.launch { reuniones.marcarTarea(abierta.reunion.id, abierta.indice, hecha = true) } },
             onAjustes = { enAjustes = true },
             onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
             onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },
