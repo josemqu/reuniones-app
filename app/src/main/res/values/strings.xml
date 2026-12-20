@@ -56,4 +56,30 @@
     <!-- Procesamiento -->
     <string name="canal_procesamiento">Procesamiento</string>
     <string name="notificacion_procesando">Procesando una Reunión</string>
+    <string name="estado_esperando_internet">Esperando internet</string>
+    <string name="estado_transcribiendo">Transcribiendo</string>
+    <string name="estado_resumiendo">Resumiendo</string>
+    <string name="estado_con_error">Con error</string>
+    <string name="reintentar">Reintentar</string>
+    <string name="error_transcribir">No se pudo transcribir</string>
+    <string name="error_falta_clave">Falta la clave de %1$s.</string>
+    <string name="error_clave_invalida">La clave de %1$s no es válida.</string>
+    <string name="error_limite">%1$s llegó al límite de uso de la cuenta.</string>
+    <string name="error_servidor">%1$s no respondió.</string>
+    <string name="error_sin_conexion">No se pudo conectar con %1$s.</string>
+    <string name="error_rechazado">%1$s no pudo leer la Grabación.</string>
+    <string name="error_sin_grabacion">La Reunión no tiene Grabación.</string>
+    <string name="error_revisar_clave">Revisá la clave de %1$s</string>
+    <string name="error_revisar_clave_texto">Pegá la clave en Ajustes y tocá Reintentar.</string>
+    <string name="error_reintentar_texto">La app ya probó varias veces. Al reintentar, sigue desde este paso.</string>
+    <string name="paso_grabacion_guardada">Grabación guardada</string>
+    <string name="paso_grabacion_guardada_texto">%1$s de audio</string>
+    <string name="paso_transcribiendo">Transcribiendo</string>
+    <string name="paso_transcribiendo_texto">Separando lo que dijo cada Hablante</string>
+    <string name="paso_esperando_internet">Esperando internet</string>
+    <string name="paso_esperando_internet_texto">La Transcripción empieza sola cuando haya conexión</string>
+    <string name="procesando_aviso">Podés cerrar la app. La Reunión se procesa igual.</string>
+    <string name="transcripcion_titulo">Transcripción</string>
+    <string name="transcripcion_vacia">No se detectó voz en la Grabación. La Transcripción quedó vacía.</string>
+    <string name="hablante">Hablante %1$d</string>
 </resources>

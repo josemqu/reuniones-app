@@ -46,7 +46,15 @@ import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.claves.Proveedor
 import app.reuniones.reuniones.Reunion
+import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.Garabato
+import app.reuniones.ui.detalleError
+import app.reuniones.ui.esDeClave
+import app.reuniones.ui.procesando
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.painterResource
 import app.reuniones.ui.theme.Pizarra
 import app.reuniones.ui.theme.ReunionesTheme
 
@@ -58,6 +66,7 @@ fun ListaScreen(
     onAjustes: () -> Unit = {},
     onGrabar: () -> Unit = {},
     onAbrir: (Reunion) -> Unit = {},
+    onReintentar: (Reunion) -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val colores = Pizarra.colores
@@ -97,7 +106,12 @@ fun ListaScreen(
         } else {
             LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 items(reuniones, key = { it.id }) { reunion ->
-                    FilaReunion(reunion, onClick = { onAbrir(reunion) })
+                    FilaReunion(
+                        reunion,
+                        onClick = { onAbrir(reunion) },
+                        onReintentar = { onReintentar(reunion) },
+                        onAjustes = onAjustes,
+                    )
                     HorizontalDivider(color = colores.divisor)
                 }
             }
@@ -106,34 +120,65 @@ fun ListaScreen(
 }
 
 @Composable
-private fun FilaReunion(reunion: Reunion, onClick: () -> Unit) {
+private fun FilaReunion(reunion: Reunion, onClick: () -> Unit, onReintentar: () -> Unit, onAjustes: () -> Unit) {
     val colores = Pizarra.colores
     val grabando = reunion.estado == EstadoReunion.GRABANDO
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                reunion.titulo ?: stringResource(R.string.reunion_sin_titulo),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                if (grabando) {
-                    stringResource(R.string.lista_meta_grabando, formatoHora(reunion.inicio))
-                } else {
-                    stringResource(R.string.lista_meta, formatoDia(reunion.inicio), formatoDuracion(reunion.duracion))
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = colores.tinta2,
-            )
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    reunion.titulo ?: stringResource(R.string.reunion_sin_titulo),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    if (grabando) {
+                        stringResource(R.string.lista_meta_grabando, formatoHora(reunion.inicio))
+                    } else {
+                        stringResource(R.string.lista_meta, formatoDia(reunion.inicio), formatoDuracion(reunion.duracion))
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.tinta2,
+                )
+                reunion.error?.let { error ->
+                    Text(
+                        detalleError(error),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colores.pendientes,
+                    )
+                }
+            }
+            if (grabando) {
+                Box(Modifier.size(10.dp).background(colores.grabando, CircleShape))
+            }
+            ChipEstado(reunion.estado, Modifier.padding(start = 12.dp))
         }
-        if (grabando) {
-            Box(Modifier.size(10.dp).background(colores.grabando, CircleShape))
+        if (reunion.estado == EstadoReunion.CON_ERROR) {
+            Row(Modifier.padding(start = 8.dp, bottom = 4.dp)) {
+                if (reunion.error?.esDeClave() == true) {
+                    TextButton(onClick = onAjustes, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.ir_a_ajustes), color = colores.tareas)
+                    }
+                }
+                TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, tint = colores.tareas)
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.reintentar), color = colores.tareas)
+                }
+            }
+        }
+        if (reunion.estado.procesando()) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp).height(4.dp),
+                color = colores.tinta,
+                trackColor = colores.divisor,
+                strokeCap = StrokeCap.Round,
+            )
         }
     }
 }
