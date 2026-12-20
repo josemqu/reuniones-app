@@ -12,7 +12,16 @@
     <string name="clave_elevenlabs">Clave de ElevenLabs (transcripción)</string>
     <string name="clave_anthropic">Clave de Anthropic (resumen)</string>
     <string name="clave_pegar">Pegar clave nueva</string>
-    <string name="clave_guardada">Guardada: %1$s</string>
+    <string name="clave_guardada">Guardada %1$s</string>
+    <string name="clave_guardada_aviso">Clave guardada</string>
+    <string name="clave_borrada_aviso">Clave borrada</string>
+    <string name="clave_no_se_guardo">No se pudo guardar la clave. Probá de nuevo.</string>
+    <string name="probar">Probar</string>
+    <string name="clave_probando">Probando la clave…</string>
+    <string name="clave_funciona">La clave funciona</string>
+    <string name="clave_no_es_valida">La clave no es válida</string>
+    <string name="clave_sin_conexion">Sin conexión</string>
+    <string name="clave_no_respondio">El servicio no respondió</string>
     <string name="clave_falta">Falta la clave</string>
     <string name="aviso_clave_falta_una">Falta la clave de %1$s. Sin ella no se puede procesar una Reunión.</string>
     <string name="aviso_claves_faltan">Faltan las claves de ElevenLabs y de Anthropic. Sin ellas no se puede procesar una Reunión.</string>

@@ -28,6 +28,9 @@ import app.reuniones.servicios.enviar
 import app.reuniones.servicios.tareasDesdeJson
 import okhttp3.RequestBody.Companion.toRequestBody
 
+/** Versión de la API de Anthropic que usa la app (también para probar la clave). */
+internal const val VERSION_API_ANTHROPIC = "2026-10-21"
+
 /**
  * Resumidor con Claude Sonnet: manda la Transcripción con el prompt y el esquema de salida
  * estructurada fijados en script-prueba/ (copiados en resources/resumen/).
@@ -109,7 +112,7 @@ class ResumidorClaude(
         const val SERVICIO = "Anthropic"
         const val MODELO = "claude-sonnet-5-5"
         const val MAX_TOKENS = 8000
-        const val VERSION_API = "2026-10-21"
+        const val VERSION_API = VERSION_API_ANTHROPIC
 
         val PROMPT: String by lazy { recurso("prompt.md") }
         val ESQUEMA: JsonObject by lazy { Json.parseToJsonElement(recurso("esquema.json")).jsonObject }
