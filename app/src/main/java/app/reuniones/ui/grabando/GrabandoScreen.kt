@@ -16,7 +16,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,16 +42,28 @@ import app.reuniones.ui.theme.Pizarra
 import app.reuniones.ui.theme.ReunionesTheme
 import java.time.Duration
 
-/** La Grabación en curso: cronómetro grande y botón Terminar. */
+/**
+ * La Grabación en curso: cronómetro grande y botones Pausar (o Seguir) y Terminar.
+ * [porLlamada]: la pausa fue por una llamada y sigue sola al cortar.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GrabandoScreen(tiempo: Duration, onTerminar: () -> Unit, onVolver: () -> Unit) {
+fun GrabandoScreen(
+    tiempo: Duration,
+    pausada: Boolean,
+    porLlamada: Boolean,
+    onPausar: () -> Unit,
+    onSeguir: () -> Unit,
+    onTerminar: () -> Unit,
+    onVolver: () -> Unit,
+) {
     val colores = Pizarra.colores
+    val estado = stringResource(if (pausada) R.string.pausada else R.string.grabando)
     Scaffold(
         containerColor = colores.fondo,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.grabando), style = MaterialTheme.typography.titleLarge) },
+                title = { Text(estado, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.volver))
@@ -69,16 +83,42 @@ fun GrabandoScreen(tiempo: Duration, onTerminar: () -> Unit, onVolver: () -> Uni
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(14.dp).background(colores.grabando, CircleShape))
+                    if (pausada) {
+                        Icon(
+                            painterResource(R.drawable.ic_pause_circle),
+                            contentDescription = null,
+                            tint = colores.tinta2,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    } else {
+                        Box(Modifier.size(14.dp).background(colores.grabando, CircleShape))
+                    }
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        stringResource(R.string.grabando),
+                        estado,
                         style = MaterialTheme.typography.labelLarge,
-                        color = colores.grabando,
+                        color = if (pausada) colores.tinta2 else colores.grabando,
                     )
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(formatoDuracion(tiempo), style = MaterialTheme.typography.displayLarge)
+                if (pausada && porLlamada) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painterResource(R.drawable.ic_call_end),
+                            contentDescription = null,
+                            tint = colores.tinta2,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            stringResource(R.string.pausada_por_llamada),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colores.tinta2,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(32.dp))
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(20.dp))
@@ -90,6 +130,21 @@ fun GrabandoScreen(tiempo: Duration, onTerminar: () -> Unit, onVolver: () -> Uni
                     )
                 }
             }
+            OutlinedButton(
+                onClick = if (pausada) onSeguir else onPausar,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, colores.divisor),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colores.tinta),
+            ) {
+                Icon(painterResource(if (pausada) R.drawable.ic_play else R.drawable.ic_pause), contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(if (pausada) R.string.seguir else R.string.pausar),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
             Button(
                 onClick = onTerminar,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -108,11 +163,17 @@ fun GrabandoScreen(tiempo: Duration, onTerminar: () -> Unit, onVolver: () -> Uni
 @Preview(name = "Claro", widthDp = 390, heightDp = 844)
 @Composable
 private fun GrabandoClaro() {
-    ReunionesTheme(oscuro = false) { GrabandoScreen(Duration.ofSeconds(2832), {}, {}) }
+    ReunionesTheme(oscuro = false) { GrabandoScreen(Duration.ofSeconds(2832), false, false, {}, {}, {}, {}) }
+}
+
+@Preview(name = "Pausada por llamada", widthDp = 390, heightDp = 844)
+@Composable
+private fun PausadaClaro() {
+    ReunionesTheme(oscuro = false) { GrabandoScreen(Duration.ofSeconds(2832), true, true, {}, {}, {}, {}) }
 }
 
 @Preview(name = "Oscuro", widthDp = 390, heightDp = 844)
 @Composable
 private fun GrabandoOscuro() {
-    ReunionesTheme(oscuro = true) { GrabandoScreen(Duration.ofSeconds(2832), {}, {}) }
+    ReunionesTheme(oscuro = true) { GrabandoScreen(Duration.ofSeconds(2832), false, false, {}, {}, {}, {}) }
 }

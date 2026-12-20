@@ -21,6 +21,8 @@ class GrabadorFalso : Grabador {
     var grabandoReunion: Long? = null
         private set
     val borradas = mutableListOf<String>()
+    var pausado = false
+        private set
     var fallarAlIniciar = false
 
     override fun iniciar(reunionId: Long) {
@@ -32,6 +34,16 @@ class GrabadorFalso : Grabador {
         val id = checkNotNull(grabandoReunion) { "No hay Grabación en curso" }
         grabandoReunion = null
         return "grabaciones/$id/grabacion.m4a"
+    }
+
+    override fun pausar() {
+        checkNotNull(grabandoReunion) { "No hay Grabación en curso" }
+        pausado = true
+    }
+
+    override fun reanudar() {
+        checkNotNull(grabandoReunion) { "No hay Grabación en curso" }
+        pausado = false
     }
 
     override fun borrar(ruta: String) {
