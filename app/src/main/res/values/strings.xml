@@ -120,6 +120,8 @@
     <string name="paso_esperando_internet_texto">La Transcripción empieza sola cuando haya conexión</string>
     <string name="procesando_aviso">Podés cerrar la app. La Reunión se procesa igual.</string>
     <string name="transcripcion_titulo">Transcripción</string>
+    <string name="pestana_resumen">Resumen</string>
+    <string name="volver_al_audio">Volver al audio</string>
     <string name="estadisticas_titulo">Estadísticas</string>
     <string name="estadisticas_plegadas">Plegadas</string>
     <string name="estadisticas_abiertas">Abiertas</string>
