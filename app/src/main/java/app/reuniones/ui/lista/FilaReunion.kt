@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.reuniones.R
 import app.reuniones.reuniones.CuentasDelResumen
 import app.reuniones.reuniones.EstadoReunion
@@ -61,7 +62,10 @@ internal fun FilaReunion(
     val pausada = reunion.estado == EstadoReunion.PAUSADA
     val hora = formatoHora(reunion.inicio)
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 72.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 12.dp),
+        ) {
             // Arriba: título y metadatos a la izquierda, el chip de estado a la derecha. Lo demás usa todo el ancho.
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -96,7 +100,7 @@ internal fun FilaReunion(
         }
         if (reunion.estado == EstadoReunion.CON_ERROR) {
             val error = reunion.error
-            Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (error != null) {
                     Text(
                         detalleError(error),
@@ -160,11 +164,25 @@ private fun Cuentas(cuentas: CuentasDelResumen) {
         Triple(cuentas.tareas, colores.tareas, R.plurals.cuenta_tareas),
         Triple(cuentas.pendientes, colores.pendientes, R.plurals.cuenta_pendientes),
     ).filter { it.first > 0 }
-    FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        partes.forEach { (cantidad, color, plural) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Una sola línea: si no entra, la última cuenta se corta con puntos suspensivos.
+    val estilo = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        partes.forEachIndexed { i, (cantidad, color, plural) ->
+            val ultima = i == partes.lastIndex
+            Row(
+                if (ultima) Modifier.weight(1f, fill = false) else Modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
                 Box(Modifier.size(14.dp, 5.dp).background(color, RoundedCornerShape(3.dp)))
-                Text(pluralStringResource(plural, cantidad, cantidad), style = MaterialTheme.typography.labelSmall, color = colores.tinta2)
+                Text(
+                    pluralStringResource(plural, cantidad, cantidad),
+                    style = estilo,
+                    color = colores.tinta2,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
