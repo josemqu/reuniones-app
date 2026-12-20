@@ -2,6 +2,9 @@ package app.reuniones.reuniones
 
 import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -180,39 +183,62 @@ class Reuniones(
      * Hace los pasos del procesamiento que faltan. Cada paso guarda su resultado,
      * así un reintento no repite lo que ya salió bien.
      *
-     * [intento] cuenta desde 0 los intentos automáticos. Un fallo pasajero deja la Reunión
-     * esperando y pide reintentar; después de [INTENTOS_AUTOMATICOS] queda con error.
+     * Un fallo pasajero deja la Reunión esperando y pide reintentar (ver [trasFallo]).
      */
-    suspend fun procesar(id: Long, intento: Int = 0): ResultadoProcesamiento {
+    suspend fun procesar(id: Long): ResultadoProcesamiento {
         val reunion = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
         if (reunion.estado !in PROCESABLES) return ResultadoProcesamiento.TERMINADO
         for (paso in pasos) {
             val actual = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
             if (paso.hecho(actual)) continue
             actualizar(id) { copy(estado = paso.estado, error = null) }
-            try {
+            val fallo = try {
                 paso.hacer(actual)
-            } catch (fallo: FalloDeServicio) {
-                return if (fallo.tipo.reintentable && intento + 1 < INTENTOS_AUTOMATICOS) {
-                    actualizar(id) { copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO) }
-                    ResultadoProcesamiento.REINTENTAR_MAS_TARDE
-                } else {
-                    actualizar(id) {
-                        copy(estado = EstadoReunion.CON_ERROR, error = ErrorProcesamiento(paso.nombre, fallo.tipo))
-                    }
-                    ResultadoProcesamiento.TERMINADO
+                null
+            } catch (e: CancellationException) {
+                // Android cortó el trabajo (sin internet, sin batería) o se borró la Reunión.
+                // No queda "transcribiendo" ni "resumiendo": vuelve a esperar.
+                withContext(NonCancellable) {
+                    actualizar(id) { if (estado == paso.estado) copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO) else this }
                 }
+                throw e
+            } catch (e: FalloDeServicio) {
+                e
+            } catch (e: Exception) {
+                // Un error que el adaptador no esperaba: se trata como un fallo pasajero del servicio.
+                FalloDeServicio(TipoFallo.SERVIDOR, "Error inesperado en ${paso.nombre}", e)
+            }
+            if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo)
+            // Cada paso que sale bien empieza la cuenta de intentos de nuevo.
+            actualizar(id) { copy(fallosSeguidos = 0) }
+        }
+        actualizar(id) { copy(estado = EstadoReunion.LISTA, error = null, fallosSeguidos = 0) }
+        return ResultadoProcesamiento.TERMINADO
+    }
+
+    /**
+     * Sin internet, la Reunión espera y se reintenta sin límite: no cuenta como intento.
+     * Un fallo pasajero del servicio cuenta; al llegar a [INTENTOS_AUTOMATICOS], queda con error.
+     */
+    private suspend fun trasFallo(id: Long, paso: PasoProcesamiento, tipo: TipoFallo): ResultadoProcesamiento {
+        var resultado = ResultadoProcesamiento.TERMINADO
+        actualizar(id) {
+            val fallos = if (tipo == TipoFallo.SIN_CONEXION) fallosSeguidos else fallosSeguidos + 1
+            if (tipo.reintentable && fallos < INTENTOS_AUTOMATICOS) {
+                resultado = ResultadoProcesamiento.REINTENTAR_MAS_TARDE
+                copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, fallosSeguidos = fallos)
+            } else {
+                copy(estado = EstadoReunion.CON_ERROR, error = ErrorProcesamiento(paso, tipo), fallosSeguidos = 0)
             }
         }
-        actualizar(id) { copy(estado = EstadoReunion.LISTA, error = null) }
-        return ResultadoProcesamiento.TERMINADO
+        return resultado
     }
 
     /** El botón Reintentar: borra el error y vuelve a procesar desde el paso que falló. */
     suspend fun reintentar(id: Long): Unit = mutex.withLock {
         val reunion = repositorio.buscar(id) ?: return
         if (reunion.estado != EstadoReunion.CON_ERROR) return
-        repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null))
+        repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
         cola.programar(id, deNuevo = true)
     }
 
@@ -351,7 +377,10 @@ class Reuniones(
     val enCurso: StateFlow<Reunion?> = _enCurso.asStateFlow()
 
     companion object {
-        /** Cuántas veces se intenta solo un paso que falla por algo pasajero, antes de mostrar el error. */
+        /**
+         * Cuántas veces seguidas puede fallar el servicio (límite, servidor) antes de mostrar el error.
+         * La falta de internet no cuenta.
+         */
         const val INTENTOS_AUTOMATICOS = 5
 
         /** A este tiempo de Grabación la app avisa que sigue grabando, por si se olvidó de terminarla. */

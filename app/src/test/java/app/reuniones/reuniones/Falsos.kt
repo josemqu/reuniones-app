@@ -20,6 +20,9 @@ class RelojFalso(private var instante: Instant) : Reloj {
 class TranscriptorFalso : Transcriptor {
     var segmentos: List<Segmento> = listOf(Segmento(1, Duration.ZERO, Duration.ofSeconds(4), "Bueno, arranquemos."))
     var falla: TipoFallo? = null
+
+    /** Una excepción que no es un FalloDeServicio, como un error que el adaptador no esperaba. */
+    var excepcion: Exception? = null
     val transcritas = mutableListOf<String>()
 
     /** Se llama mientras "transcribe", para mirar cómo se ve la Reunión en ese momento. */
@@ -29,6 +32,7 @@ class TranscriptorFalso : Transcriptor {
         transcritas += rutaGrabacion
         durante()
         falla?.let { throw FalloDeServicio(it, "falla de prueba") }
+        excepcion?.let { throw it }
         return segmentos
     }
 }

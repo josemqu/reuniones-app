@@ -44,12 +44,7 @@ class RepositorioRoom(
 
     override suspend fun buscar(id: Long): Reunion? = dao.buscar(id)?.aReunion()
 
-    override suspend fun borrar(id: Long) {
-        transcripciones.borrar(id)
-        resumenes.borrar(id)
-        hablantes.borrarTodos(id)
-        dao.borrar(id)
-    }
+    override suspend fun borrar(id: Long) = dao.borrarConTodo(id)
 
     override fun observarTranscripcion(reunionId: Long): Flow<List<Segmento>?> =
         transcripciones.observar(reunionId).map { it?.aSegmentos() }
@@ -143,6 +138,7 @@ private fun ReunionEntidad.aReunion() = Reunion(
     } else {
         null
     },
+    fallosSeguidos = fallosSeguidos,
 )
 
 private fun Reunion.aEntidad() = ReunionEntidad(
@@ -154,4 +150,5 @@ private fun Reunion.aEntidad() = ReunionEntidad(
     rutaGrabacion = rutaGrabacion,
     errorPaso = error?.paso?.name,
     errorTipo = error?.tipo?.name,
+    fallosSeguidos = fallosSeguidos,
 )

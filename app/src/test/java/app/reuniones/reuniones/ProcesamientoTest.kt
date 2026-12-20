@@ -104,7 +104,7 @@ class ProcesamientoTest {
         val reunion = grabada()
         transcriptor.falla = TipoFallo.SERVIDOR
 
-        val resultado = reuniones.procesar(reunion.id, intento = 0)
+        val resultado = reuniones.procesar(reunion.id)
 
         assertEquals(ResultadoProcesamiento.REINTENTAR_MAS_TARDE, resultado)
         val ahora = reuniones.reunion(reunion.id).first()!!
@@ -117,7 +117,9 @@ class ProcesamientoTest {
         val reunion = grabada()
         transcriptor.falla = TipoFallo.SERVIDOR
 
-        val resultado = reuniones.procesar(reunion.id, intento = Reuniones.INTENTOS_AUTOMATICOS - 1)
+        repeat(Reuniones.INTENTOS_AUTOMATICOS - 1) { reuniones.procesar(reunion.id) }
+
+        val resultado = reuniones.procesar(reunion.id)
 
         assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
         val ahora = reuniones.reunion(reunion.id).first()!!
@@ -130,7 +132,7 @@ class ProcesamientoTest {
         val reunion = grabada()
         transcriptor.falla = TipoFallo.CLAVE_INVALIDA
 
-        val resultado = reuniones.procesar(reunion.id, intento = 0)
+        val resultado = reuniones.procesar(reunion.id)
 
         assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
         val ahora = reuniones.reunion(reunion.id).first()!!
@@ -264,7 +266,7 @@ class ProcesamientoTest {
         val reunion = grabada()
         resumidor.falla = TipoFallo.CLAVE_INVALIDA
 
-        val resultado = reuniones.procesar(reunion.id, intento = 0)
+        val resultado = reuniones.procesar(reunion.id)
 
         assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
         val ahora = reuniones.reunion(reunion.id).first()!!
@@ -278,7 +280,7 @@ class ProcesamientoTest {
         val reunion = grabada()
         resumidor.falla = TipoFallo.LIMITE_DE_USO
 
-        val resultado = reuniones.procesar(reunion.id, intento = 0)
+        val resultado = reuniones.procesar(reunion.id)
 
         assertEquals(ResultadoProcesamiento.REINTENTAR_MAS_TARDE, resultado)
         assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, estado(reunion.id))
@@ -337,7 +339,7 @@ class ProcesamientoTest {
         reuniones.procesar(reunion.id)
         transcriptor.falla = null
 
-        reuniones.procesar(reunion.id, intento = 1)
+        reuniones.procesar(reunion.id)
 
         assertEquals(1, grabador.unidas.size)
         assertEquals(EstadoReunion.LISTA, estado(reunion.id))
