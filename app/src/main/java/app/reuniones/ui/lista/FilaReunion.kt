@@ -86,8 +86,14 @@ internal fun FilaReunion(
                 if (fila.sinVoz) {
                     Text(stringResource(R.string.lista_sin_voz), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
                 }
-                if (fila.hablantes.isNotEmpty() || fila.costoDolares != null) {
-                    Hablantes(fila.hablantes, fila.costoDolares)
+                if (fila.hablantes.isNotEmpty()) Hablantes(fila.hablantes)
+                // El Costo va en su propia línea: al final de la fila de Hablantes se perdía cuando no había lugar.
+                fila.costoDolares?.let { dolares ->
+                    Text(
+                        stringResource(R.string.lista_costo, formatoDolares(dolares)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colores.tinta2,
+                    )
                 }
             }
             if (grabando) {
@@ -172,28 +178,19 @@ private fun Cuentas(cuentas: CuentasDelResumen) {
     }
 }
 
-/** Imanes de los Hablantes, cuántos son y el Costo (oculto si no hay). */
+/** Imanes de los Hablantes y cuántos son. */
 @Composable
-private fun Hablantes(hablantes: List<HablanteDeFila>, costo: Double?) {
+private fun Hablantes(hablantes: List<HablanteDeFila>) {
     val colores = Pizarra.colores
     Row(verticalAlignment = Alignment.CenterVertically) {
         hablantes.take(4).forEachIndexed { i, hablante ->
             ImanDeNumero(hablante.numero, hablante.nombre.firstOrNull()?.uppercase().orEmpty(), Modifier.padding(end = 4.dp))
         }
-        if (hablantes.isNotEmpty()) {
-            Text(
-                pluralStringResource(R.plurals.cuenta_hablantes, hablantes.size, hablantes.size),
-                style = MaterialTheme.typography.labelMedium,
-                color = colores.tinta2,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
-        if (costo != null) {
-            Text(
-                (if (hablantes.isNotEmpty()) " · " else "") + formatoDolares(costo),
-                style = MaterialTheme.typography.labelMedium,
-                color = colores.tinta2,
-            )
-        }
+        Text(
+            pluralStringResource(R.plurals.cuenta_hablantes, hablantes.size, hablantes.size),
+            style = MaterialTheme.typography.labelMedium,
+            color = colores.tinta2,
+            modifier = Modifier.padding(start = 4.dp),
+        )
     }
 }

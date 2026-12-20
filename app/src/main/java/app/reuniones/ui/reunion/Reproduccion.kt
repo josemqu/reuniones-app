@@ -52,6 +52,17 @@ class Reproduccion : ViewModel() {
         sonando = !sonando
     }
 
+    /** Lleva el audio a [ms] y lo hace sonar desde ahí: si estaba en pausa, arranca; si ya sonaba, sigue. */
+    fun sonarDesde(ms: Int) {
+        val reproductor = reproductor ?: return
+        posicion = ms
+        reproductor.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST)
+        if (!sonando) {
+            reproductor.start()
+            sonando = true
+        }
+    }
+
     fun ir(ms: Int) {
         posicion = ms
         reproductor?.seekTo(ms)
