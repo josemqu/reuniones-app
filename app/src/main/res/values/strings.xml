@@ -4,30 +4,44 @@
     <string name="lista_titulo">Reuniones</string>
     <string name="ajustes">Ajustes</string>
     <string name="grabar">Grabar</string>
+    <string name="cargar_audio">Cargar audio</string>
+    <string name="cargar_audio_error">No se pudo leer el audio. Probá con otro archivo.</string>
+    <string name="error_audio_muy_grande_texto">Reintentar no sirve. Podés borrar la Reunión y cargar un audio más chico.</string>
     <string name="lista_vacia_titulo">Todavía no hay Reuniones</string>
     <string name="lista_vacia_texto">Tocá Grabar cuando empiece una reunión. Podés dejar el teléfono en la mesa con la pantalla apagada.</string>
     <string name="volver">Volver</string>
     <string name="guardar">Guardar</string>
-    <string name="ajustes_claves_texto">Pegá las claves de los dos servicios. Quedan guardadas cifradas en este teléfono.</string>
-    <string name="clave_elevenlabs">Clave de ElevenLabs (transcripción)</string>
-    <string name="clave_anthropic">Clave de Anthropic (resumen)</string>
-    <string name="clave_pegar">Pegar clave nueva</string>
-    <string name="clave_guardada">Guardada %1$s</string>
+    <string name="ajustes_claves_texto">Las claves quedan cifradas en este teléfono. No se mandan a ningún otro lado.</string>
+    <string name="ajustes_claves">Claves</string>
+    <string name="ajustes_apariencia">Apariencia</string>
+    <string name="ajustes_acerca">Acerca de</string>
+    <string name="grupo_abierto">Abierto</string>
+    <string name="grupo_plegado">Plegado</string>
+    <plurals name="grupo_cantidad"><item quantity="one">%1$d Reunión</item><item quantity="other">%1$d Reuniones</item></plurals>
+    <string name="ajustes_estadisticas_texto">Lo que se gastó en cada servicio, sumando todas las Reuniones.</string>
+    <plurals name="ajustes_estadisticas_sin_datos"><item quantity="one">%1$d Reunión no tiene datos de costo y no suma.</item><item quantity="other">%1$d Reuniones no tienen datos de costo y no suman.</item></plurals>
+    <string name="ajustes_version">Versión</string>
+    <string name="tema_sistema">Sistema</string>
+    <string name="tema_claro">Claro</string>
+    <string name="tema_oscuro">Oscuro</string>
+    <string name="clave_campo_vacio">Pegá tu clave acá</string>
+    <string name="clave_pegar_boton">Pegar</string>
+    <string name="clave_cambiar_boton">Cambiar</string>
+    <string name="clave_portapapeles_vacio">No hay nada copiado. Copiá la clave y tocá Pegar.</string>
+    <string name="clave_falta_transcripcion">Falta la clave. Sin ella no se hace la Transcripción.</string>
+    <string name="clave_falta_resumen">Falta la clave. Sin ella no se hace el Resumen.</string>
+    <string name="clave_guardada_estado">Guardada</string>
+    <string name="clave_elevenlabs">ElevenLabs (Transcripción)</string>
+    <string name="clave_anthropic">Anthropic (Resumen)</string>
     <string name="clave_guardada_aviso">Clave guardada</string>
-    <string name="clave_borrada_aviso">Clave borrada</string>
     <string name="clave_no_se_guardo">No se pudo guardar la clave. Probá de nuevo.</string>
-    <string name="probar">Probar</string>
     <string name="clave_probando">Probando la clave…</string>
     <string name="clave_funciona">La clave funciona</string>
     <string name="clave_no_es_valida">La clave no es válida</string>
     <string name="clave_sin_conexion">Sin conexión</string>
     <string name="clave_no_respondio">El servicio no respondió</string>
-    <string name="clave_falta">Falta la clave</string>
-    <string name="aviso_clave_falta_una">Falta la clave de %1$s. Sin ella no se puede procesar una Reunión.</string>
-    <string name="aviso_claves_faltan">Faltan las claves de ElevenLabs y de Anthropic. Sin ellas no se puede procesar una Reunión.</string>
     <string name="ir_a_ajustes">Ir a Ajustes</string>
     <string name="reunion_sin_titulo">Reunión sin título</string>
-    <string name="lista_meta">%1$s · %2$s</string>
     <string name="lista_meta_grabando">%1$s · grabando</string>
     <string name="lista_meta_pausada">%1$s · en pausa</string>
 
@@ -38,6 +52,9 @@
     <string name="notificacion_grabando_texto">Podés apagar la pantalla.</string>
     <string name="canal_grabacion">Grabación</string>
     <string name="pausada">Pausada</string>
+    <string name="guardado_hace">Guardado hace %1$s</string>
+    <string name="guardado_cada_pedazo">Se guarda cada 5 minutos</string>
+    <string name="notificacion_grabando_titulo">Grabando · %1$s</string>
     <string name="seguir">Seguir</string>
     <string name="pausada_por_llamada">Se pausó por una llamada. Sigue sola al cortar.</string>
     <string name="notificacion_pausada_titulo">Pausada · %1$s</string>
@@ -50,10 +67,14 @@
     <string name="permiso_microfono">Micrófono</string>
     <string name="permiso_microfono_para">Para grabar la Reunión.</string>
     <string name="permiso_notificaciones">Notificaciones</string>
-    <string name="permiso_notificaciones_para">Para ver que la Grabación sigue y terminarla sin abrir la app.</string>
+    <string name="permiso_notificaciones_para">Para ver la Grabación y pausarla sin abrir la app.</string>
+    <string name="permiso_microfono_bloqueado">Está negado. Dale permiso en los ajustes del teléfono.</string>
+    <string name="permiso_notificaciones_bloqueado">Están negadas. Dale permiso en los ajustes del teléfono.</string>
+    <string name="abrir_ajustes_del_telefono">Abrir ajustes</string>
+    <string name="permiso_claves">Claves</string>
+    <string name="permiso_claves_para">ElevenLabs y Anthropic. Podés grabar sin ellas: la Reunión se procesa cuando las pegues.</string>
+    <string name="permiso_dado">Permiso dado</string>
     <string name="permitir">Permitir</string>
-    <string name="ahora_no">Ahora no</string>
-    <string name="permiso_microfono_negado">Sin el micrófono no se puede grabar. Podés darle permiso desde los ajustes del teléfono.</string>
 
     <!-- Descartar -->
     <string name="descartar_titulo">¿Descartás la Grabación?</string>
@@ -64,6 +85,7 @@
     <!-- Reunión -->
     <string name="reunion_meta">%1$s · %2$s · %3$s</string>
     <string name="reunion_sin_procesar">La Transcripción y el Resumen todavía no están.</string>
+    <string name="grabacion_borrada_aviso">La Grabación se borró. El Resumen y la Transcripción siguen acá.</string>
     <string name="reproducir">Reproducir</string>
     <string name="pausar">Pausar</string>
     <string name="reproductor_tiempo">%1$s / %2$s</string>
@@ -105,6 +127,7 @@
     <string name="error_sin_conexion">No se pudo conectar con %1$s.</string>
     <string name="error_rechazado">%1$s no pudo leer la Grabación.</string>
     <string name="error_sin_grabacion">La Reunión no tiene Grabación.</string>
+    <string name="error_audio_muy_grande">El audio pesa más de 3 GB, lo máximo que acepta %1$s.</string>
     <string name="error_revisar_clave">Revisá la clave de %1$s</string>
     <string name="error_revisar_clave_texto">Pegá la clave en Ajustes y tocá Reintentar.</string>
     <string name="error_reintentar_texto">La app ya probó varias veces. Al reintentar, sigue desde este paso.</string>
@@ -114,12 +137,33 @@
     <string name="paso_transcribiendo_texto">Separando lo que dijo cada Hablante</string>
     <string name="paso_esperando_internet">Esperando internet</string>
     <string name="paso_esperando_internet_texto">La Transcripción empieza sola cuando haya conexión</string>
-    <string name="procesando_aviso">Podés cerrar la app. La Reunión se procesa igual.</string>
+    <string name="procesando_aviso">Podés cerrar la app. La Reunión se procesa igual y te avisamos cuando esté lista.</string>
+    <string name="paso_transcripcion_lista">Transcripción lista</string>
+    <string name="paso_resumen_listo">Resumen listo</string>
+    <string name="un_hablante">1 Hablante</string>
+    <string name="n_hablantes">%1$d Hablantes</string>
+    <string name="error_falta_clave_texto">Pegá la clave en Ajustes. Al volver, la Reunión sigue sola.</string>
     <string name="transcripcion_titulo">Transcripción</string>
+    <string name="pestana_resumen">Resumen</string>
+    <string name="volver_al_audio">Volver al audio</string>
+    <string name="lista_costo">Costo: %1$s</string>
+    <string name="escuchar_desde_aqui">Escuchar desde acá</string>
+    <string name="estadisticas_titulo">Estadísticas</string>
+    <string name="estadisticas_plegadas">Plegadas</string>
+    <string name="estadisticas_abiertas">Abiertas</string>
+    <string name="estadisticas_elevenlabs">ElevenLabs · Transcripción</string>
+    <string name="estadisticas_minutos">%1$s min de audio enviados</string>
+    <string name="estadisticas_claude">Claude · Resumen</string>
+    <string name="estadisticas_tokens">%1$s tokens de entrada · %2$s de salida</string>
+    <string name="estadisticas_total">Total estimado</string>
+    <string name="estadisticas_hablantes">Tiempo hablado por Hablante</string>
+    <string name="estadisticas_porcentaje">%1$s %%</string>
+    <string name="estadisticas_sin_datos">Sin datos</string>
+    <string name="estadisticas_dolares">≈ %1$s</string>
+    <string name="estadisticas_nota">Los dólares son estimados, con los precios de %1$s. Suman todos los intentos, también los reintentos.</string>
     <string name="transcripcion_vacia">No se detectó voz en la Grabación. La Transcripción quedó vacía.</string>
     <string name="hablante">Hablante %1$d</string>
     <string name="ponerle_nombre">Ponerle nombre</string>
-    <string name="cambiar_nombre">Cambiar nombre</string>
     <string name="nombre_etiqueta">Nombre</string>
     <string name="hablante_dice">%1$s dice «%2$s».</string>
     <plurals name="hablante_dice_y_mas">
@@ -131,7 +175,6 @@
     <string name="titulo_etiqueta">Título</string>
     <string name="paso_resumiendo">Resumiendo</string>
     <string name="paso_resumiendo_texto">Temas, Decisiones, Tareas y Pendientes</string>
-    <string name="paso_transcripcion_guardada">Transcripción guardada</string>
     <string name="paso_esperando_internet_resumen">El Resumen empieza solo cuando haya conexión</string>
     <string name="error_reintentar_resumen_texto">La Transcripción ya está guardada. Al reintentar, solo se hace el Resumen.</string>
     <string name="error_rechazado_resumen">%1$s no pudo hacer el Resumen.</string>
@@ -142,4 +185,22 @@
     <string name="resumen_pendientes">Pendientes</string>
     <string name="resumen_temas">Temas</string>
     <string name="resumen_parte_vacia">No hay %1$s en esta Reunión.</string>
+    <string name="lista_buscar">Buscar en títulos y Resúmenes</string>
+    <string name="lista_buscar_borrar">Borrar la búsqueda</string>
+    <string name="lista_sin_resultados">No hay Reuniones con «%1$s».</string>
+    <string name="tareas_abiertas">Tareas abiertas · %1$d</string>
+    <string name="tareas_ver_todas">Ver las %1$d Tareas</string>
+    <string name="tareas_ver_menos">Ver menos</string>
+    <string name="tarea_marcar_hecha">Marcar como hecha: %1$s</string>
+    <string name="grupo_hoy">Hoy</string>
+    <string name="grupo_esta_semana">Esta semana</string>
+    <string name="grupo_antes">Antes</string>
+    <string name="lista_meta_hora">%1$s · %2$s</string>
+    <string name="lista_meta_cargada">%1$s · %2$s · cargada</string>
+    <string name="lista_sin_voz">Sin Resumen: no se detectó voz.</string>
+    <plurals name="cuenta_temas"><item quantity="one">%1$d Tema</item><item quantity="other">%1$d Temas</item></plurals>
+    <plurals name="cuenta_decisiones"><item quantity="one">%1$d Decisión</item><item quantity="other">%1$d Decisiones</item></plurals>
+    <plurals name="cuenta_tareas"><item quantity="one">%1$d Tarea</item><item quantity="other">%1$d Tareas</item></plurals>
+    <plurals name="cuenta_pendientes"><item quantity="one">%1$d Pendiente</item><item quantity="other">%1$d Pendientes</item></plurals>
+    <plurals name="cuenta_hablantes"><item quantity="one">%1$d Hablante</item><item quantity="other">%1$d Hablantes</item></plurals>
 </resources>

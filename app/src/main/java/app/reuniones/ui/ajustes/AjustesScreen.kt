@@ -1,5 +1,24 @@
 package app.reuniones.ui.ajustes
 
+import android.content.ClipboardManager
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import app.reuniones.reuniones.EstadisticasGlobales
+import app.reuniones.reuniones.Precios
+import app.reuniones.reuniones.Tema
+import app.reuniones.ui.reunion.CostosPorServicio
+import androidx.compose.ui.res.pluralStringResource
+import app.reuniones.ui.Trazo
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,6 +79,9 @@ import app.reuniones.ui.theme.Pizarra
 @Composable
 fun AjustesScreen(
     ajustes: Ajustes,
+    estadisticas: EstadisticasGlobales,
+    tema: Tema,
+    onTema: (Tema) -> Unit,
     onVolver: () -> Unit,
     onCambio: () -> Unit,
     probador: ProbadorDeClaves = remember { ProbadorDeClaves() },
@@ -86,12 +108,16 @@ fun AjustesScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
+            Seccion(stringResource(R.string.ajustes_apariencia))
+            SelectorDeTema(tema, onTema)
+            Spacer(Modifier.height(32.dp))
+            Seccion(stringResource(R.string.ajustes_claves))
             Text(
                 stringResource(R.string.ajustes_claves_texto),
                 style = MaterialTheme.typography.bodyLarge,
                 color = colores.tinta2,
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
             CampoClave(
                 titulo = stringResource(R.string.clave_elevenlabs),
                 proveedor = Proveedor.ELEVENLABS,
@@ -100,7 +126,7 @@ fun AjustesScreen(
                 snackbar = snackbar,
                 onCambio = onCambio,
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
             CampoClave(
                 titulo = stringResource(R.string.clave_anthropic),
                 proveedor = Proveedor.ANTHROPIC,
@@ -109,13 +135,111 @@ fun AjustesScreen(
                 snackbar = snackbar,
                 onCambio = onCambio,
             )
+            Spacer(Modifier.height(32.dp))
+            SeccionEstadisticasGlobales(estadisticas)
+            Spacer(Modifier.height(32.dp))
+            Seccion(stringResource(R.string.ajustes_acerca))
+            Text(stringResource(R.string.ajustes_version), style = MaterialTheme.typography.titleMedium, color = colores.tinta)
+            Text(versionDeLaApp(), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-/** Lo que se muestra debajo de los botones de una clave. */
+@Composable
+private fun versionDeLaApp(): String {
+    val contexto = LocalContext.current
+    return remember {
+        val info = contexto.packageManager.getPackageInfo(contexto.packageName, 0)
+        val debug = contexto.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        info.versionName.orEmpty() + if (debug) " (debug)" else ""
+    }
+}
+
+/**
+ * Lo que se gastó en ElevenLabs y en Claude sumando todas las Reuniones, con las mismas filas
+ * que las estadísticas de una Reunión. Las Reuniones sin datos de Costo no suman: una nota lo dice.
+ */
+@Composable
+private fun SeccionEstadisticasGlobales(estadisticas: EstadisticasGlobales) {
+    val colores = Pizarra.colores
+    Seccion(stringResource(R.string.estadisticas_titulo))
+    Text(
+        stringResource(R.string.ajustes_estadisticas_texto),
+        style = MaterialTheme.typography.bodyLarge,
+        color = colores.tinta2,
+    )
+    Spacer(Modifier.height(4.dp))
+    CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
+    if (estadisticas.reunionesSinDatos > 0) {
+        Text(
+            pluralStringResource(R.plurals.ajustes_estadisticas_sin_datos, estadisticas.reunionesSinDatos, estadisticas.reunionesSinDatos),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colores.tinta2,
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+    Text(
+        stringResource(R.string.estadisticas_nota, Precios.REVISADOS),
+        style = MaterialTheme.typography.bodyMedium,
+        color = colores.tinta2,
+    )
+}
+
+/** Título de sección con su trazo, como en el diseño. */
+@Composable
+private fun Seccion(titulo: String) {
+    val colores = Pizarra.colores
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
+        Trazo(colores.tinta)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            titulo.uppercase(),
+            style = MaterialTheme.typography.titleSmall,
+            color = colores.tinta,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+}
+
+/** Tres botones en fila: Sistema, Claro, Oscuro. El activo va relleno de tinta. El cambio es al instante. */
+@Composable
+private fun SelectorDeTema(tema: Tema, onTema: (Tema) -> Unit) {
+    val colores = Pizarra.colores
+    val opciones = listOf(
+        Triple(Tema.SISTEMA, R.drawable.ic_brightness_auto, R.string.tema_sistema),
+        Triple(Tema.CLARO, R.drawable.ic_light_mode, R.string.tema_claro),
+        Triple(Tema.OSCURO, R.drawable.ic_dark_mode, R.string.tema_oscuro),
+    )
+    Row(
+        Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        opciones.forEach { (valor, icono, nombre) ->
+            val activo = tema == valor
+            val fondo = if (activo) colores.tinta else colores.riel
+            val contenido = if (activo) colores.fondo else colores.tinta
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(fondo)
+                    .selectable(selected = activo, role = Role.RadioButton, onClick = { onTema(valor) })
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(icono), contentDescription = null, tint = contenido, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(nombre), style = MaterialTheme.typography.labelMedium, color = contenido)
+            }
+        }
+    }
+}
+
+/** Lo que se muestra debajo del campo de una clave. */
 private sealed interface Aviso {
     data object NoSeGuardo : Aviso
+    data object PortapapelesVacio : Aviso
     data object Probando : Aviso
     data class Prueba(val resultado: PruebaDeClave) : Aviso
 }
@@ -131,11 +255,10 @@ private fun CampoClave(
 ) {
     val colores = Pizarra.colores
     val scope = rememberCoroutineScope()
-    var texto by remember { mutableStateOf("") }
+    val contexto = LocalContext.current
     var guardada by remember { mutableStateOf(ajustes.vista(proveedor)) }
     var aviso by remember { mutableStateOf<Aviso?>(null) }
     val textoGuardada = stringResource(R.string.clave_guardada_aviso)
-    val textoBorrada = stringResource(R.string.clave_borrada_aviso)
 
     fun probar() {
         val clave = ajustes.clave(proveedor) ?: return
@@ -143,48 +266,55 @@ private fun CampoClave(
         scope.launch { aviso = Aviso.Prueba(probador.probar(proveedor, clave)) }
     }
 
-    Text(titulo, style = MaterialTheme.typography.titleMedium)
-    Linea(
-        ok = guardada != null,
-        texto = guardada?.let { stringResource(R.string.clave_guardada, it) } ?: stringResource(R.string.clave_falta),
-        color = if (guardada != null) colores.tinta2 else colores.pendientes,
-    )
-    OutlinedTextField(
-        value = texto,
-        onValueChange = { texto = it },
-        label = { Text(stringResource(R.string.clave_pegar)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-        modifier = Modifier.fillMaxWidth(),
-    )
+    fun pegar() {
+        val portapapeles = contexto.getSystemService(ClipboardManager::class.java)
+        val pegado = portapapeles?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        if (pegado.isNullOrBlank()) {
+            aviso = Aviso.PortapapelesVacio
+        } else if (ajustes.guardar(proveedor, pegado)) {
+            guardada = ajustes.vista(proveedor)
+            onCambio()
+            scope.launch { snackbar.showSnackbar(textoGuardada) }
+            // Recién guardada: se prueba sola, así se sabe enseguida si sirve.
+            probar()
+        } else {
+            aviso = Aviso.NoSeGuardo
+        }
+    }
+
+    val conError = guardada == null || aviso == Aviso.NoSeGuardo || aviso == Aviso.PortapapelesVacio ||
+        (aviso as? Aviso.Prueba)?.resultado == PruebaDeClave.NO_ES_VALIDA
+    Text(titulo, style = MaterialTheme.typography.titleMedium, color = colores.tinta)
     Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(
-            onClick = {
-                val borrar = texto.isBlank()
-                if (ajustes.guardar(proveedor, texto)) {
-                    texto = ""
-                    guardada = ajustes.vista(proveedor)
-                    onCambio()
-                    scope.launch { snackbar.showSnackbar(if (borrar) textoBorrada else textoGuardada) }
-                    // Recién guardada: se prueba sola, así se sabe enseguida si sirve.
-                    if (guardada != null) probar() else aviso = null
-                } else {
-                    aviso = Aviso.NoSeGuardo
-                }
-            },
-            enabled = texto.isNotBlank(),
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text(stringResource(R.string.guardar)) }
-        OutlinedButton(
-            onClick = { probar() },
-            enabled = guardada != null && aviso != Aviso.Probando,
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text(stringResource(R.string.probar)) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(colores.riel)
+            .border(
+                width = if (conError) 2.dp else 1.dp,
+                color = if (conError) colores.pendientes else colores.divisor,
+                shape = MaterialTheme.shapes.small,
+            )
+            .padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_key), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            guardada ?: stringResource(R.string.clave_campo_vacio),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (guardada != null) colores.tinta else colores.tinta2,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { pegar() }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(
+                stringResource(if (guardada != null) R.string.clave_cambiar_boton else R.string.clave_pegar_boton),
+                style = MaterialTheme.typography.labelMedium,
+                color = colores.tinta,
+            )
+        }
     }
     when (val a = aviso) {
-        null -> Unit
         Aviso.Probando -> Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -194,6 +324,7 @@ private fun CampoClave(
             Text(stringResource(R.string.clave_probando), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
         }
         Aviso.NoSeGuardo -> Linea(ok = false, texto = stringResource(R.string.clave_no_se_guardo), color = colores.pendientes)
+        Aviso.PortapapelesVacio -> Linea(ok = false, texto = stringResource(R.string.clave_portapapeles_vacio), color = colores.pendientes)
         is Aviso.Prueba -> {
             val funciona = a.resultado == PruebaDeClave.FUNCIONA
             Linea(
@@ -208,6 +339,11 @@ private fun CampoClave(
                 ),
                 color = if (funciona) colores.tinta else colores.pendientes,
             )
+        }
+        null -> if (guardada != null) {
+            Linea(ok = true, texto = stringResource(R.string.clave_guardada_estado), color = colores.tinta2)
+        } else {
+            Linea(ok = false, texto = stringResource(if (proveedor == Proveedor.ELEVENLABS) R.string.clave_falta_transcripcion else R.string.clave_falta_resumen), color = colores.pendientes)
         }
     }
 }

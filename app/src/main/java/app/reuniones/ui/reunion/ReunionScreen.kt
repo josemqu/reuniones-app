@@ -2,7 +2,6 @@ package app.reuniones.ui.reunion
 
 import android.content.Context
 import android.content.Intent
-import android.media.MediaPlayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,11 +18,34 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import app.reuniones.reuniones.indiceSonandoEn
+import app.reuniones.ui.Trazo
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.TextButton
 import app.reuniones.reuniones.conNombres
 import app.reuniones.reuniones.TextosParaCompartir
 import app.reuniones.reuniones.textoParaCompartir
-import app.reuniones.ui.NombreHablanteDialog
+import app.reuniones.ui.NombreHablanteHoja
+import app.reuniones.ui.Iman
+import app.reuniones.ui.formatoDolares
+import app.reuniones.reuniones.cabeceraTranscripcion
+import app.reuniones.reuniones.hablanteDeResponsable
+import app.reuniones.reuniones.tituloPropuesto
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextAlign
 import app.reuniones.ui.TituloDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -41,7 +63,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,24 +74,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.ErrorProcesamiento
+import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.Segmento
+import app.reuniones.reuniones.inicioEnMs
 import app.reuniones.reuniones.Tarea
 import app.reuniones.ui.Trazo
-import androidx.compose.ui.graphics.Color
 import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.detalleError
 import app.reuniones.ui.esDeClave
+import app.reuniones.ui.sePuedeReintentar
 import app.reuniones.ui.procesando
 import app.reuniones.ui.servicio
 import app.reuniones.ui.tituloError
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import app.reuniones.reuniones.AccionDeError
+import app.reuniones.reuniones.EstadoPaso
+import app.reuniones.reuniones.PasoVisible
+import app.reuniones.reuniones.TipoFallo
+import app.reuniones.reuniones.acciones
+import app.reuniones.reuniones.cantidadHablantes
+import app.reuniones.reuniones.pasosDeProcesamiento
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -103,6 +138,7 @@ fun ReunionScreen(
     transcripcion: List<Segmento>?,
     resumen: Resumen?,
     nombres: Map<Int, String> = emptyMap(),
+    estadisticas: Estadisticas = Estadisticas(),
     onVolver: () -> Unit,
     onCambiarTitulo: (String) -> Unit = {},
     onNombrarHablante: (hablante: Int, nombre: String) -> Unit = { _, _ -> },
@@ -110,24 +146,79 @@ fun ReunionScreen(
     onReintentar: () -> Unit = {},
     onBorrarGrabacion: () -> Unit = {},
     onBorrarReunion: () -> Unit = {},
+    onMarcarTarea: (indice: Int, tarea: Tarea, hecha: Boolean) -> Unit,
+    reproduccion: Reproduccion,
 ) {
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
     var confirmar by remember { mutableStateOf<Borrado?>(null) }
     var editandoTitulo by remember { mutableStateOf(false) }
     var nombrando by remember { mutableStateOf<Int?>(null) }
+    val hayTranscripcion = !transcripcion.isNullOrEmpty()
+    var pestana by rememberSaveable { mutableIntStateOf(PESTANA_RESUMEN) }
+    // Estado del audio, que informa el reproductor: la Transcripción lo sigue mientras suena.
+    val sonando = reproduccion.sonando
+    val posicionMs = reproduccion.posicion
+    // Si se borra la Grabación, el audio se corta.
+    LaunchedEffect(reunion.rutaGrabacion) { if (reunion.rutaGrabacion == null) reproduccion.soltar() }
+    var siguiendo by remember { mutableStateOf(true) }
+    val lista = rememberLazyListState()
+    val segmentoSonando = if (sonando && hayTranscripcion) transcripcion?.indiceSonandoEn(Duration.ofMillis(posicionMs.toLong())) else null
+    val enTranscripcion = hayTranscripcion && pestana == PESTANA_TRANSCRIPCION
+    // Si el usuario mueve la lista con el dedo, deja de seguir al audio.
+    val dejarDeSeguir = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) siguiendo = false
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(pestana) { lista.scrollToItem(0) }
     // Sin Transcripción todavía hace falta el audio, así que no se ofrece borrarlo.
     val puedeBorrarGrabacion = reunion.rutaGrabacion != null && transcripcion != null
+    // Con Transcripción pero sin audio, la Grabación se borró: el reproductor no está y se avisa.
+    val avisoGrabacionBorrada = reunion.rutaGrabacion == null && transcripcion != null
+    // Antes de los Segmentos van el aviso de Grabación borrada (si está) y la cabecera.
+    val primerSegmento = if (avisoGrabacionBorrada) 2 else 1
+    LaunchedEffect(segmentoSonando, siguiendo, enTranscripcion) {
+        if (enTranscripcion && siguiendo && segmentoSonando != null) lista.animateScrollToItem(primerSegmento + segmentoSonando)
+    }
     Scaffold(
         containerColor = colores.fondo,
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        reunion.titulo?.let { conNombres(it, nombres) } ?: stringResource(R.string.reunion_sin_titulo),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.clickable { editandoTitulo = true },
-                    )
+                    Column {
+                        Text(
+                            reunion.titulo?.let { conNombres(it, nombres) } ?: stringResource(R.string.reunion_sin_titulo),
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable { editandoTitulo = true },
+                        )
+                        // Fecha, duración y costo: siempre visibles bajo el título.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val costo = estadisticas.totalDolares?.let { formatoDolares(it) }
+                            Text(
+                                listOfNotNull(
+                                    stringResource(
+                                        R.string.reunion_meta,
+                                        formatoDia(reunion.inicio),
+                                        formatoHora(reunion.inicio),
+                                        formatoDuracion(reunion.duracion),
+                                    ),
+                                    costo,
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colores.tinta2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            ChipEstado(reunion.estado, Modifier.padding(start = 8.dp))
+                        }
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
@@ -181,58 +272,69 @@ fun ReunionScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colores.fondo),
             )
         },
-        bottomBar = { reunion.rutaGrabacion?.let { Reproductor(it) } },
+        bottomBar = {
+            reunion.rutaGrabacion?.let {
+                Reproductor(reproduccion, it)
+            }
+        },
     ) { padding ->
+      Box(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize()) {
+        // Las pestañas quedan fuera de la lista: fijas arriba mientras el contenido se desplaza.
+        if (hayTranscripcion) Box(Modifier.padding(horizontal = 20.dp)) { Pestanas(pestana) { pestana = it } }
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            Modifier.weight(1f).fillMaxWidth().nestedScroll(dejarDeSeguir),
+            state = lista,
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
         ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(
-                            R.string.reunion_meta,
-                            formatoDia(reunion.inicio),
-                            formatoHora(reunion.inicio),
-                            formatoDuracion(reunion.duracion),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colores.tinta2,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    ChipEstado(reunion.estado, Modifier.padding(start = 12.dp))
-                }
-                Spacer(Modifier.height(24.dp))
+            if (avisoGrabacionBorrada) item {
+                Aviso(R.drawable.ic_info, stringResource(R.string.grabacion_borrada_aviso))
+                Spacer(Modifier.height(16.dp))
             }
+            if (enTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres) }
             val error = reunion.error
-            when {
+            if (!hayTranscripcion || pestana == PESTANA_RESUMEN) when {
                 reunion.estado == EstadoReunion.CON_ERROR && error != null -> item {
-                    ConError(reunion, error, onAjustes, onReintentar)
+                    ConError(reunion, error, transcripcion, onAjustes, onReintentar)
                 }
-                reunion.estado.procesando() -> item { Procesando(reunion, transcrita = transcripcion != null) }
+                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
-                transcripcion.isEmpty() -> item { TextoSuelto(stringResource(R.string.transcripcion_vacia)) }
-                resumen != null -> item { PartesDelResumen(resumen, nombres) }
+                transcripcion.isEmpty() -> item { Aviso(R.drawable.ic_mic_off, stringResource(R.string.transcripcion_vacia)) }
+                resumen != null -> item { PartesDelResumen(resumen, nombres, onMarcarTarea) }
             }
-            // La Transcripción va abajo, también mientras se resume o si falló el Resumen.
-            if (!transcripcion.isNullOrEmpty()) {
-                item {
-                    Spacer(Modifier.height(32.dp))
-                    Text(
-                        stringResource(R.string.transcripcion_titulo).uppercase(),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colores.tinta2,
+            // La Transcripción tiene su pestaña, también mientras se resume o si falló el Resumen.
+            if (transcripcion != null && enTranscripcion) {
+                itemsIndexed(transcripcion) { i, segmento ->
+                    FilaSegmento(
+                        segmento,
+                        nombres,
+                        resaltado = i == segmentoSonando,
+                        onNombrar = { nombrando = segmento.hablante },
+                        onEscuchar = {
+                            // El audio salta al Segmento y la lista vuelve a seguirlo.
+                            siguiendo = true
+                            reproduccion.sonarDesde(segmento.inicioEnMs())
+                        },
                     )
-                    Spacer(Modifier.height(8.dp))
                 }
-                items(transcripcion) { FilaSegmento(it, nombres[it.hablante], onNombrar = { nombrando = it.hablante }) }
             }
+            // Estadísticas queda plegada al final, en las dos pestañas.
+            item { SeccionEstadisticas(estadisticas) }
         }
+        }
+        if (enTranscripcion && sonando && !siguiendo && segmentoSonando != null) {
+            Button(
+                onClick = { siguiendo = true },
+                colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.volver_al_audio), style = MaterialTheme.typography.labelLarge) }
+        }
+      }
     }
 
     if (editandoTitulo) {
         TituloDialog(
-            actual = reunion.titulo.orEmpty(),
+            actual = reunion.titulo ?: tituloPropuesto(reunion),
             onGuardar = {
                 editandoTitulo = false
                 onCambiarTitulo(it)
@@ -242,9 +344,9 @@ fun ReunionScreen(
     }
     nombrando?.let { hablante ->
         val suyos = transcripcion.orEmpty().filter { it.hablante == hablante }
-        NombreHablanteDialog(
+        NombreHablanteHoja(
             hablante = hablante,
-            actual = nombres[hablante].orEmpty(),
+            nombres = nombres,
             ejemplo = suyos.firstOrNull()?.texto?.let { if (it.length > 60) it.take(60).trimEnd() + "…" else it }.orEmpty(),
             frases = suyos.size,
             onGuardar = {
@@ -291,70 +393,86 @@ private fun TextoSuelto(texto: String) {
     Text(texto, style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta2)
 }
 
-/**
- * Pasos con marcador de 32 dp: la Grabación ya guardada, la Transcripción y el Resumen.
- * [transcrita]: la Transcripción ya está guardada (por ejemplo, si se espera para reintentar el Resumen).
- */
+/** Los tres pasos del procesamiento: hechos con círculo relleno, el que corre con anillo, pendientes vacíos. */
 @Composable
-private fun Procesando(reunion: Reunion, transcrita: Boolean) {
+private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?) {
+    val error = reunion.error.takeIf { reunion.estado == EstadoReunion.CON_ERROR }
+    val pasos = pasosDeProcesamiento(reunion.estado, error, transcrita = transcripcion != null)
+    val esperando = reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO
+    val primeroPendiente = pasos.indexOfFirst { it.estado == EstadoPaso.PENDIENTE }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Paso(
-            hecho = true,
-            titulo = stringResource(R.string.paso_grabacion_guardada),
-            texto = stringResource(R.string.paso_grabacion_guardada_texto, formatoDuracion(reunion.duracion)),
-        )
-        if (reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO) {
-            if (transcrita) TranscripcionGuardada()
-            Paso(
-                hecho = false,
-                titulo = stringResource(R.string.paso_esperando_internet),
-                texto = stringResource(
-                    if (transcrita) R.string.paso_esperando_internet_resumen else R.string.paso_esperando_internet_texto,
-                ),
-            )
-        } else {
-            Paso(
-                hecho = reunion.estado != EstadoReunion.TRANSCRIBIENDO,
-                titulo = stringResource(R.string.paso_transcribiendo),
-                texto = stringResource(R.string.paso_transcribiendo_texto),
-            )
-            Paso(
-                hecho = false,
-                titulo = stringResource(R.string.paso_resumiendo),
-                texto = stringResource(R.string.paso_resumiendo_texto),
-            )
+        pasos.forEachIndexed { indice, p ->
+            val esperaAqui = esperando && indice == primeroPendiente
+            val (titulo, texto) = when (p.paso) {
+                PasoVisible.GRABACION -> if (p.estado == EstadoPaso.FALLO && error != null) {
+                    tituloError(error) to detalleError(error)
+                } else {
+                    stringResource(R.string.paso_grabacion_guardada) to
+                        stringResource(R.string.paso_grabacion_guardada_texto, formatoDuracion(reunion.duracion))
+                }
+                PasoVisible.TRANSCRIPCION -> when {
+                    p.estado == EstadoPaso.HECHO -> stringResource(R.string.paso_transcripcion_lista) to
+                        textoHablantes(transcripcion?.let(::cantidadHablantes) ?: 0)
+                    p.estado == EstadoPaso.FALLO && error != null -> tituloError(error) to detalleError(error)
+                    esperaAqui -> stringResource(R.string.paso_esperando_internet) to
+                        stringResource(R.string.paso_esperando_internet_texto)
+                    else -> stringResource(R.string.paso_transcribiendo) to stringResource(R.string.paso_transcribiendo_texto)
+                }
+                PasoVisible.RESUMEN -> when {
+                    p.estado == EstadoPaso.HECHO -> stringResource(R.string.paso_resumen_listo) to
+                        stringResource(R.string.paso_resumiendo_texto)
+                    p.estado == EstadoPaso.FALLO && error != null -> tituloError(error) to detalleError(error)
+                    esperaAqui -> stringResource(R.string.paso_esperando_internet) to
+                        stringResource(R.string.paso_esperando_internet_resumen)
+                    else -> stringResource(R.string.paso_resumiendo) to stringResource(R.string.paso_resumiendo_texto)
+                }
+            }
+            Paso(p.estado, titulo, texto)
         }
-        TextoSuelto(stringResource(R.string.procesando_aviso))
     }
 }
 
+/** "4 Hablantes", "1 Hablante" o nada si no se oyó a nadie. */
 @Composable
-private fun TranscripcionGuardada() {
-    Paso(
-        hecho = true,
-        titulo = stringResource(R.string.paso_transcripcion_guardada),
-        texto = stringResource(R.string.paso_transcribiendo_texto),
-    )
+private fun textoHablantes(cantidad: Int): String = when (cantidad) {
+    0 -> ""
+    1 -> stringResource(R.string.un_hablante)
+    else -> stringResource(R.string.n_hablantes, cantidad)
 }
 
-/** Las cuatro partes del Resumen, cada una con su tinta y su trazo. Una parte vacía lo dice. */
+/** Pasos y la nota con ícono. [transcrita]: ya hay Transcripción guardada. */
 @Composable
-private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>) {
+private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?) {
+    val colores = Pizarra.colores
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Pasos(reunion, transcripcion)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
+            Text(stringResource(R.string.procesando_aviso), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        }
+    }
+}
+
+/** Las cuatro partes del Resumen, en el orden del texto compartido, cada una con su tinta y su trazo. Una parte vacía lo dice. */
+@Composable
+private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>, onMarcarTarea: (Int, Tarea, Boolean) -> Unit) {
     val resumen = guardado.conNombres(nombres)
     val colores = Pizarra.colores
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
+        Parte(stringResource(R.string.resumen_temas), colores.temas, resumen.temas.size) {
+            resumen.temas.forEach { Punto(it) }
+        }
         Parte(stringResource(R.string.resumen_decisiones), colores.decisiones, resumen.decisiones.size) {
-            resumen.decisiones.forEach { Punto(it, colores.decisiones) }
+            resumen.decisiones.forEach { Punto(it) }
         }
         Parte(stringResource(R.string.resumen_tareas), colores.tareas, resumen.tareas.size) {
             // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
-            guardado.tareas.zip(resumen.tareas).forEach { (original, conNombre) -> FilaTarea(original, conNombre) }
+            guardado.tareas.zip(resumen.tareas).forEachIndexed { i, (original, conNombre) ->
+                FilaTarea(original, conNombre, nombres) { onMarcarTarea(i, original, it) }
+            }
         }
         Parte(stringResource(R.string.resumen_pendientes), colores.pendientes, resumen.pendientes.size) {
-            resumen.pendientes.forEach { Punto(it, colores.pendientes) }
-        }
-        Parte(stringResource(R.string.resumen_temas), colores.temas, resumen.temas.size) {
-            resumen.temas.forEach { Punto(it, colores.temas) }
+            resumen.pendientes.forEach { Punto(it) }
         }
     }
 }
@@ -389,44 +507,48 @@ private fun Parte(nombre: String, tinta: Color, cuenta: Int, contenido: @Composa
     }
 }
 
-/** Un Tema, una Decisión o un Pendiente: punto en la tinta de su parte y el texto. */
+/** Un Tema, una Decisión o un Pendiente: solo el texto. El color está en el trazo de la parte. */
 @Composable
-private fun Punto(texto: String, tinta: Color) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Box(Modifier.padding(top = 9.dp).size(6.dp).background(tinta, CircleShape))
-        Spacer(Modifier.width(12.dp))
-        Text(texto, style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
-    }
+private fun Punto(texto: String) {
+    Text(texto, style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
 }
 
 /**
- * Una Tarea: imán del responsable (si se dijo), la descripción y "Carlos · el viernes".
- * [original] es la Tarea guardada, con "Hablante N"; [tarea], la misma con los nombres puestos.
+ * Una Tarea: casilla, imán del responsable (solo si se dijo), la descripción y "Carlos · el viernes".
+ * Hecha, va tachada. [original] es la Tarea guardada, con "Hablante N"; [tarea], la misma con los nombres puestos.
  */
 @Composable
-private fun FilaTarea(original: Tarea, tarea: Tarea) {
+private fun FilaTarea(original: Tarea, tarea: Tarea, nombres: Map<Int, String>, onCambio: (Boolean) -> Unit) {
     val colores = Pizarra.colores
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        val numero = original.responsable?.let { HABLANTE.matchEntire(it) }?.groupValues?.get(1)?.toIntOrNull()
-        Box(
-            Modifier.size(26.dp).background(
-                when {
-                    numero != null -> colores.imanes[(numero - 1).mod(colores.imanes.size)]
-                    tarea.responsable != null -> colores.tareas
-                    else -> colores.divisor
-                },
-                CircleShape,
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Checkbox(
+            checked = tarea.hecha,
+            onCheckedChange = onCambio,
+            colors = CheckboxDefaults.colors(
+                checkedColor = colores.tinta,
+                checkmarkColor = colores.fondo,
+                uncheckedColor = colores.tinta2,
             ),
-            contentAlignment = Alignment.Center,
-        ) {
-            val inicial = numero?.toString() ?: tarea.responsable?.firstOrNull()?.uppercase()
-            if (inicial != null) {
-                Text(inicial, style = MaterialTheme.typography.labelMedium, color = colores.inicialIman)
+        )
+        val numero = hablanteDeResponsable(original.responsable)
+        if (tarea.responsable != null) {
+            Box(Modifier.padding(top = 12.dp, end = 10.dp)) {
+                if (numero != null) {
+                    Iman(numero, nombres)
+                } else {
+                    Box(Modifier.size(26.dp).background(colores.tareas, CircleShape), contentAlignment = Alignment.Center) {
+                        Text(tarea.responsable.first().uppercase(), style = MaterialTheme.typography.labelMedium, color = colores.inicialIman)
+                    }
+                }
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(tarea.descripcion, style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
+        Column(Modifier.weight(1f).padding(top = 12.dp, bottom = 8.dp)) {
+            Text(
+                tarea.descripcion,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (tarea.hecha) colores.tinta2 else colores.tinta,
+                textDecoration = if (tarea.hecha) TextDecoration.LineThrough else null,
+            )
             val detalle = listOfNotNull(tarea.responsable, tarea.fecha).joinToString(" · ")
             if (detalle.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
@@ -436,106 +558,183 @@ private fun FilaTarea(original: Tarea, tarea: Tarea) {
     }
 }
 
-private val HABLANTE = Regex("Hablante (\\d+)")
-
-/** El paso que falló y la caja de error con Ir a Ajustes (si es la clave) y Reintentar. */
+/** Un aviso con ícono, en el lugar del contenido que falta. */
 @Composable
-private fun ConError(reunion: Reunion, error: ErrorProcesamiento, onAjustes: () -> Unit, onReintentar: () -> Unit) {
+private fun Aviso(icono: Int, texto: String) {
+    val colores = Pizarra.colores
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+        Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2)
+        Spacer(Modifier.width(12.dp))
+        Text(texto, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+    }
+}
+
+/** La línea sobre la Transcripción: "12:40 – 15:10" y quiénes hablan. */
+@Composable
+private fun CabeceraDeTranscripcion(transcripcion: List<Segmento>, nombres: Map<Int, String>) {
+    val cabecera = cabeceraTranscripcion(transcripcion, nombres) ?: return
+    val colores = Pizarra.colores
+    Row(
+        Modifier.fillMaxWidth().background(colores.riel, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            formatoDuracion(cabecera.desde) + " – " + formatoDuracion(cabecera.hasta),
+            style = MaterialTheme.typography.labelMedium,
+            color = colores.tinta2,
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(cabecera.hablantes.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = colores.tinta, textAlign = TextAlign.End)
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+/** Los pasos, con el que falló, y la caja de error con la acción útil: Ir a Ajustes y/o Reintentar. */
+@Composable
+private fun ConError(
+    reunion: Reunion,
+    error: ErrorProcesamiento,
+    transcripcion: List<Segmento>?,
+    onAjustes: () -> Unit,
+    onReintentar: () -> Unit,
+) {
     val colores = Pizarra.colores
     val deClave = error.esDeClave()
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Paso(
-            hecho = true,
-            titulo = stringResource(R.string.paso_grabacion_guardada),
-            texto = stringResource(R.string.paso_grabacion_guardada_texto, formatoDuracion(reunion.duracion)),
-        )
-        if (error.paso == PasoProcesamiento.RESUMIR) TranscripcionGuardada()
-        Paso(hecho = false, titulo = tituloError(error), texto = detalleError(error), fallo = true)
-        Column(
+    val acciones = error.acciones()
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Pasos(reunion, transcripcion)
+        Row(
             Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(16.dp))
                 .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                if (deClave) stringResource(R.string.error_revisar_clave, error.paso.servicio()) else detalleError(error),
-                style = MaterialTheme.typography.titleMedium,
-                color = colores.pendientes,
+            Icon(
+                painterResource(if (deClave) R.drawable.ic_key_off else R.drawable.ic_error),
+                contentDescription = null,
+                tint = colores.pendientes,
+                modifier = Modifier.size(24.dp),
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(
-                    when {
-                        error.paso == PasoProcesamiento.RESUMIR -> R.string.error_reintentar_resumen_texto
-                        deClave -> R.string.error_revisar_clave_texto
-                        else -> R.string.error_reintentar_texto
-                    },
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colores.tinta,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (deClave) {
-                    OutlinedButton(onClick = onAjustes, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.ir_a_ajustes), color = colores.tinta)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (deClave) stringResource(R.string.error_revisar_clave, error.paso.servicio()) else detalleError(error),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colores.pendientes,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(
+                        when {
+                            AccionDeError.REINTENTAR !in acciones && !deClave -> R.string.error_audio_muy_grande_texto
+                            error.tipo == TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto
+                            error.paso == PasoProcesamiento.RESUMIR -> R.string.error_reintentar_resumen_texto
+                            deClave -> R.string.error_revisar_clave_texto
+                            else -> R.string.error_reintentar_texto
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.tinta,
+                )
+                if (acciones.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        acciones.forEachIndexed { indice, accion ->
+                            val (texto, alTocar) = when (accion) {
+                                AccionDeError.IR_A_AJUSTES -> stringResource(R.string.ir_a_ajustes) to onAjustes
+                                AccionDeError.REINTENTAR -> stringResource(R.string.reintentar) to onReintentar
+                            }
+                            if (indice == 0) Button(
+                                onClick = alTocar,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
+                            ) { Text(texto) } else TextButton(
+                                onClick = alTocar,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text(texto, color = colores.tinta) }
+                        }
                     }
                 }
-                Button(
-                    onClick = onReintentar,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
-                ) {
-                    Icon(painterResource(R.drawable.ic_refresh), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.reintentar))
-                }
             }
-        }
-    }
-}
-
-/** Marcador de paso: círculo de 32 dp con borde de 2 dp; con check si está hecho. */
-@Composable
-private fun Paso(hecho: Boolean, titulo: String, texto: String, fallo: Boolean = false) {
-    val colores = Pizarra.colores
-    val tinta = if (fallo) colores.pendientes else colores.tinta
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(32.dp).border(2.dp, tinta, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                hecho -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = tinta, modifier = Modifier.size(18.dp))
-                fallo -> Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = tinta, modifier = Modifier.size(18.dp))
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(titulo, style = MaterialTheme.typography.titleMedium, color = tinta)
-            Text(texto, style = MaterialTheme.typography.bodyMedium, color = if (fallo) tinta else colores.tinta2)
         }
     }
 }
 
 /**
- * Un segmento: imán de 26 dp con el número del Hablante, su nombre (o "Hablante N"),
- * el botón para ponerle nombre, la hora y el texto.
+ * Marcador de paso, círculo de 32 dp con borde de 2 dp: hecho = relleno con tilde; en curso = anillo de progreso;
+ * pendiente = vacío; fallo = relleno rojo.
  */
 @Composable
-private fun FilaSegmento(segmento: Segmento, nombre: String?, onNombrar: () -> Unit) {
+private fun Paso(estado: EstadoPaso, titulo: String, texto: String) {
     val colores = Pizarra.colores
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+    val tintaTitulo = when (estado) {
+        EstadoPaso.FALLO -> colores.pendientes
+        EstadoPaso.PENDIENTE -> colores.tinta2
+        else -> colores.tinta
+    }
+    val relleno = when (estado) {
+        EstadoPaso.HECHO -> colores.decisiones
+        EstadoPaso.FALLO -> colores.pendientes
+        else -> Color.Transparent
+    }
+    val borde = when (estado) {
+        EstadoPaso.HECHO -> colores.decisiones
+        EstadoPaso.FALLO -> colores.pendientes
+        EstadoPaso.EN_CURSO -> colores.tinta
+        EstadoPaso.PENDIENTE -> colores.divisor
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(26.dp).background(colores.imanes[(segmento.hablante - 1).mod(colores.imanes.size)], CircleShape),
+            Modifier.size(32.dp).background(relleno, CircleShape).border(2.dp, borde, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                segmento.hablante.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = colores.inicialIman,
-            )
+            when (estado) {
+                EstadoPaso.HECHO -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colores.fondo, modifier = Modifier.size(18.dp))
+                EstadoPaso.FALLO -> Icon(painterResource(R.drawable.ic_priority_high), contentDescription = null, tint = colores.sobrePendientes, modifier = Modifier.size(18.dp))
+                EstadoPaso.EN_CURSO -> Canvas(Modifier.size(20.dp)) {
+                    val trazo = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                    val lado = size.width - trazo.width
+                    val esquina = Offset(trazo.width / 2, trazo.width / 2)
+                    drawArc(colores.divisor, 0f, 360f, false, esquina, Size(lado, lado), style = trazo)
+                    drawArc(colores.tinta, -90f, 90f, false, esquina, Size(lado, lado), style = trazo)
+                }
+                EstadoPaso.PENDIENTE -> Unit
+            }
         }
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, color = tintaTitulo)
+            if (texto.isNotEmpty()) {
+                Text(texto, style = MaterialTheme.typography.bodyMedium, color = if (estado == EstadoPaso.FALLO) colores.pendientes else colores.tinta2)
+            }
+        }
+    }
+}
+
+/**
+ * Un segmento: imán del Hablante con su inicial, su nombre (o "Hablante N"), "Ponerle nombre"
+ * solo si todavía no tiene, la hora y el texto.
+ */
+@Composable
+private fun FilaSegmento(
+    segmento: Segmento,
+    nombres: Map<Int, String>,
+    resaltado: Boolean,
+    onNombrar: () -> Unit,
+    onEscuchar: () -> Unit,
+) {
+    val colores = Pizarra.colores
+    val nombre = nombres[segmento.hablante]
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (resaltado) colores.riel else Color.Transparent, RoundedCornerShape(8.dp))
+            .semantics { selected = resaltado }
+            .clickable(onClickLabel = stringResource(R.string.escuchar_desde_aqui), role = Role.Button, onClick = onEscuchar)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+    ) {
+        Iman(segmento.hablante, nombres)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -544,14 +743,12 @@ private fun FilaSegmento(segmento: Segmento, nombre: String?, onNombrar: () -> U
                     style = MaterialTheme.typography.labelLarge,
                     color = colores.tinta,
                 )
-                TextButton(onClick = onNombrar, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = colores.tinta2)
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        stringResource(if (nombre == null) R.string.ponerle_nombre else R.string.cambiar_nombre),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colores.tinta2,
-                    )
+                if (nombre == null) {
+                    TextButton(onClick = onNombrar, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = colores.tareas)
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.ponerle_nombre), style = MaterialTheme.typography.labelMedium, color = colores.tareas)
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -566,24 +763,52 @@ private fun FilaSegmento(segmento: Segmento, nombre: String?, onNombrar: () -> U
     }
 }
 
-/** Reproductor fijo abajo: Reproducir o Pausar, barra de avance y "12:40 / 47:12". */
-@Composable
-private fun Reproductor(ruta: String) {
-    val colores = Pizarra.colores
-    val reproductor = remember(ruta) {
-        runCatching { MediaPlayer().apply { setDataSource(ruta); prepare() } }.getOrNull()
-    }
-    var sonando by remember { mutableStateOf(false) }
-    var posicion by remember { mutableIntStateOf(0) }
-    val total = reproductor?.duration?.coerceAtLeast(0) ?: 0
+private const val PESTANA_RESUMEN = 0
+private const val PESTANA_TRANSCRIPCION = 1
 
-    DisposableEffect(reproductor) {
-        reproductor?.setOnCompletionListener { sonando = false; posicion = total }
-        onDispose { reproductor?.release() }
+/** Pestañas Resumen / Transcripción: áreas de 48 dp y el trazo de 64×7 dp pegado al divisor bajo la activa. */
+@Composable
+private fun Pestanas(seleccionada: Int, onElegir: (Int) -> Unit) {
+    val colores = Pizarra.colores
+    val titulos = listOf(R.string.pestana_resumen, R.string.transcripcion_titulo)
+    Column {
+        Row(Modifier.fillMaxWidth()) {
+            titulos.forEachIndexed { i, titulo ->
+                val activa = i == seleccionada
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(titulo),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (activa) colores.tinta else colores.tinta2,
+                    )
+                    if (activa) Trazo(colores.tinta, Modifier.align(Alignment.BottomCenter), ancho = 64.dp, alto = 7.dp)
+                }
+            }
+        }
+        HorizontalDivider(color = colores.divisor)
     }
+}
+
+/** Reproductor fijo abajo: Reproducir o Pausar, barra de avance y "12:40 / 47:12". */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Reproductor(reproduccion: Reproduccion, ruta: String) {
+    val colores = Pizarra.colores
+    // Abre la Grabación si no estaba abierta. Al volver de Ajustes sigue la misma, donde iba.
+    remember(ruta) { reproduccion.abrir(ruta) }
+    val reproductor = reproduccion.reproductor
+    val sonando = reproduccion.sonando
+    val posicion = reproduccion.posicion
+    val total = reproduccion.total
     LaunchedEffect(sonando) {
-        while (sonando && reproductor != null) {
-            posicion = reproductor.currentPosition
+        while (sonando) {
+            reproduccion.actualizarPosicion()
             delay(250)
         }
     }
@@ -600,35 +825,40 @@ private fun Reproductor(ruta: String) {
             return@Column
         }
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = {
-                if (sonando) {
-                    reproductor.pause()
-                } else {
-                    if (posicion >= total) reproductor.seekTo(0)
-                    reproductor.start()
-                }
-                sonando = !sonando
-            }) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .background(colores.tinta, CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(if (sonando) R.string.pausar else R.string.reproducir)) {
+                        reproduccion.alternar()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     painterResource(if (sonando) R.drawable.ic_pause else R.drawable.ic_play),
                     contentDescription = stringResource(if (sonando) R.string.pausar else R.string.reproducir),
-                    tint = colores.tinta,
+                    tint = colores.fondo,
                 )
             }
+            Spacer(Modifier.width(12.dp))
+            // Barra de 4 dp con pulgar redondo de 16 dp.
             Slider(
                 value = if (total > 0) posicion.toFloat() / total else 0f,
-                onValueChange = { fraccion ->
-                    posicion = (fraccion * total).toInt()
-                    reproductor.seekTo(posicion)
+                onValueChange = { fraccion -> reproduccion.ir((fraccion * total).toInt()) },
+                thumb = { Box(Modifier.size(16.dp).background(colores.tinta, CircleShape)) },
+                track = { estado ->
+                    Box(Modifier.fillMaxWidth().height(4.dp).background(colores.divisor, RoundedCornerShape(2.dp))) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(estado.value.coerceIn(0f, 1f))
+                                .height(4.dp)
+                                .background(colores.tinta, RoundedCornerShape(2.dp)),
+                        )
+                    }
                 },
-                colors = SliderDefaults.colors(
-                    thumbColor = colores.tinta,
-                    activeTrackColor = colores.tinta,
-                    inactiveTrackColor = colores.divisor,
-                ),
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(12.dp))

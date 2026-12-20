@@ -11,12 +11,16 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import app.reuniones.reuniones.AudioACargar
+import app.reuniones.reuniones.GrabacionCargada
 import app.reuniones.reuniones.GrabacionRecuperada
 import app.reuniones.reuniones.Grabador
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.time.Duration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Graba con el micrófono del teléfono: AAC mono a 64 kbps, en pedazos de [DURACION_PEDAZO]
@@ -38,6 +42,19 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
     private var pedazoActual: File? = null
     private var carpetaReunion: File? = null
     private var pausada = false
+    private var guardado: Duration? = null
+
+    override fun nivel(): Float {
+        val actual = grabadora ?: return 0f
+        if (pausada) return 0f
+        // getMaxAmplitude da el pico desde la última llamada, de 0 a 32767. La escala es logarítmica, como el oído.
+        val pico = try { actual.maxAmplitude } catch (e: RuntimeException) { 0 }
+        if (pico <= 0) return 0f
+        val db = 20.0 * kotlin.math.log10(pico / 32767.0)
+        return ((db + PISO_DB) / PISO_DB).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    override fun ultimoGuardado(): Duration? = guardado
 
     /** Cierra el pedazo actual y abre el siguiente. En pausa no hay audio nuevo: espera. */
     private val cortar = object : Runnable {
@@ -58,6 +75,7 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
 
     override fun iniciar(reunionId: Long) {
         check(carpetaReunion == null) { "Ya hay una Grabación en curso" }
+        guardado = null
         val destino = File(carpeta, reunionId.toString()).apply { mkdirs() }
         carpetaReunion = destino
         pausada = false
@@ -111,6 +129,7 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
         pedazoActual = null
         try {
             actual.stop()
+            guardado = RelojDelSistema.marca()
         } catch (e: RuntimeException) {
             if (archivo != null && duracion(archivo) == null) {
                 Log.w(TAG, "Pedazo sin audio descartado: ${archivo.name}", e)
@@ -286,6 +305,9 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
         /** Cada cuánto se cierra un pedazo. Es lo más que se pierde si la app se cierra de golpe. */
         val DURACION_PEDAZO: Duration = Duration.ofMinutes(5)
 
+        /** Por debajo de -50 dB se muestra silencio en el medidor. */
+        private const val PISO_DB = 50.0
+
         /** Muestras por cuadro AAC. */
         private const val MUESTRAS_POR_CUADRO = 1_024L
 
@@ -301,6 +323,16 @@ class GrabadorMediaRecorder(private val context: Context) : Grabador {
             }
             return MUESTRAS_POR_CUADRO * 1_000_000L / muestreo
         }
+    }
+
+    /** Copia el audio en la carpeta de la Reunión, con su extensión, y lee cuánto dura. */
+    override suspend fun cargar(reunionId: Long, audio: AudioACargar): GrabacionCargada = withContext(Dispatchers.IO) {
+        val destino = File(carpeta, reunionId.toString()).apply { mkdirs() }
+        val extension = audio.nombre.substringAfterLast('.', "").lowercase().filter(Char::isLetterOrDigit).take(5)
+        val copia = File(destino, if (extension.isEmpty()) "cargada" else "cargada.$extension")
+        audio.abrir().use { entrada -> copia.outputStream().use { entrada.copyTo(it) } }
+        val duracion = duracion(copia) ?: throw IOException("No se pudo leer la duración del audio")
+        GrabacionCargada(copia.path, duracion)
     }
 
     override fun borrarArchivos(reunionId: Long) {

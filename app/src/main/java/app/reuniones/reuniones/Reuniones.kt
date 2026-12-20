@@ -2,12 +2,16 @@ package app.reuniones.reuniones
 
 import java.time.Duration
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -157,6 +161,40 @@ class Reuniones(
         repositorio.guardar(reunion.copy(rutaGrabacion = null))
     }
 
+    /**
+     * Crea una Reunión con un audio que ya estaba en el teléfono y la manda a procesar, como una grabada.
+     * El título es el nombre del archivo sin la extensión; la fecha, la del archivo (o la de ahora).
+     * @throws java.io.IOException si el audio no se puede leer o copiar. Entonces no queda nada.
+     */
+    suspend fun cargar(audio: AudioACargar): Reunion {
+        val nueva = Reunion(
+            id = 0,
+            titulo = audio.nombre.substringBeforeLast('.').trim().ifEmpty { null },
+            inicio = audio.fecha ?: reloj.ahora(),
+            duracion = Duration.ZERO,
+            estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+            cargada = true,
+        )
+        val bytes = audio.bytes
+        if (bytes != null && bytes > LIMITE_AUDIO_BYTES) {
+            // No se copia: no se podría transcribir, y ocuparía lugar en el teléfono.
+            val error = ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, TipoFallo.AUDIO_MUY_GRANDE)
+            val conError = nueva.copy(estado = EstadoReunion.CON_ERROR, error = error)
+            return mutex.withLock { conError.copy(id = repositorio.guardar(conError)) }
+        }
+        val id = mutex.withLock { repositorio.guardar(nueva) }
+        val grabacion = try {
+            grabador.cargar(id, audio)
+        } catch (e: Exception) {
+            withContext(NonCancellable) { borrar(id) }
+            throw e
+        }
+        val reunion = nueva.copy(id = id, rutaGrabacion = grabacion.ruta, duracion = grabacion.duracion)
+        mutex.withLock { repositorio.guardar(reunion) }
+        cola.programar(id)
+        return reunion
+    }
+
     /** El usuario quiere quedarse con una Grabación corta. */
     fun conservar(id: Long) {
         olvidarPregunta(id)
@@ -186,6 +224,64 @@ class Reuniones(
     /** El Resumen de una Reunión. Vacío (null) mientras no se resumió, o si no se detectó voz. */
     fun resumen(id: Long): Flow<Resumen?> = repositorio.observarResumen(id)
 
+    /** Las estadísticas de una Reunión. Se actualizan mientras se procesa. Sin datos en las Reuniones viejas. */
+    fun estadisticas(id: Long): Flow<Estadisticas> =
+        combine(repositorio.observarCosto(id), repositorio.observarTranscripcion(id), repositorio.observarNombresHablantes(id)) { costo, transcripcion, nombres ->
+            Estadisticas.de(costo, transcripcion, nombres)
+        }
+
+    /** Lo que se gastó en cada servicio sumando todas las Reuniones. Se actualiza solo. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun estadisticasGlobales(): Flow<EstadisticasGlobales> = lista().flatMapLatest { todas ->
+        if (todas.isEmpty()) return@flatMapLatest flowOf(EstadisticasGlobales())
+        combine(todas.map { reunion -> repositorio.observarCosto(reunion.id).map { reunion to it } }) {
+            EstadisticasGlobales.de(it.toList())
+        }
+    }
+
+    /** Las Reuniones con lo que muestra la Lista (cuentas, Hablantes, Costo), de la más nueva a la más vieja. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun filas(): Flow<List<FilaDeLista>> = lista().flatMapLatest { todas ->
+        if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
+        combine(todas.map { reunion -> fila(reunion) }) { filas -> filas.toList() }
+    }
+
+    private fun fila(reunion: Reunion): Flow<FilaDeLista> = combine(
+        repositorio.observarResumen(reunion.id),
+        repositorio.observarTranscripcion(reunion.id),
+        repositorio.observarNombresHablantes(reunion.id),
+        repositorio.observarCosto(reunion.id),
+    ) { resumen, transcripcion, nombres, costo -> filaDeLista(reunion, resumen, transcripcion, nombres, costo) }
+
+    /**
+     * Marca como hecha (o abierta otra vez) la Tarea número [indice] del Resumen de la Reunión.
+     * [tarea] es la Tarea que vio el usuario: si en ese lugar ahora hay otra (se volvió a hacer el Resumen),
+     * no hace nada, para no marcar una Tarea que el usuario no eligió.
+     * Tampoco hace nada si la Reunión no tiene Resumen o no tiene esa Tarea.
+     */
+    suspend fun marcarTarea(id: Long, indice: Int, tarea: Tarea, hecha: Boolean): Unit = mutex.withLock {
+        val resumen = repositorio.resumen(id) ?: return
+        if (indice !in resumen.tareas.indices) return
+        if (resumen.tareas[indice].copy(hecha = false) != tarea.copy(hecha = false)) return
+        val tareas = resumen.tareas.toMutableList().also { it[indice] = it[indice].copy(hecha = hecha) }
+        repositorio.guardarResumen(id, resumen.copy(tareas = tareas))
+    }
+
+    /** Las Tareas abiertas de todas las Reuniones: de la Reunión más nueva a la más vieja, en el orden del Resumen. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun tareasAbiertas(): Flow<List<TareaAbierta>> = lista().flatMapLatest { todas ->
+        if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
+        combine(todas.map { reunion -> tareasAbiertas(reunion) }) { porReunion -> porReunion.flatMap { it } }
+    }
+
+    private fun tareasAbiertas(reunion: Reunion): Flow<List<TareaAbierta>> =
+        combine(repositorio.observarResumen(reunion.id), repositorio.observarNombresHablantes(reunion.id)) { resumen, nombres ->
+            if (resumen == null) return@combine emptyList()
+            resumen.tareas.zip(resumen.conNombres(nombres).tareas).mapIndexedNotNull { indice, (tarea, conNombres) ->
+                if (tarea.hecha) null else TareaAbierta(reunion, indice, tarea, conNombres)
+            }
+        }
+
     /**
      * Hace los pasos del procesamiento que faltan. Cada paso guarda su resultado,
      * así un reintento no repite lo que ya salió bien.
@@ -210,6 +306,8 @@ class Reuniones(
                 }
                 throw e
             } catch (e: FalloDeServicio) {
+                // Un intento fallido que el servicio igual cobró suma al Costo.
+                e.costo?.let { mutex.withLock { sumarCosto(id, it) } }
                 e
             } catch (e: Exception) {
                 // Un error que el adaptador no esperaba: se trata como un fallo pasajero del servicio.
@@ -245,8 +343,19 @@ class Reuniones(
     suspend fun reintentar(id: Long): Unit = mutex.withLock {
         val reunion = repositorio.buscar(id) ?: return
         if (reunion.estado != EstadoReunion.CON_ERROR) return
+        // Un audio demasiado grande va a fallar igual: no se reintenta.
+        if (reunion.error?.tipo == TipoFallo.AUDIO_MUY_GRANDE) return
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
         cola.programar(id, deNuevo = true)
+    }
+
+    /**
+     * Al volver de Ajustes: si la Reunión falló por falta de clave, la vuelve a procesar.
+     * Sin clave solo se ofrece «Ir a Ajustes», así que el usuario no tiene botón para reintentar.
+     */
+    suspend fun reintentarSiFaltabaLaClave(id: Long) {
+        val reunion = repositorio.buscar(id) ?: return
+        if (reunion.error?.tipo == TipoFallo.FALTA_CLAVE) reintentar(id)
     }
 
     /**
@@ -256,6 +365,12 @@ class Reuniones(
     private suspend fun actualizar(id: Long, cambio: Reunion.() -> Reunion): Unit = mutex.withLock {
         val reunion = repositorio.buscar(id) ?: return
         repositorio.guardar(reunion.cambio())
+    }
+
+    /** Suma [costo] al de la Reunión, si todavía existe. Hay que llamarla con [mutex] tomado. */
+    private suspend fun sumarCosto(id: Long, costo: Costo) {
+        if (repositorio.buscar(id) == null) return
+        repositorio.guardarCosto(id, repositorio.costo(id)?.plus(costo) ?: costo)
     }
 
     /**
@@ -292,10 +407,11 @@ class Reuniones(
             hacer = { reunion ->
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
-                val segmentos = transcriptor.transcribir(ruta)
+                val transcrita = transcriptor.transcribir(ruta)
                 // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
                 mutex.withLock {
-                    if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)
+                    sumarCosto(reunion.id, Costo(segundosAudio = transcrita.segundosAudio))
+                    if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, transcrita.segmentos)
                 }
             },
         ),
@@ -306,10 +422,12 @@ class Reuniones(
             hecho = { repositorio.resumen(it.id) != null || repositorio.transcripcion(it.id).isNullOrEmpty() },
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
-                val resumen = resumidor.resumir(textoTranscripcion(segmentos))
+                val resumida = resumidor.resumir(textoTranscripcion(segmentos))
+                val resumen = resumida.resumen
                 mutex.withLock {
                     // Si la borraron mientras se resumía, no queda un Resumen suelto.
                     val actual = repositorio.buscar(reunion.id) ?: return@withLock
+                    sumarCosto(reunion.id, Costo(tokensEntrada = resumida.tokensEntrada, tokensSalida = resumida.tokensSalida))
                     repositorio.guardarResumen(reunion.id, resumen)
                     // El título sugerido no pisa un título que ya tenga la Reunión.
                     repositorio.guardar(actual.copy(titulo = actual.titulo ?: resumen.titulo))
@@ -371,6 +489,19 @@ class Reuniones(
     /** La Grabación en curso ya lleva [AVISO_GRABACION_LARGA]: hay que avisar que sigue grabando. */
     fun hayQueAvisarQueSigueGrabando(): Boolean = tiempoGrabado() >= AVISO_GRABACION_LARGA
 
+    /** El nivel de sonido de 0 a 1 para el medidor de Grabando. Cero en pausa o sin Grabación. */
+    fun nivelDeSonido(): Float {
+        if (enCurso.value?.estado != EstadoReunion.GRABANDO) return 0f
+        return grabador.nivel().coerceIn(0f, 1f)
+    }
+
+    /** Hace cuánto se guardó el último pedazo de la Grabación en curso. Vacío si todavía no se guardó ninguno. */
+    fun guardadoHace(): Duration? {
+        if (enCurso.value == null) return null
+        val marca = grabador.ultimoGuardado() ?: return null
+        return (reloj.marca() - marca).coerceAtLeast(Duration.ZERO)
+    }
+
     /** Cuánto lleva la Grabación en curso. Cero si no se está grabando. */
     fun tiempoGrabado(): Duration {
         if (enCurso.value == null) return Duration.ZERO
@@ -395,6 +526,9 @@ class Reuniones(
          * La falta de internet no cuenta.
          */
         const val INTENTOS_AUTOMATICOS = 5
+
+        /** Lo más que pesa un audio que acepta ElevenLabs para transcribir: 3 GB. */
+        const val LIMITE_AUDIO_BYTES = 3_000_000_000L
 
         /** A este tiempo de Grabación la app avisa que sigue grabando, por si se olvidó de terminarla. */
         val AVISO_GRABACION_LARGA: Duration = Duration.ofHours(3)

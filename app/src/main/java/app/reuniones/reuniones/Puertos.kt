@@ -1,6 +1,7 @@
 package app.reuniones.reuniones
 
 import java.time.Duration
+import java.io.InputStream
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -35,6 +36,14 @@ interface RepositorioReuniones {
 
     /** Guarda el nombre de un Hablante. Sin nombre (null), el Hablante vuelve a "Hablante N". */
     suspend fun guardarNombreHablante(reunionId: Long, hablante: Int, nombre: String?)
+
+    /** El Costo acumulado de una Reunión. Vacío (null) si no hay datos, como en las Reuniones viejas. */
+    fun observarCosto(reunionId: Long): Flow<Costo?>
+
+    suspend fun costo(reunionId: Long): Costo?
+
+    /** Reemplaza el Costo de la Reunión. Se borra solo al borrar la Reunión entera. */
+    suspend fun guardarCosto(reunionId: Long, costo: Costo)
 }
 
 /**
@@ -59,6 +68,15 @@ interface ColaDeProcesamiento {
 interface Grabador {
     /** Empieza a grabar la Reunión [reunionId]. */
     fun iniciar(reunionId: Long)
+
+    /** Qué tan fuerte suena lo que capta el micrófono ahora, de 0 (silencio) a 1. 0 si no graba. */
+    fun nivel(): Float
+
+    /**
+     * La marca del [Reloj] en que se cerró el último pedazo de la Grabación en curso.
+     * Vacío si todavía no se cerró ninguno. Un pedazo cerrado ya está a salvo en disco.
+     */
+    fun ultimoGuardado(): Duration?
 
     /** Deja de grabar sin cerrar la Grabación. Lo que se diga en la pausa no queda. */
     fun pausar()
@@ -89,7 +107,32 @@ interface Grabador {
 
     /** Borra todos los archivos de una Reunión (Grabación, pedazos, lo que haya). */
     fun borrarArchivos(reunionId: Long)
+
+    /**
+     * Copia un audio cargado como la Grabación de la Reunión [reunionId], con sus demás archivos.
+     * La Grabación cargada no tiene pedazos: queda lista para transcribir.
+     * @throws java.io.IOException si el audio no se puede leer o copiar.
+     */
+    suspend fun cargar(reunionId: Long, audio: AudioACargar): GrabacionCargada
 }
+
+/** Un audio que ya estaba en el teléfono y que el usuario eligió cargar. */
+interface AudioACargar {
+    /** El nombre del archivo, con su extensión. */
+    val nombre: String
+
+    /** Cuándo se modificó el archivo. Vacío si quien lo guarda no lo dice. */
+    val fecha: Instant?
+
+    /** Cuánto pesa, en bytes. Vacío si no se sabe. */
+    val bytes: Long?
+
+    /** Abre el audio para leerlo. Quien lo abre lo cierra. */
+    fun abrir(): InputStream
+}
+
+/** Una Grabación cargada: dónde quedó la copia y cuánto dura. */
+data class GrabacionCargada(val ruta: String, val duracion: Duration)
 
 /** Una Grabación cortada de golpe: dónde quedará unida y cuánto audio sano tiene. */
 data class GrabacionRecuperada(val ruta: String, val duracion: Duration)

@@ -1,5 +1,6 @@
 package app.reuniones.datos
 
+import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.PasoProcesamiento
@@ -18,15 +19,17 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Guarda las Reuniones, sus Transcripciones, sus Resúmenes y los nombres de sus Hablantes en la base local (Room). */
+/** Guarda las Reuniones, sus Transcripciones, sus Resúmenes, los nombres de sus Hablantes y su Costo en la base local (Room). */
 class RepositorioRoom(
     private val dao: ReunionesDao,
     private val transcripciones: TranscripcionesDao,
     private val resumenes: ResumenesDao,
     private val hablantes: HablantesDao,
+    private val costos: CostosDao,
 ) : RepositorioReuniones {
 
     override fun observarTodas(): Flow<List<Reunion>> =
@@ -78,7 +81,17 @@ class RepositorioRoom(
             hablantes.guardar(HablanteEntidad(reunionId, hablante, nombre))
         }
     }
+
+    override fun observarCosto(reunionId: Long): Flow<Costo?> = costos.observar(reunionId).map { it?.aCosto() }
+
+    override suspend fun costo(reunionId: Long): Costo? = costos.buscar(reunionId)?.aCosto()
+
+    override suspend fun guardarCosto(reunionId: Long, costo: Costo) {
+        costos.guardar(CostoEntidad(reunionId, costo.segundosAudio, costo.tokensEntrada, costo.tokensSalida))
+    }
 }
+
+private fun CostoEntidad.aCosto() = Costo(segundosAudio, tokensEntrada, tokensSalida)
 
 private fun Resumen.aEntidad(reunionId: Long) = ResumenEntidad(
     reunionId = reunionId,
@@ -87,15 +100,19 @@ private fun Resumen.aEntidad(reunionId: Long) = ResumenEntidad(
     decisiones = textos(decisiones),
     tareas = tareasAJson(tareas).toString(),
     pendientes = textos(pendientes),
+    tareasHechas = JsonArray(tareas.indices.filter { tareas[it].hecha }.map(::JsonPrimitive)).toString(),
 )
 
-private fun ResumenEntidad.aResumen() = Resumen(
-    titulo = titulo,
-    temas = textos(temas),
-    decisiones = textos(decisiones),
-    tareas = tareasDesdeJson(Json.parseToJsonElement(tareas)),
-    pendientes = textos(pendientes),
-)
+private fun ResumenEntidad.aResumen(): Resumen {
+    val hechas = Json.parseToJsonElement(tareasHechas).jsonArray.mapNotNull { it.jsonPrimitive.intOrNull }.toSet()
+    return Resumen(
+        titulo = titulo,
+        temas = textos(temas),
+        decisiones = textos(decisiones),
+        tareas = tareasDesdeJson(Json.parseToJsonElement(tareas)).mapIndexed { i, tarea -> tarea.copy(hecha = i in hechas) },
+        pendientes = textos(pendientes),
+    )
+}
 
 private fun textos(lista: List<String>): String = JsonArray(lista.map(::JsonPrimitive)).toString()
 
@@ -120,6 +137,7 @@ private fun ReunionEntidad.aReunion() = Reunion(
         null
     },
     fallosSeguidos = fallosSeguidos,
+    cargada = cargada,
 )
 
 private fun Reunion.aEntidad() = ReunionEntidad(
@@ -132,4 +150,5 @@ private fun Reunion.aEntidad() = ReunionEntidad(
     errorPaso = error?.paso?.name,
     errorTipo = error?.tipo?.name,
     fallosSeguidos = fallosSeguidos,
+    cargada = cargada,
 )

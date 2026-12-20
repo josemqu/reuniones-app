@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
@@ -31,7 +37,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -42,8 +48,14 @@ import app.reuniones.ui.theme.Pizarra
 import app.reuniones.ui.theme.ReunionesTheme
 import java.time.Duration
 
+/** Cuántas barras muestra el medidor de nivel. */
+const val BARRAS_DEL_MEDIDOR = 50
+
 /**
- * La Grabación en curso: cronómetro grande y botones Pausar (o Seguir) y Terminar.
+ * La Grabación en curso: cronómetro grande, medidor de nivel, «Guardado hace N s» y los botones
+ * Pausar (o Seguir) y Terminar lado a lado.
+ * [niveles]: los últimos niveles de sonido (0 a 1), el más nuevo al final.
+ * [guardadoHace]: hace cuánto se guardó el último Pedazo; vacío si todavía no se guardó ninguno.
  * [porLlamada]: la pausa fue por una llamada y sigue sola al cortar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,6 +64,8 @@ fun GrabandoScreen(
     tiempo: Duration,
     pausada: Boolean,
     porLlamada: Boolean,
+    niveles: List<Float>,
+    guardadoHace: Duration?,
     onPausar: () -> Unit,
     onSeguir: () -> Unit,
     onTerminar: () -> Unit,
@@ -102,24 +116,37 @@ fun GrabandoScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(formatoDuracion(tiempo), style = MaterialTheme.typography.displayLarge)
+                Spacer(Modifier.height(18.dp))
+                Medidor(niveles, activo = !pausada)
+                Spacer(Modifier.height(18.dp))
                 if (pausada && porLlamada) {
-                    Spacer(Modifier.height(16.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             painterResource(R.drawable.ic_call_end),
                             contentDescription = null,
                             tint = colores.tinta2,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             stringResource(R.string.pausada_por_llamada),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colores.tinta2,
                         )
                     }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (guardadoHace != null) stringResource(R.string.guardado_hace, formatoHace(guardadoHace))
+                            else stringResource(R.string.guardado_cada_pedazo),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colores.tinta2,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(28.dp))
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
@@ -130,50 +157,84 @@ fun GrabandoScreen(
                     )
                 }
             }
-            OutlinedButton(
-                onClick = if (pausada) onSeguir else onPausar,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, colores.divisor),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colores.tinta),
-            ) {
-                Icon(painterResource(if (pausada) R.drawable.ic_play else R.drawable.ic_pause), contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(if (pausada) R.string.seguir else R.string.pausar),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onTerminar,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(containerColor = colores.grabando, contentColor = Color.White),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.terminar), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = if (pausada) onSeguir else onPausar,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, colores.divisor),
+                    colors = ButtonDefaults.buttonColors(containerColor = colores.riel, contentColor = colores.tinta),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) {
+                    Icon(painterResource(if (pausada) R.drawable.ic_play else R.drawable.ic_pause), contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(if (pausada) R.string.seguir else R.string.pausar),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                Button(
+                    onClick = onTerminar,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(containerColor = colores.grabando, contentColor = colores.sobreGrabando),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.terminar), style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }
 }
 
+/** Barras de nivel de sonido, la más nueva a la derecha. En pausa se ven apagadas. */
+@Composable
+private fun Medidor(niveles: List<Float>, activo: Boolean) {
+    val color = Pizarra.colores.tinta
+    Canvas(
+        Modifier.width(300.dp).height(48.dp).alpha(if (activo) 1f else 0.25f),
+    ) {
+        val ancho = 3.dp.toPx()
+        val paso = 6.dp.toPx()
+        val minimo = 6.dp.toPx()
+        val recientes = niveles.takeLast(BARRAS_DEL_MEDIDOR)
+        val vacias = BARRAS_DEL_MEDIDOR - recientes.size
+        for (i in 0 until BARRAS_DEL_MEDIDOR) {
+            val nivel = if (i < vacias) 0f else recientes[i - vacias]
+            val alto = maxOf(minimo, nivel.coerceIn(0f, 1f) * size.height)
+            drawRoundRect(
+                color,
+                topLeft = Offset(i * paso, (size.height - alto) / 2),
+                size = Size(ancho, alto),
+                cornerRadius = CornerRadius(ancho / 2),
+            )
+        }
+    }
+}
+
+/** «8 s» hasta el minuto; después «2 min». */
+internal fun formatoHace(tiempo: Duration): String =
+    if (tiempo.seconds < 60) "${tiempo.seconds} s" else "${tiempo.toMinutes()} min"
+
 @Preview(name = "Claro", widthDp = 390, heightDp = 844)
 @Composable
 private fun GrabandoClaro() {
-    ReunionesTheme(oscuro = false) { GrabandoScreen(Duration.ofSeconds(2832), false, false, {}, {}, {}, {}) }
+    ReunionesTheme(oscuro = false) { GrabandoScreen(Duration.ofSeconds(2832), false, false, NIVELES_DE_EJEMPLO, Duration.ofSeconds(8), {}, {}, {}, {}) }
 }
 
 @Preview(name = "Pausada por llamada", widthDp = 390, heightDp = 844)
 @Composable
 private fun PausadaClaro() {
-    ReunionesTheme(oscuro = false) { GrabandoScreen(Duration.ofSeconds(2832), true, true, {}, {}, {}, {}) }
+    ReunionesTheme(oscuro = false) { GrabandoScreen(Duration.ofSeconds(2832), true, true, NIVELES_DE_EJEMPLO, null, {}, {}, {}, {}) }
 }
 
 @Preview(name = "Oscuro", widthDp = 390, heightDp = 844)
 @Composable
 private fun GrabandoOscuro() {
-    ReunionesTheme(oscuro = true) { GrabandoScreen(Duration.ofSeconds(2832), false, false, {}, {}, {}, {}) }
+    ReunionesTheme(oscuro = true) { GrabandoScreen(Duration.ofSeconds(2832), false, false, NIVELES_DE_EJEMPLO, Duration.ofSeconds(8), {}, {}, {}, {}) }
 }
+private val NIVELES_DE_EJEMPLO = List(BARRAS_DEL_MEDIDOR) { i -> ((i * 37) % 11) / 11f }

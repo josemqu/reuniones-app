@@ -8,6 +8,8 @@ import app.reuniones.datos.RepositorioRoom
 import app.reuniones.grabacion.GrabadorMediaRecorder
 import app.reuniones.grabacion.RelojDelSistema
 import app.reuniones.procesamiento.ColaWorkManager
+import app.reuniones.datos.AlmacenDeTemaPreferencias
+import app.reuniones.reuniones.PreferenciaDeTema
 import app.reuniones.reuniones.Reuniones
 import app.reuniones.resumen.ResumidorClaude
 import app.reuniones.transcripcion.TranscriptorElevenLabs
@@ -17,10 +19,13 @@ class ReunionesApp : Application() {
     /** Las claves de los servicios. Una sola instancia: la usan Ajustes y el procesamiento. */
     val claves: ClavesCifradas by lazy { ClavesCifradas(this) }
 
+    /** El Tema elegido (Sistema, Claro u Oscuro). */
+    val tema: PreferenciaDeTema by lazy { PreferenciaDeTema(AlmacenDeTemaPreferencias(this)) }
+
     val reuniones: Reuniones by lazy {
         val base = BaseDeDatos.abrir(this)
         Reuniones(
-            repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes(), base.hablantes()),
+            repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes(), base.hablantes(), base.costos()),
             grabador = GrabadorMediaRecorder(this),
             reloj = RelojDelSistema,
             transcriptor = TranscriptorElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }),

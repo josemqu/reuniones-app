@@ -21,6 +21,12 @@ class TranscriptorFalso : Transcriptor {
     var segmentos: List<Segmento> = listOf(Segmento(1, Duration.ZERO, Duration.ofSeconds(4), "Bueno, arranquemos."))
     var falla: TipoFallo? = null
 
+    /** Los segundos de audio que "mandó" en cada intento. */
+    var segundosAudio: Double? = 600.0
+
+    /** El uso que informa un intento fallido, como un servicio que cobra aunque falle. Vacío: no informa nada. */
+    var costoAlFallar: Costo? = null
+
     /** Una excepción que no es un FalloDeServicio, como un error que el adaptador no esperaba. */
     var excepcion: Exception? = null
     val transcritas = mutableListOf<String>()
@@ -28,12 +34,12 @@ class TranscriptorFalso : Transcriptor {
     /** Se llama mientras "transcribe", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun transcribir(rutaGrabacion: String): List<Segmento> {
+    override suspend fun transcribir(rutaGrabacion: String): Transcrita {
         transcritas += rutaGrabacion
         durante()
-        falla?.let { throw FalloDeServicio(it, "falla de prueba") }
+        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
         excepcion?.let { throw it }
-        return segmentos
+        return Transcrita(segmentos, segundosAudio)
     }
 }
 
@@ -47,16 +53,23 @@ class ResumidorFalso : Resumidor {
         pendientes = listOf("¿Se cobra entrada?"),
     )
     var falla: TipoFallo? = null
+
+    /** Los tokens que "usó" en cada intento. */
+    var tokensEntrada: Long? = 2_000
+    var tokensSalida: Long? = 500
+
+    /** El uso que informa un intento fallido, como un servicio que cobra aunque falle. Vacío: no informa nada. */
+    var costoAlFallar: Costo? = null
     val resumidas = mutableListOf<String>()
 
     /** Se llama mientras "resume", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun resumir(transcripcion: String): Resumen {
+    override suspend fun resumir(transcripcion: String): Resumida {
         resumidas += transcripcion
         durante()
-        falla?.let { throw FalloDeServicio(it, "falla de prueba") }
-        return resumen
+        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
+        return Resumida(resumen, tokensEntrada, tokensSalida)
     }
 }
 
@@ -88,6 +101,7 @@ class GrabadorFalso : Grabador {
     override fun iniciar(reunionId: Long) {
         if (fallarAlIniciar) throw IllegalStateException("El micrófono está ocupado")
         grabandoReunion = reunionId
+        guardado = null
     }
 
     /** Al terminar, el micrófono falla después de cerrar: lo que ya estaba en disco queda ([enDisco]). */
@@ -98,6 +112,22 @@ class GrabadorFalso : Grabador {
         grabandoReunion = null
         if (fallarAlTerminar) throw IllegalStateException("El micrófono no se cerró bien")
         return ruta(id).also { sinUnir += it }
+    }
+
+    /** Lo que "oye" el micrófono ahora. */
+    var nivel = 0f
+    private var guardado: Duration? = null
+
+    override fun nivel(): Float = nivel
+    override fun ultimoGuardado(): Duration? = guardado
+
+    /** El Grabador cerró un pedazo en la marca [marca] del reloj. */
+    fun guardarPedazo(marca: Duration) {
+        guardado = marca
+    }
+
+    fun olvidarPedazos() {
+        guardado = null
     }
 
     override fun pausar() {
@@ -140,4 +170,26 @@ class GrabadorFalso : Grabador {
     }
 
     private fun ruta(id: Long) = "grabaciones/$id/grabacion.m4a"
+
+    /** Lo que se cargó, por Reunión. */
+    val cargadas = mutableMapOf<Long, String>()
+
+    override suspend fun cargar(reunionId: Long, audio: AudioACargar): GrabacionCargada {
+        audio.abrir().use { it.readBytes() }
+        val ruta = "grabaciones/$reunionId/" + audio.nombre
+        cargadas[reunionId] = ruta
+        return GrabacionCargada(ruta, (audio as AudioFalso).duracion)
+    }
+}
+
+/** Un audio del teléfono para cargar. Con [ilegible], abrirlo falla como un archivo roto. */
+class AudioFalso(
+    override val nombre: String,
+    override val fecha: Instant? = null,
+    override val bytes: Long? = 1_000_000,
+    val duracion: Duration = Duration.ofMinutes(30),
+    val ilegible: Boolean = false,
+) : AudioACargar {
+    override fun abrir(): java.io.InputStream =
+        if (ilegible) throw java.io.IOException("No se puede leer el audio") else ByteArray(8).inputStream()
 }
