@@ -17,3 +17,7 @@ captures/
 .DS_Store
 # Scratch
 .scratch/
+# Impeccable: material de trabajo
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/questions/

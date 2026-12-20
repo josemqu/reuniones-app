@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Reuniones</string>
+    <string name="lista_titulo">Reuniones</string>
+    <string name="ajustes">Ajustes</string>
+    <string name="grabar">Grabar</string>
+    <string name="lista_vacia_titulo">Todavía no hay Reuniones</string>
+    <string name="lista_vacia_texto">Tocá Grabar cuando empiece una reunión. Podés dejar el teléfono en la mesa con la pantalla apagada.</string>
+    <string name="grabar_pronto">Grabar todavía no funciona. Llega en la próxima versión.</string>
+    <string name="ajustes_pronto">Ajustes llega en la próxima versión.</string>
+    <string name="reunion_sin_titulo">Reunión sin título</string>
+</resources>
