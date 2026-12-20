@@ -11,7 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import app.reuniones.reuniones.Tema
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,12 +30,25 @@ import androidx.lifecycle.lifecycleScope
 import app.reuniones.claves.Ajustes
 import app.reuniones.grabacion.AudioDeUri
 import app.reuniones.grabacion.ServicioGrabacion
+import app.reuniones.reuniones.EstadoPermiso
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.Reuniones
 import app.reuniones.ui.DescartarDialog
 import app.reuniones.ui.ajustes.AjustesScreen
-import app.reuniones.ui.PermisosDialog
+import app.reuniones.ui.permisos.AntesDeGrabarScreen
+import app.reuniones.reuniones.AccionDePermiso
+import app.reuniones.reuniones.AntesDeGrabar
+import app.reuniones.reuniones.estadoDelPermiso
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import app.reuniones.ui.grabando.BARRAS_DEL_MEDIDOR
 import app.reuniones.ui.grabando.GrabandoScreen
 import app.reuniones.ui.lista.ListaScreen
 import app.reuniones.ui.reunion.ReunionScreen
@@ -47,6 +62,7 @@ class MainActivity : ComponentActivity() {
 
     private val reuniones: Reuniones by lazy { (application as ReunionesApp).reuniones }
     private val ajustes by lazy { Ajustes((application as ReunionesApp).claves) }
+    private val preferenciaDeTema by lazy { (application as ReunionesApp).tema }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,11 +70,16 @@ class MainActivity : ComponentActivity() {
         // Si la app se cerró de golpe en medio de una Grabación, la Reunión sigue con lo grabado.
         lifecycleScope.launch { reuniones.recuperarInterrumpidas() }
         setContent {
-            ReunionesTheme {
+            var tema by remember { mutableStateOf(preferenciaDeTema.actual()) }
+            ReunionesTheme(oscuro = tema.esOscuro(isSystemInDarkTheme())) {
                 AppReuniones(
                     reuniones = reuniones,
                     ajustes = ajustes,
+                    tema = tema,
+                    onTema = { elegido -> preferenciaDeTema.elegir(elegido); tema = elegido },
                     tieneMicrofono = { tienePermiso(Manifest.permission.RECORD_AUDIO) },
+                    estadoPermisos = ::estadoPermisos,
+                    marcarPedido = ::marcarPedido,
                     iniciar = { ServicioGrabacion.iniciar(this) },
                     terminar = { ServicioGrabacion.terminar(this) },
                     pausar = { ServicioGrabacion.pausar(this) },
@@ -68,15 +89,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun tienePermiso(permiso: String) =
-        ContextCompat.checkSelfPermission(this, permiso) == PackageManager.PERMISSION_GRANTED
-}
+    private val preferencias by lazy { getSharedPreferences("permisos", MODE_PRIVATE) }
 
-/** Permisos que pide la app la primera vez que se graba. */
-private val PERMISOS = buildList {
-    add(Manifest.permission.RECORD_AUDIO)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-}.toTypedArray()
+    /** Android no dice si un permiso quedó bloqueado: se deduce de que ya se pidió y no se puede volver a pedir. */
+    private fun estadoPermiso(permiso: String): EstadoPermiso = estadoDelPermiso(
+        concedido = ContextCompat.checkSelfPermission(this, permiso) == PackageManager.PERMISSION_GRANTED,
+        pedidoAntes = preferencias.getBoolean(permiso, false),
+        sePuedePedirOtraVez = ActivityCompat.shouldShowRequestPermissionRationale(this, permiso),
+    )
+
+    private fun estadoPermisos() = AntesDeGrabar(
+        microfono = estadoPermiso(Manifest.permission.RECORD_AUDIO),
+        // Antes de Android 13 las notificaciones no piden permiso.
+        notificaciones = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            estadoPermiso(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            EstadoPermiso.CONCEDIDO
+        },
+    )
+
+    private fun marcarPedido(permiso: String) = preferencias.edit().putBoolean(permiso, true).apply()
+}
 
 private const val NINGUNA = -1L
 
@@ -85,7 +118,11 @@ private const val NINGUNA = -1L
 private fun AppReuniones(
     reuniones: Reuniones,
     ajustes: Ajustes,
+    tema: Tema,
+    onTema: (Tema) -> Unit,
     tieneMicrofono: () -> Boolean,
+    estadoPermisos: () -> AntesDeGrabar,
+    marcarPedido: (String) -> Unit,
     iniciar: () -> Unit,
     terminar: () -> Unit,
     pausar: () -> Unit,
@@ -100,21 +137,39 @@ private fun AppReuniones(
 
     var verGrabando by rememberSaveable { mutableStateOf(false) }
     var abierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
-    var explicarPermisos by rememberSaveable { mutableStateOf(false) }
+    var verPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
     var faltantes by remember { mutableStateOf(ajustes.faltantes()) }
 
-    val sinMicrofono = stringResource(R.string.permiso_microfono_negado)
-    val pedirPermisos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { dados ->
-        if (dados[Manifest.permission.RECORD_AUDIO] == true) {
-            iniciar()
-            verGrabando = true
-        } else {
-            scope.launch { snackbar.showSnackbar(sinMicrofono) }
-        }
-    }
-
     val context = LocalContext.current
+    var permisos by remember { mutableStateOf(estadoPermisos()) }
+    // Al volver de los ajustes del teléfono, o de un diálogo del sistema, se vuelve a leer.
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(ciclo) {
+        val observador = LifecycleEventObserver { _, evento ->
+            if (evento == Lifecycle.Event.ON_RESUME) permisos = estadoPermisos()
+        }
+        ciclo.addObserver(observador)
+        onDispose { ciclo.removeObserver(observador) }
+    }
+    val pedirMicrofono = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        marcarPedido(Manifest.permission.RECORD_AUDIO)
+        permisos = estadoPermisos()
+    }
+    val pedirNotificaciones = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        marcarPedido(Manifest.permission.POST_NOTIFICATIONS)
+        permisos = estadoPermisos()
+    }
+    val abrirAjustesDelSistema = {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+        )
+    }
+    fun pedir(accion: AccionDePermiso, permiso: String, lanzador: (String) -> Unit) = when (accion) {
+        AccionDePermiso.PEDIR -> lanzador(permiso)
+        AccionDePermiso.ABRIR_AJUSTES_DEL_SISTEMA -> abrirAjustesDelSistema()
+        AccionDePermiso.NINGUNA -> Unit
+    }
     val noSeLeyo = stringResource(R.string.cargar_audio_error)
     val elegirAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         // Cancelar el selector no crea nada.
@@ -132,28 +187,38 @@ private fun AppReuniones(
     }
 
     val grabar = {
-        if (tieneMicrofono()) {
+        if (permisos.microfono == EstadoPermiso.CONCEDIDO) {
+            verPermisos = false
             iniciar()
             verGrabando = true
         } else {
-            explicarPermisos = true
+            // Sin micrófono no se puede grabar: se explica en «Antes de grabar».
+            verPermisos = true
         }
     }
+    // Primer uso: sin Reuniones se muestra sola. Con Reuniones, solo cuando se toca Grabar sin permisos.
+    val mostrarPermisos = permisos.hayQueMostrarla && (lista.isEmpty() || verPermisos)
 
     when {
         enAjustes -> {
             AjustesScreen(
                 ajustes = ajustes,
+                tema = tema,
+                onTema = onTema,
                 onVolver = { enAjustes = false },
                 onCambio = { faltantes = ajustes.faltantes() },
             )
         }
         verGrabando && enCurso != null -> {
             var tiempo by remember { mutableStateOf(Duration.ZERO) }
+            var guardadoHace by remember { mutableStateOf<Duration?>(null) }
+            var niveles by remember { mutableStateOf(emptyList<Float>()) }
             LaunchedEffect(Unit) {
                 while (true) {
                     tiempo = reuniones.tiempoGrabado()
-                    delay(250)
+                    guardadoHace = reuniones.guardadoHace()
+                    niveles = (niveles + reuniones.nivelDeSonido()).takeLast(BARRAS_DEL_MEDIDOR)
+                    delay(100)
                 }
             }
             BackHandler { verGrabando = false }
@@ -161,6 +226,8 @@ private fun AppReuniones(
                 tiempo = tiempo,
                 pausada = enCurso?.estado == EstadoReunion.PAUSADA,
                 porLlamada = pausadaPorLlamada,
+                niveles = niveles,
+                guardadoHace = guardadoHace,
                 onPausar = pausar,
                 onSeguir = reanudar,
                 onTerminar = {
@@ -198,9 +265,20 @@ private fun AppReuniones(
                 )
             }
         }
+        mostrarPermisos && enCurso == null -> {
+            BackHandler(enabled = lista.isNotEmpty()) { verPermisos = false }
+            AntesDeGrabarScreen(
+                estado = permisos,
+                onMicrofono = { pedir(it, Manifest.permission.RECORD_AUDIO, pedirMicrofono::launch) },
+                onNotificaciones = { pedir(it, Manifest.permission.POST_NOTIFICATIONS, pedirNotificaciones::launch) },
+                onClaves = { enAjustes = true },
+                onAjustes = { enAjustes = true },
+                onGrabar = grabar,
+                onVolver = if (lista.isNotEmpty()) ({ verPermisos = false }) else null,
+            )
+        }
         else -> ListaScreen(
             reuniones = lista,
-            clavesFaltantes = faltantes,
             onAjustes = { enAjustes = true },
             onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
             onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },
@@ -213,16 +291,6 @@ private fun AppReuniones(
             },
             onReintentar = { reunion -> scope.launch { reuniones.reintentar(reunion.id) } },
             snackbar = snackbar,
-        )
-    }
-
-    if (explicarPermisos) {
-        PermisosDialog(
-            onPermitir = {
-                explicarPermisos = false
-                pedirPermisos.launch(PERMISOS)
-            },
-            onCancelar = { explicarPermisos = false },
         )
     }
 
