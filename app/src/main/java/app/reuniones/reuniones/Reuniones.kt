@@ -153,6 +153,23 @@ class Reuniones(
         cola.programar(id)
     }
 
+    /** Cambia el título de la Reunión. Un título en blanco la deja sin título. */
+    suspend fun cambiarTitulo(id: Long, titulo: String) {
+        actualizar(id) { copy(titulo = titulo.trim().ifEmpty { null }) }
+    }
+
+    /**
+     * Le pone nombre a un Hablante de la Reunión. Un nombre en blanco lo vuelve a "Hablante N".
+     * La Transcripción y el Resumen guardados no cambian: los nombres se aplican al mostrar.
+     */
+    suspend fun nombrarHablante(id: Long, hablante: Int, nombre: String) {
+        if (repositorio.buscar(id) == null) return
+        repositorio.guardarNombreHablante(id, hablante, nombre.trim().ifEmpty { null })
+    }
+
+    /** Los nombres de los Hablantes de una Reunión, por número de Hablante. Los que no tienen nombre no están. */
+    fun nombresHablantes(id: Long): Flow<Map<Int, String>> = repositorio.observarNombresHablantes(id)
+
     /** La Transcripción de una Reunión. Vacío (null) mientras no se transcribió. */
     fun transcripcion(id: Long): Flow<List<Segmento>?> = repositorio.observarTranscripcion(id)
 

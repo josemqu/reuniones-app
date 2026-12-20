@@ -18,7 +18,7 @@ class ReunionesApp : Application() {
         val base = BaseDeDatos.abrir(this)
         val claves = ClavesCifradas(this)
         Reuniones(
-            repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes()),
+            repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes(), base.hablantes()),
             grabador = GrabadorMediaRecorder(this),
             reloj = RelojDelSistema,
             transcriptor = TranscriptorElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }),

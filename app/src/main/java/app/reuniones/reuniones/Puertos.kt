@@ -32,6 +32,12 @@ interface RepositorioReuniones {
     suspend fun resumen(reunionId: Long): Resumen?
 
     suspend fun guardarResumen(reunionId: Long, resumen: Resumen)
+
+    /** Los nombres que el usuario les puso a los Hablantes de una Reunión, por número de Hablante. */
+    fun observarNombresHablantes(reunionId: Long): Flow<Map<Int, String>>
+
+    /** Guarda el nombre de un Hablante. Sin nombre (null), el Hablante vuelve a "Hablante N". */
+    suspend fun guardarNombreHablante(reunionId: Long, hablante: Int, nombre: String?)
 }
 
 /**
@@ -118,6 +124,7 @@ class RepositorioEnMemoria(iniciales: List<Reunion> = emptyList()) : Repositorio
         reuniones.update { it - id }
         transcripciones.update { it - id }
         resumenes.update { it - id }
+        nombres.update { it - id }
     }
 
     private val transcripciones = MutableStateFlow<Map<Long, List<Segmento>>>(emptyMap())
@@ -139,5 +146,17 @@ class RepositorioEnMemoria(iniciales: List<Reunion> = emptyList()) : Repositorio
 
     override suspend fun guardarResumen(reunionId: Long, resumen: Resumen) {
         resumenes.update { it + (reunionId to resumen) }
+    }
+
+    private val nombres = MutableStateFlow<Map<Long, Map<Int, String>>>(emptyMap())
+
+    override fun observarNombresHablantes(reunionId: Long): Flow<Map<Int, String>> =
+        nombres.map { it[reunionId].orEmpty() }
+
+    override suspend fun guardarNombreHablante(reunionId: Long, hablante: Int, nombre: String?) {
+        nombres.update {
+            val deLaReunion = it[reunionId].orEmpty()
+            it + (reunionId to if (nombre == null) deLaReunion - hablante else deLaReunion + (hablante to nombre))
+        }
     }
 }

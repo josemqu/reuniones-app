@@ -13,7 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.TextButton
+import app.reuniones.reuniones.conNombres
+import app.reuniones.ui.NombreHablanteDialog
+import app.reuniones.ui.TituloDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import app.reuniones.ui.BorrarGrabacionDialog
@@ -82,6 +88,7 @@ import kotlinx.coroutines.delay
  * Una Reunión terminada: sus datos, cómo va el procesamiento (o el error con Reintentar),
  * el Resumen arriba, la Transcripción separada por Hablante abajo y el reproductor de la Grabación.
  * [transcripcion] es null mientras no se transcribió; [resumen], mientras no se resumió.
+ * [nombres] son los nombres de los Hablantes: se aplican al mostrar, lo guardado no cambia.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,7 +96,10 @@ fun ReunionScreen(
     reunion: Reunion,
     transcripcion: List<Segmento>?,
     resumen: Resumen?,
+    nombres: Map<Int, String> = emptyMap(),
     onVolver: () -> Unit,
+    onCambiarTitulo: (String) -> Unit = {},
+    onNombrarHablante: (hablante: Int, nombre: String) -> Unit = { _, _ -> },
     onAjustes: () -> Unit = {},
     onReintentar: () -> Unit = {},
     onBorrarGrabacion: () -> Unit = {},
@@ -98,6 +108,8 @@ fun ReunionScreen(
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
     var confirmar by remember { mutableStateOf<Borrado?>(null) }
+    var editandoTitulo by remember { mutableStateOf(false) }
+    var nombrando by remember { mutableStateOf<Int?>(null) }
     // Sin Transcripción todavía hace falta el audio, así que no se ofrece borrarlo.
     val puedeBorrarGrabacion = reunion.rutaGrabacion != null && transcripcion != null
     Scaffold(
@@ -106,8 +118,9 @@ fun ReunionScreen(
             TopAppBar(
                 title = {
                     Text(
-                        reunion.titulo ?: stringResource(R.string.reunion_sin_titulo),
+                        reunion.titulo?.let { conNombres(it, nombres) } ?: stringResource(R.string.reunion_sin_titulo),
                         style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.clickable { editandoTitulo = true },
                     )
                 },
                 navigationIcon = {
@@ -125,6 +138,13 @@ fun ReunionScreen(
                             onDismissRequest = { menuAbierto = false },
                             containerColor = colores.fondo,
                         ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.cambiar_titulo)) },
+                                onClick = {
+                                    menuAbierto = false
+                                    editandoTitulo = true
+                                },
+                            )
                             if (puedeBorrarGrabacion) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.borrar_grabacion)) },
@@ -178,7 +198,7 @@ fun ReunionScreen(
                 reunion.estado.procesando() -> item { Procesando(reunion, transcrita = transcripcion != null) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
                 transcripcion.isEmpty() -> item { TextoSuelto(stringResource(R.string.transcripcion_vacia)) }
-                resumen != null -> item { PartesDelResumen(resumen) }
+                resumen != null -> item { PartesDelResumen(resumen, nombres) }
             }
             // La Transcripción va abajo, también mientras se resume o si falló el Resumen.
             if (!transcripcion.isNullOrEmpty()) {
@@ -191,9 +211,34 @@ fun ReunionScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                 }
-                items(transcripcion) { FilaSegmento(it) }
+                items(transcripcion) { FilaSegmento(it, nombres[it.hablante], onNombrar = { nombrando = it.hablante }) }
             }
         }
+    }
+
+    if (editandoTitulo) {
+        TituloDialog(
+            actual = reunion.titulo.orEmpty(),
+            onGuardar = {
+                editandoTitulo = false
+                onCambiarTitulo(it)
+            },
+            onCancelar = { editandoTitulo = false },
+        )
+    }
+    nombrando?.let { hablante ->
+        val suyos = transcripcion.orEmpty().filter { it.hablante == hablante }
+        NombreHablanteDialog(
+            hablante = hablante,
+            actual = nombres[hablante].orEmpty(),
+            ejemplo = suyos.firstOrNull()?.texto?.let { if (it.length > 60) it.take(60).trimEnd() + "…" else it }.orEmpty(),
+            frases = suyos.size,
+            onGuardar = {
+                nombrando = null
+                onNombrarHablante(hablante, it)
+            },
+            onCancelar = { nombrando = null },
+        )
     }
 
     when (confirmar) {
@@ -271,14 +316,16 @@ private fun TranscripcionGuardada() {
 
 /** Las cuatro partes del Resumen, cada una con su tinta y su trazo. Una parte vacía lo dice. */
 @Composable
-private fun PartesDelResumen(resumen: Resumen) {
+private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>) {
+    val resumen = guardado.conNombres(nombres)
     val colores = Pizarra.colores
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Parte(stringResource(R.string.resumen_decisiones), colores.decisiones, resumen.decisiones.size) {
             resumen.decisiones.forEach { Punto(it, colores.decisiones) }
         }
         Parte(stringResource(R.string.resumen_tareas), colores.tareas, resumen.tareas.size) {
-            resumen.tareas.forEach { FilaTarea(it) }
+            // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
+            guardado.tareas.zip(resumen.tareas).forEach { (original, conNombre) -> FilaTarea(original, conNombre) }
         }
         Parte(stringResource(R.string.resumen_pendientes), colores.pendientes, resumen.pendientes.size) {
             resumen.pendientes.forEach { Punto(it, colores.pendientes) }
@@ -329,12 +376,15 @@ private fun Punto(texto: String, tinta: Color) {
     }
 }
 
-/** Una Tarea: imán del responsable (si se dijo), la descripción y "Hablante 2 · el viernes". */
+/**
+ * Una Tarea: imán del responsable (si se dijo), la descripción y "Carlos · el viernes".
+ * [original] es la Tarea guardada, con "Hablante N"; [tarea], la misma con los nombres puestos.
+ */
 @Composable
-private fun FilaTarea(tarea: Tarea) {
+private fun FilaTarea(original: Tarea, tarea: Tarea) {
     val colores = Pizarra.colores
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        val numero = tarea.responsable?.let { HABLANTE.matchEntire(it) }?.groupValues?.get(1)?.toIntOrNull()
+        val numero = original.responsable?.let { HABLANTE.matchEntire(it) }?.groupValues?.get(1)?.toIntOrNull()
         Box(
             Modifier.size(26.dp).background(
                 when {
@@ -445,9 +495,12 @@ private fun Paso(hecho: Boolean, titulo: String, texto: String, fallo: Boolean =
     }
 }
 
-/** Un segmento: imán de 26 dp con el número del Hablante, su nombre, la hora y el texto. */
+/**
+ * Un segmento: imán de 26 dp con el número del Hablante, su nombre (o "Hablante N"),
+ * el botón para ponerle nombre, la hora y el texto.
+ */
 @Composable
-private fun FilaSegmento(segmento: Segmento) {
+private fun FilaSegmento(segmento: Segmento, nombre: String?, onNombrar: () -> Unit) {
     val colores = Pizarra.colores
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
         Box(
@@ -464,11 +517,20 @@ private fun FilaSegmento(segmento: Segmento) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.hablante, segmento.hablante),
+                    nombre ?: stringResource(R.string.hablante, segmento.hablante),
                     style = MaterialTheme.typography.labelLarge,
                     color = colores.tinta,
-                    modifier = Modifier.weight(1f),
                 )
+                TextButton(onClick = onNombrar, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = colores.tinta2)
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        stringResource(if (nombre == null) R.string.ponerle_nombre else R.string.cambiar_nombre),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colores.tinta2,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
                 Text(
                     formatoDuracion(segmento.inicio),
                     style = MaterialTheme.typography.labelMedium,

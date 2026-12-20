@@ -23,11 +23,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Guarda las Reuniones, sus Transcripciones y sus Resúmenes en la base local (Room). */
+/** Guarda las Reuniones, sus Transcripciones, sus Resúmenes y los nombres de sus Hablantes en la base local (Room). */
 class RepositorioRoom(
     private val dao: ReunionesDao,
     private val transcripciones: TranscripcionesDao,
     private val resumenes: ResumenesDao,
+    private val hablantes: HablantesDao,
 ) : RepositorioReuniones {
 
     override fun observarTodas(): Flow<List<Reunion>> =
@@ -46,6 +47,7 @@ class RepositorioRoom(
     override suspend fun borrar(id: Long) {
         transcripciones.borrar(id)
         resumenes.borrar(id)
+        hablantes.borrarTodos(id)
         dao.borrar(id)
     }
 
@@ -71,6 +73,17 @@ class RepositorioRoom(
 
     override suspend fun guardarResumen(reunionId: Long, resumen: Resumen) {
         resumenes.guardar(resumen.aEntidad(reunionId))
+    }
+
+    override fun observarNombresHablantes(reunionId: Long): Flow<Map<Int, String>> =
+        hablantes.observar(reunionId).map { lista -> lista.associate { it.numero to it.nombre } }
+
+    override suspend fun guardarNombreHablante(reunionId: Long, hablante: Int, nombre: String?) {
+        if (nombre == null) {
+            hablantes.borrar(reunionId, hablante)
+        } else {
+            hablantes.guardar(HablanteEntidad(reunionId, hablante, nombre))
+        }
     }
 }
 
