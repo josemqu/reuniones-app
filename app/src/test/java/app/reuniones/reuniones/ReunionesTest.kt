@@ -17,7 +17,7 @@ class ReunionesTest {
     private val cola = ColaFalsa()
 
     private fun reuniones(iniciales: List<Reunion> = emptyList()) =
-        Reuniones(RepositorioEnMemoria(iniciales), grabador, reloj, transcriptor, cola)
+        Reuniones(RepositorioEnMemoria(iniciales), grabador, reloj, transcriptor, ResumidorFalso(), cola)
 
     @Test
     fun alEmpezarNoHayReuniones() = runTest {

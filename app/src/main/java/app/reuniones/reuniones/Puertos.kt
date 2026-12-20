@@ -25,6 +25,13 @@ interface RepositorioReuniones {
 
     /** Guarda la Transcripción, aunque esté vacía: así se sabe que ese paso ya se hizo. */
     suspend fun guardarTranscripcion(reunionId: Long, segmentos: List<Segmento>)
+
+    /** El Resumen de una Reunión. Vacío (null) si todavía no se resumió. */
+    fun observarResumen(reunionId: Long): Flow<Resumen?>
+
+    suspend fun resumen(reunionId: Long): Resumen?
+
+    suspend fun guardarResumen(reunionId: Long, resumen: Resumen)
 }
 
 /**
@@ -110,6 +117,7 @@ class RepositorioEnMemoria(iniciales: List<Reunion> = emptyList()) : Repositorio
     override suspend fun borrar(id: Long) {
         reuniones.update { it - id }
         transcripciones.update { it - id }
+        resumenes.update { it - id }
     }
 
     private val transcripciones = MutableStateFlow<Map<Long, List<Segmento>>>(emptyMap())
@@ -121,5 +129,15 @@ class RepositorioEnMemoria(iniciales: List<Reunion> = emptyList()) : Repositorio
 
     override suspend fun guardarTranscripcion(reunionId: Long, segmentos: List<Segmento>) {
         transcripciones.update { it + (reunionId to segmentos) }
+    }
+
+    private val resumenes = MutableStateFlow<Map<Long, Resumen>>(emptyMap())
+
+    override fun observarResumen(reunionId: Long): Flow<Resumen?> = resumenes.map { it[reunionId] }
+
+    override suspend fun resumen(reunionId: Long): Resumen? = resumenes.value[reunionId]
+
+    override suspend fun guardarResumen(reunionId: Long, resumen: Resumen) {
+        resumenes.update { it + (reunionId to resumen) }
     }
 }

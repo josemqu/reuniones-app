@@ -19,6 +19,7 @@ data class Reunion(
 enum class PasoProcesamiento {
     UNIR_PEDAZOS,
     TRANSCRIBIR,
+    RESUMIR,
 }
 
 /** En qué paso falló el procesamiento y por qué. */

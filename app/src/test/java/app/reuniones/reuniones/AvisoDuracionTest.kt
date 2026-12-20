@@ -13,7 +13,7 @@ import org.junit.Test
 class AvisoDuracionTest {
 
     private val reloj = RelojFalso(Instant.parse("2026-12-18T10:05:00Z"))
-    private val reuniones = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, TranscriptorFalso(), ColaFalsa())
+    private val reuniones = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, TranscriptorFalso(), ResumidorFalso(), ColaFalsa())
 
     @Test
     fun antesDeLasTresHorasNoAvisa() = runTest {

@@ -9,6 +9,7 @@ import app.reuniones.grabacion.GrabadorMediaRecorder
 import app.reuniones.grabacion.RelojDelSistema
 import app.reuniones.procesamiento.ColaWorkManager
 import app.reuniones.reuniones.Reuniones
+import app.reuniones.resumen.ResumidorClaude
 import app.reuniones.transcripcion.TranscriptorElevenLabs
 
 /** Arma el núcleo una sola vez; lo comparten la pantalla, el servicio de Grabación y el procesamiento. */
@@ -17,10 +18,11 @@ class ReunionesApp : Application() {
         val base = BaseDeDatos.abrir(this)
         val claves = ClavesCifradas(this)
         Reuniones(
-            repositorio = RepositorioRoom(base.reuniones(), base.transcripciones()),
+            repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes()),
             grabador = GrabadorMediaRecorder(this),
             reloj = RelojDelSistema,
             transcriptor = TranscriptorElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }),
+            resumidor = ResumidorClaude(clave = { claves.leer(Proveedor.ANTHROPIC) }),
             cola = ColaWorkManager(this),
         )
     }

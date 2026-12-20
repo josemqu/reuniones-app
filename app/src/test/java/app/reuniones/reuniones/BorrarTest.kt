@@ -15,8 +15,9 @@ class BorrarTest {
     private val reloj = RelojFalso(Instant.parse("2026-12-18T10:05:00Z"))
     private val grabador = GrabadorFalso()
     private val transcriptor = TranscriptorFalso()
+    private val resumidor = ResumidorFalso()
     private val cola = ColaFalsa()
-    private val reuniones = Reuniones(RepositorioEnMemoria(), grabador, reloj, transcriptor, cola)
+    private val reuniones = Reuniones(RepositorioEnMemoria(), grabador, reloj, transcriptor, resumidor, cola)
 
     private suspend fun grabada(): Reunion {
         val reunion = reuniones.iniciar()
@@ -59,6 +60,7 @@ class BorrarTest {
         assertTrue(reuniones.lista().first().isEmpty())
         assertEquals(listOf(reunion.id), grabador.carpetasBorradas)
         assertNull(reuniones.transcripcion(reunion.id).first())
+        assertNull(reuniones.resumen(reunion.id).first())
     }
 
     @Test
@@ -90,6 +92,18 @@ class BorrarTest {
 
         assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
         assertNull(reuniones.transcripcion(reunion.id).first())
+        assertTrue(reuniones.lista().first().isEmpty())
+    }
+
+    @Test
+    fun siSeBorraMientrasSeResumeNoQuedaElResumen() = runTest {
+        val reunion = grabada()
+        resumidor.durante = { reuniones.borrar(reunion.id) }
+
+        val resultado = reuniones.procesar(reunion.id)
+
+        assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
+        assertNull(reuniones.resumen(reunion.id).first())
         assertTrue(reuniones.lista().first().isEmpty())
     }
 }

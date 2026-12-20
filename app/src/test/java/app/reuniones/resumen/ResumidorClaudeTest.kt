@@ -1,0 +1,185 @@
+package app.reuniones.resumen
+
+import app.reuniones.reuniones.FalloDeServicio
+import app.reuniones.reuniones.Resumen
+import app.reuniones.reuniones.Tarea
+import app.reuniones.reuniones.TipoFallo
+import java.io.File
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.int
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+
+/** Test de contrato: el Resumidor contra un servidor falso con la respuesta real de Claude. */
+class ResumidorClaudeTest {
+
+    private val servidor = MockWebServer()
+    private var clave: String? = "clave-de-prueba"
+    private val transcripcion = "[0:00:00] Hablante 1: Bueno, arranquemos.\n[0:00:06] Hablante 2: Dale."
+
+    private fun resumidor() = ResumidorClaude(
+        clave = { clave },
+        urlBase = servidor.url("/").toString(),
+    )
+
+    @Before
+    fun preparar() {
+        servidor.start()
+    }
+
+    @After
+    fun cerrar() {
+        runCatching { servidor.shutdown() }
+    }
+
+    @Test
+    fun mandaLaTranscripcionConElPromptYElEsquemaDelScriptDePrueba() = runTest {
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
+
+        resumidor().resumir(transcripcion)
+
+        val pedido = servidor.takeRequest()
+        assertEquals("POST", pedido.method)
+        assertEquals("/v1/messages", pedido.path)
+        assertEquals("clave-de-prueba", pedido.getHeader("x-api-key"))
+        assertEquals("2026-10-21", pedido.getHeader("anthropic-version"))
+        val cuerpo = Json.parseToJsonElement(pedido.body.readUtf8()).jsonObject
+        assertEquals("claude-sonnet-5-5", cuerpo["model"]!!.jsonPrimitive.content)
+        assertEquals(8000, cuerpo["max_tokens"]!!.jsonPrimitive.int)
+        val mensaje = cuerpo["messages"]!!.jsonArray.single().jsonObject
+        assertEquals("user", mensaje["role"]!!.jsonPrimitive.content)
+        val prompt = scriptDePrueba("resumen-prompt.md").replace("{{TRANSCRIPCION}}", transcripcion)
+        assertEquals(prompt, mensaje["content"]!!.jsonPrimitive.content)
+        val formato = cuerpo["output_config"]!!.jsonObject["format"]!!.jsonObject
+        assertEquals("json_schema", formato["type"]!!.jsonPrimitive.content)
+        assertEquals(Json.parseToJsonElement(scriptDePrueba("resumen-schema.json")), formato["schema"])
+    }
+
+    @Test
+    fun leeElResumenDeLaRespuestaReal() = runTest {
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
+
+        val resumen = resumidor().resumir(transcripcion)
+
+        assertEquals(
+            Resumen(
+                titulo = "Organización de la feria de libros",
+                temas = listOf(
+                    "Fecha y lugar de la feria de libros del club",
+                    "Cantidad de mesas necesarias y cómo conseguirlas",
+                    "Difusión de la feria con carteles",
+                    "Si se cobra entrada o es gratis",
+                ),
+                decisiones = listOf("La feria se hará el sábado 14 en el salón grande."),
+                tareas = listOf(
+                    Tarea("Confirmar la reserva del salón grande para el sábado 14", "Hablante 2", "el viernes"),
+                    Tarea("Pedir unas 20 mesas a la escuela", "Hablante 1", "esta semana"),
+                    Tarea("Armar los carteles para difundir la feria", "Hablante 3", null),
+                ),
+                pendientes = listOf(
+                    "¿Se cobra entrada o es gratis? Hay que hablarlo con la comisión y retomarlo en la próxima reunión.",
+                ),
+            ),
+            resumen,
+        )
+    }
+
+    @Test
+    fun unaClaveInvalidaEsUnFalloQueNoSeReintenta() = runTest {
+        servidor.enqueue(
+            MockResponse().setResponseCode(401)
+                .setBody("""{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"""),
+        )
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.CLAVE_INVALIDA, fallo.tipo)
+        assertFalse(fallo.tipo.reintentable)
+    }
+
+    @Test
+    fun elLimiteDeUsoSeReintenta() = runTest {
+        servidor.enqueue(
+            MockResponse().setResponseCode(429)
+                .setBody("""{"type":"error","error":{"type":"rate_limit_error","message":"rate limited"}}"""),
+        )
+
+        assertEquals(TipoFallo.LIMITE_DE_USO, fallo().tipo)
+    }
+
+    @Test
+    fun unServidorSobrecargadoSeReintenta() = runTest {
+        servidor.enqueue(
+            MockResponse().setResponseCode(529)
+                .setBody("""{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"""),
+        )
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.SERVIDOR, fallo.tipo)
+        assertTrue(fallo.tipo.reintentable)
+    }
+
+    @Test
+    fun sinConexionSeReintenta() = runTest {
+        servidor.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+        assertEquals(TipoFallo.SIN_CONEXION, fallo().tipo)
+    }
+
+    @Test
+    fun unaRespuestaCortadaPorLargoSeReintenta() = runTest {
+        val cortada = recurso("respuesta.json").replace("\"end_turn\"", "\"max_tokens\"")
+        servidor.enqueue(MockResponse().setBody(cortada))
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.SERVIDOR, fallo.tipo)
+        assertTrue(fallo.tipo.reintentable)
+    }
+
+    @Test
+    fun sinClaveNoMandaNada() = runTest {
+        clave = " "
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.FALTA_CLAVE, fallo.tipo)
+        assertEquals(0, servidor.requestCount)
+    }
+
+    @Test
+    fun laClaveNoApareceEnElMensajeDeError() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(401).setBody("clave-de-prueba no sirve"))
+
+        assertFalse(fallo().message.orEmpty().contains("clave-de-prueba"))
+    }
+
+    private suspend fun fallo(): FalloDeServicio {
+        try {
+            resumidor().resumir(transcripcion)
+        } catch (e: FalloDeServicio) {
+            return e
+        }
+        fail("Se esperaba un FalloDeServicio")
+        error("inalcanzable")
+    }
+
+    private fun recurso(nombre: String): String =
+        checkNotNull(javaClass.getResource("/anthropic/$nombre")) { "Falta el recurso $nombre" }.readText()
+
+    /** El prompt y el esquema fijados en script-prueba/: la app tiene que mandar exactamente eso. */
+    private fun scriptDePrueba(nombre: String): String = File("../script-prueba/$nombre").readText()
+}

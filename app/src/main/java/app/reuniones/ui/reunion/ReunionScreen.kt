@@ -45,8 +45,13 @@ import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.PasoProcesamiento
+import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.Segmento
+import app.reuniones.reuniones.Tarea
+import app.reuniones.ui.Trazo
+import androidx.compose.ui.graphics.Color
 import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.detalleError
 import app.reuniones.ui.esDeClave
@@ -75,14 +80,15 @@ import kotlinx.coroutines.delay
 
 /**
  * Una Reunión terminada: sus datos, cómo va el procesamiento (o el error con Reintentar),
- * la Transcripción separada por Hablante y el reproductor de la Grabación.
- * [transcripcion] es null mientras no se transcribió.
+ * el Resumen arriba, la Transcripción separada por Hablante abajo y el reproductor de la Grabación.
+ * [transcripcion] es null mientras no se transcribió; [resumen], mientras no se resumió.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReunionScreen(
     reunion: Reunion,
     transcripcion: List<Segmento>?,
+    resumen: Resumen?,
     onVolver: () -> Unit,
     onAjustes: () -> Unit = {},
     onReintentar: () -> Unit = {},
@@ -169,20 +175,23 @@ fun ReunionScreen(
                 reunion.estado == EstadoReunion.CON_ERROR && error != null -> item {
                     ConError(reunion, error, onAjustes, onReintentar)
                 }
-                reunion.estado.procesando() -> item { Procesando(reunion) }
+                reunion.estado.procesando() -> item { Procesando(reunion, transcrita = transcripcion != null) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
                 transcripcion.isEmpty() -> item { TextoSuelto(stringResource(R.string.transcripcion_vacia)) }
-                else -> {
-                    item {
-                        Text(
-                            stringResource(R.string.transcripcion_titulo).uppercase(),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colores.tinta2,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    items(transcripcion) { FilaSegmento(it) }
+                resumen != null -> item { PartesDelResumen(resumen) }
+            }
+            // La Transcripción va abajo, también mientras se resume o si falló el Resumen.
+            if (!transcripcion.isNullOrEmpty()) {
+                item {
+                    Spacer(Modifier.height(32.dp))
+                    Text(
+                        stringResource(R.string.transcripcion_titulo).uppercase(),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colores.tinta2,
+                    )
+                    Spacer(Modifier.height(8.dp))
                 }
+                items(transcripcion) { FilaSegmento(it) }
             }
         }
     }
@@ -214,9 +223,12 @@ private fun TextoSuelto(texto: String) {
     Text(texto, style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta2)
 }
 
-/** Pasos con marcador de 32 dp: la Grabación ya guardada y el paso en curso. */
+/**
+ * Pasos con marcador de 32 dp: la Grabación ya guardada, la Transcripción y el Resumen.
+ * [transcrita]: la Transcripción ya está guardada (por ejemplo, si se espera para reintentar el Resumen).
+ */
 @Composable
-private fun Procesando(reunion: Reunion) {
+private fun Procesando(reunion: Reunion, transcrita: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Paso(
             hecho = true,
@@ -224,10 +236,13 @@ private fun Procesando(reunion: Reunion) {
             texto = stringResource(R.string.paso_grabacion_guardada_texto, formatoDuracion(reunion.duracion)),
         )
         if (reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO) {
+            if (transcrita) TranscripcionGuardada()
             Paso(
                 hecho = false,
                 titulo = stringResource(R.string.paso_esperando_internet),
-                texto = stringResource(R.string.paso_esperando_internet_texto),
+                texto = stringResource(
+                    if (transcrita) R.string.paso_esperando_internet_resumen else R.string.paso_esperando_internet_texto,
+                ),
             )
         } else {
             Paso(
@@ -235,10 +250,120 @@ private fun Procesando(reunion: Reunion) {
                 titulo = stringResource(R.string.paso_transcribiendo),
                 texto = stringResource(R.string.paso_transcribiendo_texto),
             )
+            Paso(
+                hecho = false,
+                titulo = stringResource(R.string.paso_resumiendo),
+                texto = stringResource(R.string.paso_resumiendo_texto),
+            )
         }
         TextoSuelto(stringResource(R.string.procesando_aviso))
     }
 }
+
+@Composable
+private fun TranscripcionGuardada() {
+    Paso(
+        hecho = true,
+        titulo = stringResource(R.string.paso_transcripcion_guardada),
+        texto = stringResource(R.string.paso_transcribiendo_texto),
+    )
+}
+
+/** Las cuatro partes del Resumen, cada una con su tinta y su trazo. Una parte vacía lo dice. */
+@Composable
+private fun PartesDelResumen(resumen: Resumen) {
+    val colores = Pizarra.colores
+    Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
+        Parte(stringResource(R.string.resumen_decisiones), colores.decisiones, resumen.decisiones.size) {
+            resumen.decisiones.forEach { Punto(it, colores.decisiones) }
+        }
+        Parte(stringResource(R.string.resumen_tareas), colores.tareas, resumen.tareas.size) {
+            resumen.tareas.forEach { FilaTarea(it) }
+        }
+        Parte(stringResource(R.string.resumen_pendientes), colores.pendientes, resumen.pendientes.size) {
+            resumen.pendientes.forEach { Punto(it, colores.pendientes) }
+        }
+        Parte(stringResource(R.string.resumen_temas), colores.temas, resumen.temas.size) {
+            resumen.temas.forEach { Punto(it, colores.temas) }
+        }
+    }
+}
+
+/** Título de la parte con su trazo y la cuenta a la derecha; abajo, su contenido o que no hay nada. */
+@Composable
+private fun Parte(nombre: String, tinta: Color, cuenta: Int, contenido: @Composable () -> Unit) {
+    val colores = Pizarra.colores
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Trazo(tinta)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                nombre.uppercase(),
+                style = MaterialTheme.typography.titleSmall,
+                color = colores.tinta,
+                modifier = Modifier.weight(1f),
+            )
+            Text(cuenta.toString(), style = MaterialTheme.typography.labelLarge, color = colores.tinta2)
+        }
+        Spacer(Modifier.height(8.dp))
+        if (cuenta == 0) {
+            Text(
+                stringResource(R.string.resumen_parte_vacia, nombre),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colores.tinta2,
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
+        } else {
+            contenido()
+        }
+    }
+}
+
+/** Un Tema, una Decisión o un Pendiente: punto en la tinta de su parte y el texto. */
+@Composable
+private fun Punto(texto: String, tinta: Color) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Box(Modifier.padding(top = 9.dp).size(6.dp).background(tinta, CircleShape))
+        Spacer(Modifier.width(12.dp))
+        Text(texto, style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
+    }
+}
+
+/** Una Tarea: imán del responsable (si se dijo), la descripción y "Hablante 2 · el viernes". */
+@Composable
+private fun FilaTarea(tarea: Tarea) {
+    val colores = Pizarra.colores
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        val numero = tarea.responsable?.let { HABLANTE.matchEntire(it) }?.groupValues?.get(1)?.toIntOrNull()
+        Box(
+            Modifier.size(26.dp).background(
+                when {
+                    numero != null -> colores.imanes[(numero - 1).mod(colores.imanes.size)]
+                    tarea.responsable != null -> colores.tareas
+                    else -> colores.divisor
+                },
+                CircleShape,
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            val inicial = numero?.toString() ?: tarea.responsable?.firstOrNull()?.uppercase()
+            if (inicial != null) {
+                Text(inicial, style = MaterialTheme.typography.labelMedium, color = colores.inicialIman)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(tarea.descripcion, style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
+            val detalle = listOfNotNull(tarea.responsable, tarea.fecha).joinToString(" · ")
+            if (detalle.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                Text(detalle, style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
+            }
+        }
+    }
+}
+
+private val HABLANTE = Regex("Hablante (\\d+)")
 
 /** El paso que falló y la caja de error con Ir a Ajustes (si es la clave) y Reintentar. */
 @Composable
@@ -251,6 +376,7 @@ private fun ConError(reunion: Reunion, error: ErrorProcesamiento, onAjustes: () 
             titulo = stringResource(R.string.paso_grabacion_guardada),
             texto = stringResource(R.string.paso_grabacion_guardada_texto, formatoDuracion(reunion.duracion)),
         )
+        if (error.paso == PasoProcesamiento.RESUMIR) TranscripcionGuardada()
         Paso(hecho = false, titulo = tituloError(error), texto = detalleError(error), fallo = true)
         Column(
             Modifier
@@ -265,7 +391,13 @@ private fun ConError(reunion: Reunion, error: ErrorProcesamiento, onAjustes: () 
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                stringResource(if (deClave) R.string.error_revisar_clave_texto else R.string.error_reintentar_texto),
+                stringResource(
+                    when {
+                        error.paso == PasoProcesamiento.RESUMIR -> R.string.error_reintentar_resumen_texto
+                        deClave -> R.string.error_revisar_clave_texto
+                        else -> R.string.error_reintentar_texto
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colores.tinta,
             )

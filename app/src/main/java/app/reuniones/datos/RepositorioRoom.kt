@@ -4,18 +4,30 @@ import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.RepositorioReuniones
+import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.Segmento
+import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
-/** Guarda las Reuniones y sus Transcripciones en la base local (Room). */
+/** Guarda las Reuniones, sus Transcripciones y sus Resúmenes en la base local (Room). */
 class RepositorioRoom(
     private val dao: ReunionesDao,
     private val transcripciones: TranscripcionesDao,
+    private val resumenes: ResumenesDao,
 ) : RepositorioReuniones {
 
     override fun observarTodas(): Flow<List<Reunion>> =
@@ -33,6 +45,7 @@ class RepositorioRoom(
 
     override suspend fun borrar(id: Long) {
         transcripciones.borrar(id)
+        resumenes.borrar(id)
         dao.borrar(id)
     }
 
@@ -50,7 +63,55 @@ class RepositorioRoom(
             },
         )
     }
+
+    override fun observarResumen(reunionId: Long): Flow<Resumen?> =
+        resumenes.observar(reunionId).map { it?.aResumen() }
+
+    override suspend fun resumen(reunionId: Long): Resumen? = resumenes.buscar(reunionId)?.aResumen()
+
+    override suspend fun guardarResumen(reunionId: Long, resumen: Resumen) {
+        resumenes.guardar(resumen.aEntidad(reunionId))
+    }
 }
+
+private fun Resumen.aEntidad(reunionId: Long) = ResumenEntidad(
+    reunionId = reunionId,
+    titulo = titulo,
+    temas = textos(temas),
+    decisiones = textos(decisiones),
+    tareas = JsonArray(
+        tareas.map {
+            JsonObject(
+                mapOf(
+                    "descripcion" to JsonPrimitive(it.descripcion),
+                    "responsable" to JsonPrimitive(it.responsable),
+                    "fecha" to JsonPrimitive(it.fecha),
+                ),
+            )
+        },
+    ).toString(),
+    pendientes = textos(pendientes),
+)
+
+private fun ResumenEntidad.aResumen() = Resumen(
+    titulo = titulo,
+    temas = textos(temas),
+    decisiones = textos(decisiones),
+    tareas = Json.parseToJsonElement(tareas).jsonArray.map {
+        val tarea = it.jsonObject
+        Tarea(
+            descripcion = tarea["descripcion"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            responsable = (tarea["responsable"] as? JsonPrimitive)?.takeIf { p -> p !is JsonNull }?.contentOrNull,
+            fecha = (tarea["fecha"] as? JsonPrimitive)?.takeIf { p -> p !is JsonNull }?.contentOrNull,
+        )
+    },
+    pendientes = textos(pendientes),
+)
+
+private fun textos(lista: List<String>): String = JsonArray(lista.map(::JsonPrimitive)).toString()
+
+private fun textos(json: String): List<String> =
+    Json.parseToJsonElement(json).jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull }
 
 private fun TranscripcionConSegmentos.aSegmentos(): List<Segmento> =
     segmentos.sortedBy { it.orden }.map {

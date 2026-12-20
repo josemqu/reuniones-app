@@ -153,11 +153,13 @@ private fun AppReuniones(
         abierta != NINGUNA -> {
             val reunion by remember(abierta) { reuniones.reunion(abierta) }.collectAsState(initial = null)
             val transcripcion by remember(abierta) { reuniones.transcripcion(abierta) }.collectAsState(initial = null)
+            val resumen by remember(abierta) { reuniones.resumen(abierta) }.collectAsState(initial = null)
             BackHandler { abierta = NINGUNA }
             reunion?.let {
                 ReunionScreen(
                     reunion = it,
                     transcripcion = transcripcion,
+                    resumen = resumen,
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },

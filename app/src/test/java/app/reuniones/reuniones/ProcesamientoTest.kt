@@ -14,8 +14,9 @@ class ProcesamientoTest {
     private val reloj = RelojFalso(Instant.parse("2026-12-18T10:05:00Z"))
     private val grabador = GrabadorFalso()
     private val transcriptor = TranscriptorFalso()
+    private val resumidor = ResumidorFalso()
     private val cola = ColaFalsa()
-    private val reuniones = Reuniones(RepositorioEnMemoria(), grabador, reloj, transcriptor, cola)
+    private val reuniones = Reuniones(RepositorioEnMemoria(), grabador, reloj, transcriptor, resumidor, cola)
 
     private suspend fun grabada(duracion: Duration = Duration.ofMinutes(10)): Reunion {
         val reunion = reuniones.iniciar()
@@ -201,6 +202,122 @@ class ProcesamientoTest {
 
         assertEquals(EstadoReunion.LISTA, estado(reunion.id))
         assertEquals(2, transcriptor.transcritas.size)
+    }
+
+    @Test
+    fun despuesDeTranscribirResumeLaTranscripcion() = runTest {
+        val reunion = grabada()
+        transcriptor.segmentos = listOf(
+            Segmento(1, Duration.ZERO, Duration.ofSeconds(5), "Bueno, arranquemos."),
+            Segmento(2, Duration.ofSeconds(66), Duration.ofSeconds(69), "Dale."),
+        )
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(listOf("[0:00:00] Hablante 1: Bueno, arranquemos.\n[0:01:06] Hablante 2: Dale."), resumidor.resumidas)
+        assertEquals(resumidor.resumen, reuniones.resumen(reunion.id).first())
+        assertEquals(EstadoReunion.LISTA, estado(reunion.id))
+    }
+
+    @Test
+    fun laReunionTomaElTituloSugeridoPorElResumen() = runTest {
+        val reunion = grabada()
+        assertEquals(null, reuniones.reunion(reunion.id).first()?.titulo)
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals("Organización de la feria de libros", reuniones.reunion(reunion.id).first()?.titulo)
+    }
+
+    @Test
+    fun antesDeProcesarNoHayResumen() = runTest {
+        val reunion = grabada()
+
+        assertEquals(null, reuniones.resumen(reunion.id).first())
+    }
+
+    @Test
+    fun mientrasResumeLaReunionEstaResumiendo() = runTest {
+        val reunion = grabada()
+        var visto: EstadoReunion? = null
+        resumidor.durante = { visto = estado(reunion.id) }
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(EstadoReunion.RESUMIENDO, visto)
+    }
+
+    @Test
+    fun siLaTranscripcionSalioVaciaNoSePideResumen() = runTest {
+        val reunion = grabada()
+        transcriptor.segmentos = emptyList()
+
+        reuniones.procesar(reunion.id)
+
+        assertTrue(resumidor.resumidas.isEmpty())
+        assertEquals(null, reuniones.resumen(reunion.id).first())
+        assertEquals(EstadoReunion.LISTA, estado(reunion.id))
+    }
+
+    @Test
+    fun unaClaveInvalidaAlResumirQuedaConErrorEnElResumen() = runTest {
+        val reunion = grabada()
+        resumidor.falla = TipoFallo.CLAVE_INVALIDA
+
+        val resultado = reuniones.procesar(reunion.id, intento = 0)
+
+        assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
+        val ahora = reuniones.reunion(reunion.id).first()!!
+        assertEquals(EstadoReunion.CON_ERROR, ahora.estado)
+        assertEquals(ErrorProcesamiento(PasoProcesamiento.RESUMIR, TipoFallo.CLAVE_INVALIDA), ahora.error)
+        assertEquals(transcriptor.segmentos, reuniones.transcripcion(reunion.id).first())
+    }
+
+    @Test
+    fun unFalloPasajeroAlResumirVuelveAEsperar() = runTest {
+        val reunion = grabada()
+        resumidor.falla = TipoFallo.LIMITE_DE_USO
+
+        val resultado = reuniones.procesar(reunion.id, intento = 0)
+
+        assertEquals(ResultadoProcesamiento.REINTENTAR_MAS_TARDE, resultado)
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, estado(reunion.id))
+    }
+
+    @Test
+    fun alReintentarElResumenNoSeVuelveATranscribir() = runTest {
+        val reunion = grabada()
+        resumidor.falla = TipoFallo.CLAVE_INVALIDA
+        reuniones.procesar(reunion.id)
+
+        reuniones.reintentar(reunion.id)
+        resumidor.falla = null
+        reuniones.procesar(reunion.id)
+
+        assertEquals(1, transcriptor.transcritas.size)
+        assertEquals(2, resumidor.resumidas.size)
+        assertEquals(EstadoReunion.LISTA, estado(reunion.id))
+        assertEquals(resumidor.resumen, reuniones.resumen(reunion.id).first())
+    }
+
+    @Test
+    fun unaReunionYaResumidaNoSeVuelveAResumir() = runTest {
+        val reunion = grabada()
+        reuniones.procesar(reunion.id)
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(1, resumidor.resumidas.size)
+    }
+
+    @Test
+    fun descartarBorraElResumen() = runTest {
+        val reunion = grabada()
+        reuniones.procesar(reunion.id)
+
+        reuniones.descartar(reunion.id)
+
+        assertEquals(null, reuniones.resumen(reunion.id).first())
     }
 
     @Test

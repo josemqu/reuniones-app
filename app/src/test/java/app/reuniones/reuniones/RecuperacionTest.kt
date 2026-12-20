@@ -20,14 +20,14 @@ class RecuperacionTest {
     private val cola = ColaFalsa()
 
     /** La app antes del cierre de golpe. */
-    private val antes = Reuniones(repositorio, GrabadorFalso(), reloj, TranscriptorFalso(), cola)
+    private val antes = Reuniones(repositorio, GrabadorFalso(), reloj, TranscriptorFalso(), ResumidorFalso(), cola)
 
     /** El Grabador de la app abierta de nuevo: ve los pedazos que quedaron en disco. */
     private val grabador = GrabadorFalso()
     private val transcriptor = TranscriptorFalso()
 
     /** La app abierta de nuevo. */
-    private val despues = Reuniones(repositorio, grabador, reloj, transcriptor, cola)
+    private val despues = Reuniones(repositorio, grabador, reloj, transcriptor, ResumidorFalso(), cola)
 
     /** Graba [tiempo] y la app se cierra de golpe, sin terminar la Grabación. */
     private suspend fun cortadaDeGolpe(tiempo: Duration, pausada: Boolean = false): Reunion {

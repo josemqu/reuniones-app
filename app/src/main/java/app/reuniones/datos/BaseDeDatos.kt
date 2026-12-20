@@ -7,6 +7,7 @@ import androidx.room.Database
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Relation
@@ -22,16 +23,18 @@ import kotlinx.coroutines.flow.Flow
  * Los esquemas de cada versión quedan en app/schemas/.
  *
  * Versión 2: error del procesamiento en la Reunión y tablas de la Transcripción.
+ * Versión 3: tabla del Resumen, con el título sugerido.
  */
 @Database(
-    entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class],
-    version = 2,
+    entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class],
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class BaseDeDatos : RoomDatabase() {
     abstract fun reuniones(): ReunionesDao
     abstract fun transcripciones(): TranscripcionesDao
+    abstract fun resumenes(): ResumenesDao
 
     companion object {
         fun abrir(context: Context): BaseDeDatos =
@@ -71,6 +74,40 @@ data class SegmentoEntidad(
     val finMs: Long,
     val texto: String,
 )
+
+/**
+ * El Resumen de una Reunión. Cada parte es una lista guardada como texto JSON:
+ * las partes se leen y se guardan siempre enteras.
+ */
+@Entity(tableName = "resumenes")
+data class ResumenEntidad(
+    @PrimaryKey val reunionId: Long,
+    /** El título que sugirió el Resumidor. */
+    val titulo: String,
+    /** Lista JSON de textos. */
+    val temas: String,
+    /** Lista JSON de textos. */
+    val decisiones: String,
+    /** Lista JSON de objetos con descripcion, responsable y fecha. */
+    val tareas: String,
+    /** Lista JSON de textos. */
+    val pendientes: String,
+)
+
+@Dao
+interface ResumenesDao {
+    @Query("SELECT * FROM resumenes WHERE reunionId = :reunionId")
+    fun observar(reunionId: Long): Flow<ResumenEntidad?>
+
+    @Query("SELECT * FROM resumenes WHERE reunionId = :reunionId")
+    suspend fun buscar(reunionId: Long): ResumenEntidad?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun guardar(resumen: ResumenEntidad)
+
+    @Query("DELETE FROM resumenes WHERE reunionId = :reunionId")
+    suspend fun borrar(reunionId: Long)
+}
 
 data class TranscripcionConSegmentos(
     @Embedded val transcripcion: TranscripcionEntidad,
