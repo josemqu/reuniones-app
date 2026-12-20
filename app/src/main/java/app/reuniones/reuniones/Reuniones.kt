@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -202,7 +203,7 @@ class Reuniones(
 
     /**
      * Un paso del procesamiento. [hecho] mira si su resultado ya está guardado;
-     * [hacer] lo calcula y lo guarda. Unir pedazos (#9) y Resumir (#7) se suman a [pasos].
+     * [hacer] lo calcula y lo guarda. Resumir (#7) se suma a [pasos].
      */
     private class Paso(
         val nombre: PasoProcesamiento,
@@ -212,6 +213,21 @@ class Reuniones(
     )
 
     private val pasos = listOf(
+        Paso(
+            nombre = PasoProcesamiento.UNIR_PEDAZOS,
+            estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+            hecho = { reunion ->
+                val ruta = reunion.rutaGrabacion
+                repositorio.transcripcion(reunion.id) != null || ruta == null || !grabador.faltaUnir(ruta)
+            },
+            hacer = { reunion ->
+                try {
+                    grabador.unir(checkNotNull(reunion.rutaGrabacion))
+                } catch (e: Exception) {
+                    throw FalloDeServicio(TipoFallo.SIN_GRABACION, "No se pudieron unir los pedazos", e)
+                }
+            },
+        ),
         Paso(
             nombre = PasoProcesamiento.TRANSCRIBIR,
             estado = EstadoReunion.TRANSCRIBIENDO,
@@ -235,6 +251,44 @@ class Reuniones(
     /** Una Reunión que se grabó tan poco que hay que preguntar si se descarta. */
     val porConfirmarDescarte: StateFlow<Reunion?> = _porConfirmarDescarte.asStateFlow()
 
+    /**
+     * Para llamar al abrir la app. Una Reunión que quedó grabando o en pausa sin Grabación
+     * en curso se cortó de golpe (sin batería, o Android cerró la app): se cierra con lo que
+     * quedó en disco y se manda a procesar. Si no quedó audio, se descarta.
+     *
+     * Una Grabación corta recuperada se procesa sin preguntar: nadie vio el cierre.
+     * También se manda a procesar lo que esperaba procesamiento sin estar en la cola,
+     * como una Grabación corta cuya pregunta de descarte quedó sin contestar al cerrar la app.
+     */
+    suspend fun recuperarInterrumpidas(): Unit = mutex.withLock {
+        val enEstaApp = setOfNotNull(enCurso.value?.id, porConfirmarDescarte.value?.id)
+        for (reunion in repositorio.observarTodas().first()) {
+            if (reunion.id in enEstaApp) continue
+            when (reunion.estado) {
+                EstadoReunion.GRABANDO, EstadoReunion.PAUSADA -> {
+                    val grabada = grabador.recuperar(reunion.id)
+                    if (grabada == null) {
+                        repositorio.borrar(reunion.id)
+                    } else {
+                        repositorio.guardar(
+                            reunion.copy(
+                                duracion = grabada.duracion,
+                                estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+                                rutaGrabacion = grabada.ruta,
+                            ),
+                        )
+                        cola.programar(reunion.id)
+                    }
+                }
+                in PROCESABLES -> cola.programar(reunion.id)
+                else -> Unit
+            }
+        }
+    }
+
+    /** La Grabación en curso ya lleva [AVISO_GRABACION_LARGA]: hay que avisar que sigue grabando. */
+    fun hayQueAvisarQueSigueGrabando(): Boolean = tiempoGrabado() >= AVISO_GRABACION_LARGA
+
     /** Cuánto lleva la Grabación en curso. Cero si no se está grabando. */
     fun tiempoGrabado(): Duration {
         if (enCurso.value == null) return Duration.ZERO
@@ -256,6 +310,9 @@ class Reuniones(
     companion object {
         /** Cuántas veces se intenta solo un paso que falla por algo pasajero, antes de mostrar el error. */
         const val INTENTOS_AUTOMATICOS = 5
+
+        /** A este tiempo de Grabación la app avisa que sigue grabando, por si se olvidó de terminarla. */
+        val AVISO_GRABACION_LARGA: Duration = Duration.ofHours(3)
 
         /** Una Grabación más corta que esto probablemente se hizo sin querer. */
         private val DURACION_MINIMA: Duration = Duration.ofSeconds(30)

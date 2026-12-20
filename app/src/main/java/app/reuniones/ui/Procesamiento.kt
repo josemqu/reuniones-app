@@ -32,6 +32,7 @@ fun EstadoReunion.procesando(): Boolean =
 
 /** El servicio que hace cada paso. Sirve para los mensajes de error. */
 fun PasoProcesamiento.servicio(): String = when (this) {
+    PasoProcesamiento.UNIR_PEDAZOS -> "Reuniones"
     PasoProcesamiento.TRANSCRIBIR -> "ElevenLabs"
 }
 
@@ -42,6 +43,7 @@ fun ErrorProcesamiento.esDeClave(): Boolean =
 /** "No se pudo transcribir". */
 @Composable
 fun tituloError(error: ErrorProcesamiento): String = when (error.paso) {
+    PasoProcesamiento.UNIR_PEDAZOS -> stringResource(R.string.error_unir_pedazos)
     PasoProcesamiento.TRANSCRIBIR -> stringResource(R.string.error_transcribir)
 }
 

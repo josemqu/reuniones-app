@@ -78,6 +78,10 @@
     <string name="estado_resumiendo">Resumiendo</string>
     <string name="estado_con_error">Con error</string>
     <string name="reintentar">Reintentar</string>
+    <string name="canal_avisos">Avisos</string>
+    <string name="aviso_sigue_grabando_titulo">Sigue grabando</string>
+    <string name="aviso_sigue_grabando_texto">La Grabación ya lleva 3 horas. Si la Reunión terminó, tocá Terminar.</string>
+    <string name="error_unir_pedazos">No se pudo armar la Grabación</string>
     <string name="error_transcribir">No se pudo transcribir</string>
     <string name="error_falta_clave">Falta la clave de %1$s.</string>
     <string name="error_clave_invalida">La clave de %1$s no es válida.</string>
