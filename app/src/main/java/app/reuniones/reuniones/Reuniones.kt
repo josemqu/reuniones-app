@@ -139,7 +139,7 @@ class Reuniones(
      * Borra solo el audio para ahorrar espacio. La Transcripción y el Resumen quedan.
      * No hace nada mientras falte transcribir: sin el audio no se podría.
      */
-    suspend fun borrarGrabacion(id: Long) {
+    suspend fun borrarGrabacion(id: Long): Unit = mutex.withLock {
         val reunion = repositorio.buscar(id) ?: return
         val ruta = reunion.rutaGrabacion ?: return
         if (repositorio.transcripcion(id) == null) return
@@ -162,7 +162,7 @@ class Reuniones(
      * Le pone nombre a un Hablante de la Reunión. Un nombre en blanco lo vuelve a "Hablante N".
      * La Transcripción y el Resumen guardados no cambian: los nombres se aplican al mostrar.
      */
-    suspend fun nombrarHablante(id: Long, hablante: Int, nombre: String) {
+    suspend fun nombrarHablante(id: Long, hablante: Int, nombre: String): Unit = mutex.withLock {
         if (repositorio.buscar(id) == null) return
         repositorio.guardarNombreHablante(id, hablante, nombre.trim().ifEmpty { null })
     }
@@ -209,15 +209,18 @@ class Reuniones(
     }
 
     /** El botón Reintentar: borra el error y vuelve a procesar desde el paso que falló. */
-    suspend fun reintentar(id: Long) {
+    suspend fun reintentar(id: Long): Unit = mutex.withLock {
         val reunion = repositorio.buscar(id) ?: return
         if (reunion.estado != EstadoReunion.CON_ERROR) return
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null))
         cola.programar(id, deNuevo = true)
     }
 
-    /** Cambia una Reunión solo si todavía existe (pudo borrarse mientras se procesaba). */
-    private suspend fun actualizar(id: Long, cambio: Reunion.() -> Reunion) {
+    /**
+     * Cambia una Reunión solo si todavía existe (pudo borrarse mientras se procesaba).
+     * Leer, cambiar y guardar pasa sin que otro cambio se meta en el medio.
+     */
+    private suspend fun actualizar(id: Long, cambio: Reunion.() -> Reunion): Unit = mutex.withLock {
         val reunion = repositorio.buscar(id) ?: return
         repositorio.guardar(reunion.cambio())
     }
@@ -258,7 +261,9 @@ class Reuniones(
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
                 val segmentos = transcriptor.transcribir(ruta)
                 // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
-                if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)
+                mutex.withLock {
+                    if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)
+                }
             },
         ),
         Paso(
@@ -269,11 +274,13 @@ class Reuniones(
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
                 val resumen = resumidor.resumir(textoTranscripcion(segmentos))
-                // Si la borraron mientras se resumía, no queda un Resumen suelto.
-                if (repositorio.buscar(reunion.id) == null) return@Paso
-                repositorio.guardarResumen(reunion.id, resumen)
-                // El título sugerido no pisa un título que ya tenga la Reunión.
-                actualizar(reunion.id) { copy(titulo = titulo ?: resumen.titulo) }
+                mutex.withLock {
+                    // Si la borraron mientras se resumía, no queda un Resumen suelto.
+                    val actual = repositorio.buscar(reunion.id) ?: return@withLock
+                    repositorio.guardarResumen(reunion.id, resumen)
+                    // El título sugerido no pisa un título que ya tenga la Reunión.
+                    repositorio.guardar(actual.copy(titulo = actual.titulo ?: resumen.titulo))
+                }
             },
         ),
     )
