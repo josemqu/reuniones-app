@@ -132,12 +132,14 @@ private fun ReunionEntidad.aReunion() = Reunion(
     estado = EstadoReunion.valueOf(estado),
     rutaGrabacion = rutaGrabacion,
     error = if (errorPaso != null && errorTipo != null) {
-        ErrorProcesamiento(PasoProcesamiento.valueOf(errorPaso), TipoFallo.valueOf(errorTipo))
+        ErrorProcesamiento(PasoProcesamiento.valueOf(errorPaso), TipoFallo.valueOf(errorTipo), errorDetalle)
     } else {
         null
     },
     fallosSeguidos = fallosSeguidos,
     cargada = cargada,
+    tiempoTranscribir = tiempoTranscribirMs?.let(Duration::ofMillis),
+    tiempoResumir = tiempoResumirMs?.let(Duration::ofMillis),
 )
 
 private fun Reunion.aEntidad() = ReunionEntidad(
@@ -149,6 +151,9 @@ private fun Reunion.aEntidad() = ReunionEntidad(
     rutaGrabacion = rutaGrabacion,
     errorPaso = error?.paso?.name,
     errorTipo = error?.tipo?.name,
+    errorDetalle = error?.detalle,
     fallosSeguidos = fallosSeguidos,
     cargada = cargada,
+    tiempoTranscribirMs = tiempoTranscribir?.toMillis(),
+    tiempoResumirMs = tiempoResumir?.toMillis(),
 )

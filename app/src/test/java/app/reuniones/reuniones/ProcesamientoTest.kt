@@ -128,6 +128,30 @@ class ProcesamientoTest {
     }
 
     @Test
+    fun elMensajeDelServicioQuedaEnElError() = runTest {
+        val reunion = grabada()
+        transcriptor.falla = TipoFallo.RECHAZADO
+        transcriptor.detalleFalla = "Free Tier usage disabled."
+
+        reuniones.procesar(reunion.id)
+
+        val ahora = reuniones.reunion(reunion.id).first()!!
+        assertEquals(
+            ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, TipoFallo.RECHAZADO, "Free Tier usage disabled."),
+            ahora.error,
+        )
+    }
+
+    @Test
+    fun sinCreditosQuedaConErrorSinReintentarSola() = runTest {
+        val reunion = grabada()
+        transcriptor.falla = TipoFallo.SIN_CREDITOS
+
+        assertEquals(ResultadoProcesamiento.TERMINADO, reuniones.procesar(reunion.id))
+        assertEquals(EstadoReunion.CON_ERROR, reuniones.reunion(reunion.id).first()!!.estado)
+    }
+
+    @Test
     fun unaClaveInvalidaQuedaConErrorSinReintentarSola() = runTest {
         val reunion = grabada()
         transcriptor.falla = TipoFallo.CLAVE_INVALIDA

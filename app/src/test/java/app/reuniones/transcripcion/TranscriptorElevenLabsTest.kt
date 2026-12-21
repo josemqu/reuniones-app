@@ -45,6 +45,19 @@ class TranscriptorElevenLabsTest {
     }
 
     @Test
+    fun avisaCuantoSubioDelAudioHastaTerminar() = runTest {
+        grabacion.writeBytes(ByteArray(200_000) { it.toByte() })
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
+        val avisos = mutableListOf<Float>()
+
+        transcriptor().transcribir(grabacion.path) { avisos += it }
+
+        assertTrue("avisó varias veces: $avisos", avisos.size > 2)
+        assertEquals(avisos.sorted(), avisos)
+        assertEquals(1f, avisos.last(), 0f)
+    }
+
+    @Test
     fun mandaLaGrabacionConSeparacionDeHablantesYEnEspanol() = runTest {
         servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
 
@@ -183,6 +196,42 @@ class TranscriptorElevenLabsTest {
         servidor.enqueue(MockResponse().setResponseCode(401).setBody("clave-de-prueba no sirve"))
 
         assertFalse(fallo().message.orEmpty().contains("clave-de-prueba"))
+    }
+
+    @Test
+    fun sinCreditosEsUnFalloPropioQueNoSeReintenta() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(401).setBody(
+            """{"detail":{"status":"quota_exceeded","message":"This request exceeds your quota of 10000."}}""",
+        ))
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.SIN_CREDITOS, fallo.tipo)
+        assertFalse(fallo.tipo.reintentable)
+    }
+
+    @Test
+    fun unaClaveSinPermisoParaSpeechToTextEsUnFalloPropio() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(401).setBody(
+            """{"detail":{"status":"missing_permissions","message":"The API key you used is missing the permission speech_to_text."}}""",
+        ))
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.SIN_PERMISO, fallo.tipo)
+        assertFalse(fallo.tipo.reintentable)
+    }
+
+    @Test
+    fun otroMotivoDe401MuestraElMensajeDelServicio() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(401).setBody(
+            """{"detail":{"status":"detected_unusual_activity","message":"Free Tier usage disabled."}}""",
+        ))
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.RECHAZADO, fallo.tipo)
+        assertEquals("Free Tier usage disabled.", fallo.detalle)
     }
 
     private suspend fun fallo(): FalloDeServicio {

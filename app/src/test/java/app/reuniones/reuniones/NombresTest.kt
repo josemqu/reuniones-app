@@ -152,6 +152,33 @@ class NombresTest {
     }
 
     @Test
+    fun renombrarUnHablanteConNombreCambiaElNombreEnTodaLaReunion() = runTest {
+        resumidor.resumen = resumidor.resumen.copy(tareas = listOf(Tarea("Pedir presupuesto", "Hablante 1", null)))
+        val reunion = lista()
+        reuniones.nombrarHablante(reunion.id, 1, "Carlos")
+
+        reuniones.nombrarHablante(reunion.id, 1, "Carlos Pérez")
+
+        assertEquals(mapOf(1 to "Carlos Pérez"), reuniones.nombresHablantes(reunion.id).first())
+        assertEquals(listOf("Carlos Pérez"), reuniones.filas().first().single().hablantes.map { it.nombre })
+        assertEquals("Carlos Pérez", reuniones.tareasAbiertas().first().single().conNombres.responsable)
+        assertEquals(listOf("Carlos Pérez"), reuniones.estadisticas(reunion.id).first().hablantes.map { it.nombre })
+    }
+
+    @Test
+    fun borrarElNombreDeUnHablanteLoVuelveAHablanteConNumeroEnTodaLaReunion() = runTest {
+        resumidor.resumen = resumidor.resumen.copy(tareas = listOf(Tarea("Pedir presupuesto", "Hablante 1", null)))
+        val reunion = lista()
+        reuniones.nombrarHablante(reunion.id, 1, "Carlos")
+
+        reuniones.nombrarHablante(reunion.id, 1, "")
+
+        assertEquals(listOf("Hablante 1"), reuniones.filas().first().single().hablantes.map { it.nombre })
+        assertEquals("Hablante 1", reuniones.tareasAbiertas().first().single().conNombres.responsable)
+        assertEquals(listOf("Hablante 1"), reuniones.estadisticas(reunion.id).first().hablantes.map { it.nombre })
+    }
+
+    @Test
     fun losNombresSonDeCadaReunion() = runTest {
         val primera = lista()
         val segunda = lista()

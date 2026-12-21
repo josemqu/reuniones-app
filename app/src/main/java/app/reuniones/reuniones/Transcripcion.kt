@@ -37,9 +37,10 @@ fun cabeceraTranscripcion(segmentos: List<Segmento>, nombres: Map<Int, String>):
 interface Transcriptor {
     /**
      * Devuelve los segmentos de la Transcripción, en orden. Vacío si no se detectó voz.
+     * [alSubir] recibe cuánto se subió del audio, de 0 a 1, mientras se sube.
      * @throws FalloDeServicio si el servicio no pudo transcribir.
      */
-    suspend fun transcribir(rutaGrabacion: String): Transcrita
+    suspend fun transcribir(rutaGrabacion: String, alSubir: (Float) -> Unit = {}): Transcrita
 }
 
 /** Lo que devuelve el [Transcriptor]: los segmentos y cuántos segundos de audio se mandaron (el uso que cobra ElevenLabs). */
@@ -49,6 +50,12 @@ data class Transcrita(val segmentos: List<Segmento>, val segundosAudio: Double?)
 enum class TipoFallo(val reintentable: Boolean) {
     FALTA_CLAVE(reintentable = false),
     CLAVE_INVALIDA(reintentable = false),
+
+    /** El servicio dice que no hay créditos o saldo (ElevenLabs `quota_exceeded`, Anthropic `billing_error`). Reintentar no sirve. */
+    SIN_CREDITOS(reintentable = false),
+
+    /** La clave es válida pero no tiene permiso para esto (`missing_permissions`, `permission_error`). */
+    SIN_PERMISO(reintentable = false),
     LIMITE_DE_USO(reintentable = true),
     SERVIDOR(reintentable = true),
     SIN_CONEXION(reintentable = true),
@@ -72,6 +79,8 @@ class FalloDeServicio(
     mensaje: String,
     causa: Throwable? = null,
     val costo: Costo? = null,
+    /** El mensaje que el servicio dio para explicar el rechazo, si lo dio. Nunca incluye la clave. */
+    val detalle: String? = null,
 ) : Exception(mensaje, causa)
 
 /**

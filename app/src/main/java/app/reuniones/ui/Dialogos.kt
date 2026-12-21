@@ -111,8 +111,9 @@ fun TituloDialog(actual: String, onGuardar: (String) -> Unit, onCancelar: () -> 
     )
 
 /**
- * Le pone nombre a un Hablante, en una hoja inferior con el teclado abierto. [ejemplo] es lo primero
- * que dijo, para reconocerlo, y [frases] cuántas veces habló en total.
+ * Le pone nombre a un Hablante, o se lo cambia, en una hoja inferior con el teclado abierto. Si ya tenía
+ * nombre, viene escrito y seleccionado. Vacío vuelve a "Hablante N". [ejemplo] es lo primero que dijo,
+ * para reconocerlo, y [frases] cuántas veces habló en total.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,7 +127,8 @@ fun NombreHablanteHoja(
 ) {
     val colores = Pizarra.colores
     val numero = stringResource(R.string.hablante, hablante)
-    var valor by remember { mutableStateOf(nombres[hablante].orEmpty()) }
+    val actual = nombres[hablante].orEmpty()
+    var valor by remember { mutableStateOf(TextFieldValue(actual, TextRange(0, actual.length))) }
     val foco = remember { FocusRequester() }
     ModalBottomSheet(
         onDismissRequest = onCancelar,
@@ -135,7 +137,9 @@ fun NombreHablanteHoja(
     ) {
         LaunchedEffect(Unit) { foco.requestFocus() }
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
-            Text(stringResource(R.string.ponerle_nombre), style = MaterialTheme.typography.headlineSmall, color = colores.tinta)
+            Text(
+                stringResource(if (actual.isEmpty()) R.string.ponerle_nombre else R.string.cambiar_nombre),
+                style = MaterialTheme.typography.headlineSmall, color = colores.tinta)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Iman(hablante, nombres)
@@ -168,7 +172,7 @@ fun NombreHablanteHoja(
                 }
                 Spacer(Modifier.width(8.dp))
                 Button(
-                    onClick = { onGuardar(valor) },
+                    onClick = { onGuardar(valor.text) },
                     colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.heightIn(min = 48.dp),

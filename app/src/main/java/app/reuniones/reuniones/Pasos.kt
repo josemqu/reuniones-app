@@ -47,7 +47,7 @@ enum class AccionDeError { IR_A_AJUSTES, REINTENTAR }
  */
 fun ErrorProcesamiento.acciones(): List<AccionDeError> = when (tipo) {
     TipoFallo.FALTA_CLAVE -> listOf(AccionDeError.IR_A_AJUSTES)
-    TipoFallo.CLAVE_INVALIDA -> listOf(AccionDeError.IR_A_AJUSTES, AccionDeError.REINTENTAR)
+    TipoFallo.CLAVE_INVALIDA, TipoFallo.SIN_CREDITOS, TipoFallo.SIN_PERMISO -> listOf(AccionDeError.IR_A_AJUSTES, AccionDeError.REINTENTAR)
     TipoFallo.AUDIO_MUY_GRANDE -> emptyList()
     else -> listOf(AccionDeError.REINTENTAR)
 }

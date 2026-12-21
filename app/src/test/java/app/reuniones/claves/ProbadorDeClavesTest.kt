@@ -77,6 +77,37 @@ class ProbadorDeClavesTest {
     }
 
     @Test
+    fun unaClaveSinCreditosLoDice() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(401).setBody(
+            """{"detail":{"status":"quota_exceeded","message":"quota"}}""",
+        ))
+        servidor.enqueue(MockResponse().setResponseCode(402).setBody(
+            """{"type":"error","error":{"type":"billing_error","message":"low"}}""",
+        ))
+
+        assertEquals(PruebaDeClave.SIN_CREDITOS, probador().probar(Proveedor.ELEVENLABS, "x"))
+        assertEquals(PruebaDeClave.SIN_CREDITOS, probador().probar(Proveedor.ANTHROPIC, "x"))
+    }
+
+    @Test
+    fun unaClaveDeAnthropicSinPermisoLoDice() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(403).setBody(
+            """{"type":"error","error":{"type":"permission_error","message":"no"}}""",
+        ))
+
+        assertEquals(PruebaDeClave.SIN_PERMISO, probador().probar(Proveedor.ANTHROPIC, "x"))
+    }
+
+    @Test
+    fun otroMotivoDeRechazoNoSeTomaPorClaveInvalida() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(401).setBody(
+            """{"detail":{"status":"detected_unusual_activity","message":"Free Tier usage disabled."}}""",
+        ))
+
+        assertEquals(PruebaDeClave.RECHAZADA, probador().probar(Proveedor.ELEVENLABS, "x"))
+    }
+
+    @Test
     fun unErrorDelServicioEsQueNoRespondio() = runTest {
         servidor.enqueue(MockResponse().setResponseCode(503))
 

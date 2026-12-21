@@ -21,6 +21,9 @@ class TranscriptorFalso : Transcriptor {
     var segmentos: List<Segmento> = listOf(Segmento(1, Duration.ZERO, Duration.ofSeconds(4), "Bueno, arranquemos."))
     var falla: TipoFallo? = null
 
+    /** El mensaje del servicio que acompaña a [falla], si lo hay. */
+    var detalleFalla: String? = null
+
     /** Los segundos de audio que "mandó" en cada intento. */
     var segundosAudio: Double? = 600.0
 
@@ -34,10 +37,16 @@ class TranscriptorFalso : Transcriptor {
     /** Se llama mientras "transcribe", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun transcribir(rutaGrabacion: String): Transcrita {
+    private var alSubir: (Float) -> Unit = {}
+
+    /** Avisa, como el Transcriptor real mientras manda el audio, cuánto se subió. Solo sirve dentro de [durante]. */
+    fun subir(fraccion: Float) = alSubir(fraccion)
+
+    override suspend fun transcribir(rutaGrabacion: String, alSubir: (Float) -> Unit): Transcrita {
+        this.alSubir = alSubir
         transcritas += rutaGrabacion
         durante()
-        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
+        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar, detalle = detalleFalla) }
         excepcion?.let { throw it }
         return Transcrita(segmentos, segundosAudio)
     }

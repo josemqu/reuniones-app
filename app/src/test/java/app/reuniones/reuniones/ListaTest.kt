@@ -161,29 +161,77 @@ class ListaTest {
     }
 
     @Test
-    fun agrupaEnHoyEstaSemanaYAntes() = runTest {
-        val ahora = Instant.parse("2026-12-18T20:00:00Z")
+    fun conSoloReunionesDeHoyHayUnSoloGrupo() = runTest {
         val hoy = procesada("Hoy")
-        val filas = reuniones.filas().first()
-
-        val grupos = filas.agruparPorFecha(ahora, ZoneOffset.UTC)
-
-        assertEquals(listOf(GrupoDeFecha.HOY), grupos.map { it.grupo })
-        assertEquals(listOf(hoy.id), grupos.single().filas.map { it.reunion.id })
-    }
-
-    @Test
-    fun separaLasReunionesPorDiaEnTresGrupos() = runTest {
-        val antes = procesada("Antes") // 18 dic
-        reloj.avanzar(Duration.ofDays(8))
-        val semana = procesada("Semana") // 26 dic
-        reloj.avanzar(Duration.ofDays(3))
-        val hoy = procesada("Hoy") // 29 dic
-        val ahora = Instant.parse("2026-12-29T23:30:00Z")
+        val ahora = Instant.parse("2026-12-18T20:00:00Z")
 
         val grupos = reuniones.filas().first().agruparPorFecha(ahora, ZoneOffset.UTC)
 
-        assertEquals(listOf(GrupoDeFecha.HOY, GrupoDeFecha.ESTA_SEMANA, GrupoDeFecha.ANTES), grupos.map { it.grupo })
-        assertEquals(listOf(listOf(hoy.id), listOf(semana.id), listOf(antes.id)), grupos.map { g -> g.filas.map { it.reunion.id } })
+        assertEquals(listOf(GrupoDeFecha.Hoy), grupos.map { it.grupo })
+        assertEquals(listOf(hoy.id), grupos.single().filas.map { it.reunion.id })
+    }
+
+    private fun filaDel(dia: String, id: Long): FilaDeLista = FilaDeLista(
+        reunion = Reunion(id, null, Instant.parse("${dia}T12:00:00Z"), Duration.ofMinutes(10), EstadoReunion.LISTA),
+        cuentas = null,
+        hablantes = emptyList(),
+        costoDolares = null,
+        sinVoz = false,
+        textoBuscable = "",
+    )
+
+    private fun nombres(grupos: List<GrupoDeFilas>) = grupos.map { it.grupo.nombre }
+    private fun ids(grupos: List<GrupoDeFilas>) = grupos.map { g -> g.filas.map { it.reunion.id } }
+
+    @Test
+    fun separaEnHoyEstaSemanaEsteMesYUnGrupoPorMes() {
+        // Hoy es domingo 20 de diciembre de 2026.
+        val ahora = Instant.parse("2026-12-20T15:00:00Z")
+        val filas = listOf(
+            filaDel("2026-12-20", 1),
+            filaDel("2026-12-14", 2), // hace 6 días: todavía es esta semana
+            filaDel("2026-12-13", 3), // hace 7 días: este mes
+            filaDel("2026-12-01", 4),
+            filaDel("2026-11-30", 5),
+            filaDel("2026-11-02", 6),
+            filaDel("2026-10-15", 7),
+            filaDel("2026-01-01", 8),
+            filaDel("2025-12-31", 9),
+        )
+
+        val grupos = filas.agruparPorFecha(ahora, ZoneOffset.UTC)
+
+        assertEquals(
+            listOf("Hoy", "Esta semana", "Este mes", "Noviembre", "Octubre", "Enero", "Diciembre 2025"),
+            nombres(grupos),
+        )
+        assertEquals(listOf(listOf(1L), listOf(2L), listOf(3L, 4L), listOf(5L, 6L), listOf(7L), listOf(8L), listOf(9L)), ids(grupos))
+    }
+
+    @Test
+    fun alEmpezarElAnoLaSemanaTomaDiasDelAnoAnteriorYLosMesesViejosLlevanAno() {
+        // Hoy es 3 de enero de 2027: la semana llega al 28 de diciembre y no queda nada para «Este mes».
+        val ahora = Instant.parse("2027-01-03T09:00:00Z")
+        val filas = listOf(
+            filaDel("2027-01-02", 1),
+            filaDel("2026-12-28", 2),
+            filaDel("2026-12-27", 3),
+            filaDel("2026-11-10", 4),
+        )
+
+        val grupos = filas.agruparPorFecha(ahora, ZoneOffset.UTC)
+
+        assertEquals(listOf("Esta semana", "Diciembre 2026", "Noviembre 2026"), nombres(grupos))
+        assertEquals(listOf(listOf(1L, 2L), listOf(3L), listOf(4L)), ids(grupos))
+    }
+
+    @Test
+    fun cadaGrupoTieneUnaClaveDistintaQueNoCambiaEntreAnos() {
+        val ahora = Instant.parse("2026-12-20T15:00:00Z")
+        val filas = listOf(filaDel("2026-12-20", 1), filaDel("2026-12-18", 2), filaDel("2026-12-02", 3), filaDel("2026-11-02", 4), filaDel("2025-11-02", 5))
+
+        val claves = filas.agruparPorFecha(ahora, ZoneOffset.UTC).map { it.grupo.clave }
+
+        assertEquals(listOf("hoy", "semana", "mes", "2026-11", "2025-11"), claves)
     }
 }

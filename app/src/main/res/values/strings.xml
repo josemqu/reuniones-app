@@ -128,6 +128,15 @@
     <string name="error_rechazado">%1$s no pudo leer la Grabación.</string>
     <string name="error_sin_grabacion">La Reunión no tiene Grabación.</string>
     <string name="error_audio_muy_grande">El audio pesa más de 3 GB, lo máximo que acepta %1$s.</string>
+    <string name="error_sin_creditos_elevenlabs">ElevenLabs dice que no alcanzan los créditos para este audio, o que la clave llegó a su límite de créditos. Revisá el límite de la clave en ElevenLabs.</string>
+    <string name="error_sin_creditos">%1$s dice que no hay saldo suficiente. Revisá la facturación de tu cuenta en %1$s.</string>
+    <string name="error_sin_permiso_elevenlabs">La clave de ElevenLabs no tiene permiso para Speech to Text. Activalo en la clave, en ElevenLabs.</string>
+    <string name="error_sin_permiso">La clave de %1$s no tiene permiso para esto. Revisá los permisos de la clave en %1$s.</string>
+    <string name="error_rechazado_con_detalle">%1$s respondió: %2$s</string>
+    <string name="error_arreglado_texto">Cuando lo arregles, tocá Reintentar.</string>
+    <string name="clave_sin_creditos">Sin créditos o saldo</string>
+    <string name="clave_sin_permiso">La clave no tiene permiso</string>
+    <string name="clave_rechazada">El servicio rechazó la clave</string>
     <string name="error_revisar_clave">Revisá la clave de %1$s</string>
     <string name="error_revisar_clave_texto">Pegá la clave en Ajustes y tocá Reintentar.</string>
     <string name="error_reintentar_texto">La app ya probó varias veces. Al reintentar, sigue desde este paso.</string>
@@ -164,6 +173,7 @@
     <string name="transcripcion_vacia">No se detectó voz en la Grabación. La Transcripción quedó vacía.</string>
     <string name="hablante">Hablante %1$d</string>
     <string name="ponerle_nombre">Ponerle nombre</string>
+    <string name="cambiar_nombre">Cambiar nombre</string>
     <string name="nombre_etiqueta">Nombre</string>
     <string name="hablante_dice">%1$s dice «%2$s».</string>
     <plurals name="hablante_dice_y_mas">
@@ -174,6 +184,7 @@
     <string name="cambiar_titulo">Cambiar título</string>
     <string name="titulo_etiqueta">Título</string>
     <string name="paso_resumiendo">Resumiendo</string>
+    <string name="paso_avance">Cerca del %1$d %%</string>
     <string name="paso_resumiendo_texto">Temas, Decisiones, Tareas y Pendientes</string>
     <string name="paso_esperando_internet_resumen">El Resumen empieza solo cuando haya conexión</string>
     <string name="error_reintentar_resumen_texto">La Transcripción ya está guardada. Al reintentar, solo se hace el Resumen.</string>
@@ -192,11 +203,8 @@
     <string name="tareas_ver_todas">Ver las %1$d Tareas</string>
     <string name="tareas_ver_menos">Ver menos</string>
     <string name="tarea_marcar_hecha">Marcar como hecha: %1$s</string>
-    <string name="grupo_hoy">Hoy</string>
-    <string name="grupo_esta_semana">Esta semana</string>
-    <string name="grupo_antes">Antes</string>
-    <string name="lista_meta_hora">%1$s · %2$s</string>
     <string name="lista_meta_cargada">%1$s · %2$s · cargada</string>
+    <string name="lista_meta_grabada">%1$s · %2$s · grabada</string>
     <string name="lista_sin_voz">Sin Resumen: no se detectó voz.</string>
     <plurals name="cuenta_temas"><item quantity="one">%1$d Tema</item><item quantity="other">%1$d Temas</item></plurals>
     <plurals name="cuenta_decisiones"><item quantity="one">%1$d Decisión</item><item quantity="other">%1$d Decisiones</item></plurals>

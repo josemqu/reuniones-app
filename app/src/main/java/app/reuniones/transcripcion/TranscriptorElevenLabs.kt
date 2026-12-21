@@ -24,6 +24,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import app.reuniones.servicios.CuerpoQueCuenta
 import app.reuniones.servicios.claveDe
 import app.reuniones.servicios.enviar
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -39,7 +40,7 @@ class TranscriptorElevenLabs(
     private val cliente: OkHttpClient = clientePorDefecto,
 ) : Transcriptor {
 
-    override suspend fun transcribir(rutaGrabacion: String): Transcrita = withContext(Dispatchers.IO) {
+    override suspend fun transcribir(rutaGrabacion: String, alSubir: (Float) -> Unit): Transcrita = withContext(Dispatchers.IO) {
         val clave = claveDe(SERVICIO, clave)
         val archivo = File(rutaGrabacion)
         if (archivo.length() > Reuniones.LIMITE_AUDIO_BYTES) {
@@ -57,7 +58,7 @@ class TranscriptorElevenLabs(
         val pedido = Request.Builder()
             .url(urlBase.trimEnd('/') + "/v1/speech-to-text")
             .header("xi-api-key", clave)
-            .post(cuerpo)
+            .post(CuerpoQueCuenta(cuerpo, alSubir))
             .build()
 
         transcrita(cliente.enviar(SERVICIO, pedido))
