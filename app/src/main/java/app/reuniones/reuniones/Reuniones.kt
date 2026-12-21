@@ -34,7 +34,16 @@ class Reuniones(
     private val resumidor: Resumidor,
     private val cola: ColaDeProcesamiento,
     private val sinSaldo: AlmacenDeSinSaldo = AlmacenDeSinSaldoEnMemoria(),
+    private val consultaDeSaldo: ConsultaDeSaldo? = null,
+    private val esperaAntesDeLeerElSaldo: Duration = ESPERA_ANTES_DE_LEER_EL_SALDO,
 ) {
+
+    /**
+     * El Saldo de ElevenLabs de la última lectura guardada, mientras sea bajo; si no, null.
+     * Alimenta el aviso de la Lista. Usa la lectura guardada, así que se ve sin conexión. Nunca bloquea nada.
+     */
+    fun saldoBajo(): Flow<Saldo?> =
+        consultaDeSaldo?.lectura?.map { lectura -> lectura?.saldo?.takeIf { it.esBajo } } ?: flowOf(null)
 
     /** Si Anthropic rechazó el último Resumen por falta de crédito. Se borra cuando un Resumen sale bien. */
     fun anthropicSinSaldo(): Boolean = sinSaldo.leer()
@@ -361,6 +370,23 @@ class Reuniones(
      * Un fallo pasajero deja la Reunión esperando y pide reintentar (ver [trasFallo]).
      */
     suspend fun procesar(id: Long): ResultadoProcesamiento {
+        var transcribio = false
+        val resultado = procesarPasos(id) { transcribio = true }
+        if (transcribio) leerElSaldoTrasProcesar()
+        return resultado
+    }
+
+    /**
+     * Al terminar de procesar una Reunión se lee el Saldo de nuevo. Se espera unos segundos:
+     * ElevenLabs tarda en contar la Transcripción.
+     */
+    private suspend fun leerElSaldoTrasProcesar() {
+        val consulta = consultaDeSaldo ?: return
+        delay(esperaAntesDeLeerElSaldo.toMillis())
+        consulta.consultar()
+    }
+
+    private suspend fun procesarPasos(id: Long, alTranscribir: () -> Unit): ResultadoProcesamiento {
         val reunion = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
         if (reunion.estado !in PROCESABLES) return ResultadoProcesamiento.TERMINADO
         for (paso in pasos) {
@@ -393,6 +419,7 @@ class Reuniones(
             }
             if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo, fallo.detalle)
             // Cada paso que sale bien empieza la cuenta de intentos de nuevo y guarda cuánto tardó.
+            if (paso.nombre == PasoProcesamiento.TRANSCRIBIR) alTranscribir()
             val tardo = inicio?.let { reloj.marca() - it }
             actualizar(id) {
                 when (paso.nombre) {
@@ -660,6 +687,9 @@ class Reuniones(
          * Cuántas veces seguidas puede fallar el servicio (límite, servidor) antes de mostrar el error.
          * La falta de internet no cuenta.
          */
+        /** Cuánto se espera tras la Transcripción antes de leer el Saldo: ElevenLabs tarda hasta 15 s en contarla. */
+        private val ESPERA_ANTES_DE_LEER_EL_SALDO: Duration = Duration.ofSeconds(8)
+
         /** Cada cuánto se recalcula el avance estimado de un paso, en milisegundos. */
         private const val CADA_CUANTO_AVANZA: Long = 500
 
