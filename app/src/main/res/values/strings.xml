@@ -197,7 +197,7 @@
     <string name="grupo_esta_semana">Esta semana</string>
     <string name="grupo_antes">Antes</string>
     <string name="lista_meta_cargada">%1$s · %2$s · cargada</string>
-    <string name="lista_meta_hora">%1$s · %2$s</string>
+    <string name="lista_meta_grabada">%1$s · %2$s · grabada</string>
     <string name="lista_sin_voz">Sin Resumen: no se detectó voz.</string>
     <plurals name="cuenta_temas"><item quantity="one">%1$d Tema</item><item quantity="other">%1$d Temas</item></plurals>
     <plurals name="cuenta_decisiones"><item quantity="one">%1$d Decisión</item><item quantity="other">%1$d Decisiones</item></plurals>

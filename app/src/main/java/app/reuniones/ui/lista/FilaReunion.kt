@@ -89,7 +89,7 @@ internal fun FilaReunion(
                         grabando -> stringResource(R.string.lista_meta_grabando, hora)
                         pausada -> stringResource(R.string.lista_meta_pausada, hora)
                         reunion.cargada -> stringResource(R.string.lista_meta_cargada, hora, formatoDuracion(reunion.duracion))
-                        else -> stringResource(R.string.lista_meta_hora, hora, formatoDuracion(reunion.duracion))
+                        else -> stringResource(R.string.lista_meta_grabada, hora, formatoDuracion(reunion.duracion))
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colores.tinta2,
