@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -53,6 +52,13 @@ import app.reuniones.ui.NombreHablanteHoja
 import app.reuniones.ui.Iman
 import app.reuniones.ui.formatoDolares
 import app.reuniones.reuniones.cabeceraTranscripcion
+import app.reuniones.reuniones.Persona
+import app.reuniones.reuniones.personaDe
+import app.reuniones.reuniones.personasDe
+import app.reuniones.reuniones.vocesDe
+import app.reuniones.ui.ChipParaElegir
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.selection.selectableGroup
 import app.reuniones.reuniones.hablanteDeResponsable
 import app.reuniones.reuniones.tituloPropuesto
 import androidx.compose.material3.Checkbox
@@ -144,6 +150,7 @@ import kotlinx.coroutines.launch
  * el Resumen arriba, la Transcripción separada por Hablante abajo y el reproductor de la Grabación.
  * [transcripcion] es null mientras no se transcribió; [resumen], mientras no se resumió.
  * [nombres] son los nombres de los Hablantes: se aplican al mostrar, lo guardado no cambia.
+ * [nombresParaElegir] son los nombres ya usados, para elegir al nombrar un Hablante.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,12 +159,13 @@ fun ReunionScreen(
     transcripcion: List<Segmento>?,
     resumen: Resumen?,
     nombres: Map<Int, String> = emptyMap(),
+    nombresParaElegir: List<String> = emptyList(),
     estadisticas: Estadisticas = Estadisticas(),
     /** Cuánto avanzó el paso que se está haciendo. Vacío si no se está haciendo ninguno. */
     avance: AvanceDePaso? = null,
     onVolver: () -> Unit,
     onCambiarTitulo: (String) -> Unit = {},
-    onNombrarHablante: (hablante: Int, nombre: String) -> Unit = { _, _ -> },
+    onNombrarHablante: (hablante: Int, nombre: String, todasSusVoces: Boolean) -> Unit = { _, _, _ -> },
     onAjustes: () -> Unit = {},
     onReintentar: () -> Unit = {},
     onBorrarGrabacion: () -> Unit = {},
@@ -170,6 +178,8 @@ fun ReunionScreen(
     var confirmar by remember { mutableStateOf<Borrado?>(null) }
     var editandoTitulo by remember { mutableStateOf(false) }
     var nombrando by remember { mutableStateOf<Int?>(null) }
+    // La persona elegida en el filtro de la Transcripción (su Hablante representante). Null: todos.
+    var filtro by remember { mutableStateOf<Int?>(null) }
     val hayTranscripcion = !transcripcion.isNullOrEmpty()
     // Una página por pestaña: tocar la pestaña o deslizar a los lados mueve la misma página.
     val paginas = rememberPagerState(initialPage = PESTANA_RESUMEN) { if (hayTranscripcion) 2 else 1 }
@@ -199,10 +209,20 @@ fun ReunionScreen(
     val puedeBorrarGrabacion = reunion.rutaGrabacion != null && transcripcion != null
     // Con Transcripción pero sin audio, la Grabación se borró: el reproductor no está y se avisa.
     val avisoGrabacionBorrada = reunion.rutaGrabacion == null && transcripcion != null
-    // Antes de los Segmentos van el aviso de Grabación borrada (si está) y la cabecera.
-    val primerSegmento = if (avisoGrabacionBorrada) 2 else 1
-    LaunchedEffect(segmentoSonando, siguiendo, enTranscripcion) {
-        if (enTranscripcion && siguiendo && segmentoSonando != null) listaTranscripcion.animateScrollToItem(primerSegmento + segmentoSonando)
+    // El filtro por persona aparece si hablan dos o más. Si la persona elegida ya no está (se renombró), vuelve a todos.
+    val personas = remember(transcripcion, nombres) { personasDe(transcripcion.orEmpty(), nombres) }
+    val conFiltro = personas.size >= 2
+    val filtroActivo = filtro?.takeIf { f -> conFiltro && personas.any { it.hablante == f } }
+    // Los Segmentos que se ven, con su lugar en la Transcripción entera (el que usa el audio).
+    val visibles = remember(transcripcion, nombres, filtroActivo) {
+        transcripcion.orEmpty().withIndex().filter { filtroActivo == null || personaDe(it.value.hablante, nombres) == filtroActivo }
+    }
+    // Antes de los Segmentos van el aviso de Grabación borrada (si está), la cabecera y el filtro (si está).
+    val primerSegmento = (if (avisoGrabacionBorrada) 2 else 1) + (if (conFiltro) 1 else 0)
+    // Con filtro, la lista va al último Segmento visible que ya sonó.
+    val filaSonando = segmentoSonando?.let { s -> visibles.indexOfLast { it.index <= s }.takeIf { it >= 0 } }
+    LaunchedEffect(filaSonando, siguiendo, enTranscripcion) {
+        if (enTranscripcion && siguiendo && filaSonando != null) listaTranscripcion.animateScrollToItem(primerSegmento + filaSonando)
     }
     Scaffold(
         containerColor = colores.fondo,
@@ -336,6 +356,13 @@ fun ReunionScreen(
                 Spacer(Modifier.height(16.dp))
             }
             if (enPaginaTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres) }
+            if (enPaginaTranscripcion && conFiltro) item {
+                FiltroDePersonas(personas, nombres, filtroActivo) { elegida ->
+                    filtro = elegida
+                    // Sin seguir al audio, la lista muestra desde el primer Segmento de la persona.
+                    if (!siguiendo) alcance.launch { listaTranscripcion.scrollToItem(primerSegmento - 1) }
+                }
+            }
             val error = reunion.error
             if (!enPaginaTranscripcion) when {
                 reunion.estado == EstadoReunion.CON_ERROR && error != null -> item {
@@ -348,7 +375,7 @@ fun ReunionScreen(
             }
             // La Transcripción tiene su pestaña, también mientras se resume o si falló el Resumen.
             if (transcripcion != null && enPaginaTranscripcion) {
-                itemsIndexed(transcripcion) { i, segmento ->
+                items(visibles, key = { it.index }) { (i, segmento) ->
                     FilaSegmento(
                         segmento,
                         nombres,
@@ -399,9 +426,11 @@ fun ReunionScreen(
             nombres = nombres,
             ejemplo = suyos.firstOrNull()?.texto?.let { if (it.length > 60) it.take(60).trimEnd() + "…" else it }.orEmpty(),
             frases = suyos.size,
-            onGuardar = {
+            opciones = nombresParaElegir,
+            voces = vocesDe(hablante, nombres).size,
+            onGuardar = { nombre, todasSusVoces ->
                 nombrando = null
-                onNombrarHablante(hablante, it)
+                onNombrarHablante(hablante, nombre, todasSusVoces)
             },
             onCancelar = { nombrando = null },
         )
@@ -633,6 +662,19 @@ private fun Aviso(icono: Int, texto: String) {
         Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2)
         Spacer(Modifier.width(12.dp))
         Text(texto, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+    }
+}
+
+/** Arriba de la Transcripción: "Todos" y un chip por persona. Elegir una deja ver solo lo que dijo. */
+@Composable
+private fun FiltroDePersonas(personas: List<Persona>, nombres: Map<Int, String>, elegida: Int?, onElegir: (Int?) -> Unit) {
+    LazyRow(Modifier.fillMaxWidth().selectableGroup().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "todos") { ChipParaElegir(stringResource(R.string.transcripcion_todos), elegida == null, onClick = { onElegir(null) }) }
+        items(personas, key = { it.hablante }) { persona ->
+            ChipParaElegir(persona.nombre, elegida == persona.hablante, onClick = { onElegir(persona.hablante) }) {
+                Iman(persona.hablante, nombres, tamano = 20.dp)
+            }
+        }
     }
 }
 

@@ -180,6 +180,12 @@
         <item quantity="one">%1$s dice «%2$s» y %3$d frase más.</item>
         <item quantity="other">%1$s dice «%2$s» y %3$d frases más.</item>
     </plurals>
+    <string name="nombres_usados">Nombres ya usados</string>
+    <plurals name="cambiar_en_sus_voces">
+        <item quantity="one">Cambiar en su %1$d voz</item>
+        <item quantity="other">Cambiar en sus %1$d voces</item>
+    </plurals>
+    <string name="transcripcion_todos">Todos</string>
     <string name="nombre_se_ve_en">Se ve en la Transcripción, el Resumen y el texto compartido.</string>
     <string name="cambiar_titulo">Cambiar título</string>
     <string name="titulo_etiqueta">Título</string>

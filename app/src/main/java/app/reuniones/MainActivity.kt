@@ -291,6 +291,7 @@ private fun AppReuniones(
             val transcripcion by remember(abierta) { reuniones.transcripcion(abierta) }.collectAsState(initial = null)
             val resumen by remember(abierta) { reuniones.resumen(abierta) }.collectAsState(initial = null)
             val nombres by remember(abierta) { reuniones.nombresHablantes(abierta) }.collectAsState(initial = emptyMap())
+            val nombresParaElegir by remember(abierta) { reuniones.nombresParaElegir(abierta) }.collectAsState(initial = emptyList())
             val estadisticas by remember(abierta) { reuniones.estadisticas(abierta) }.collectAsState(initial = Estadisticas())
             val avance by remember(abierta) { reuniones.avance(abierta) }.collectAsState(initial = null)
             BackHandler { abierta = NINGUNA }
@@ -300,10 +301,11 @@ private fun AppReuniones(
                     transcripcion = transcripcion,
                     resumen = resumen,
                     nombres = nombres,
+                    nombresParaElegir = nombresParaElegir,
                     estadisticas = estadisticas,
                     avance = avance,
                     onCambiarTitulo = { titulo -> scope.launch { reuniones.cambiarTitulo(it.id, titulo) } },
-                    onNombrarHablante = { hablante, nombre -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre) } },
+                    onNombrarHablante = { hablante, nombre, todasSusVoces -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre, todasSusVoces) } },
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },

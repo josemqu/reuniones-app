@@ -1,6 +1,13 @@
 package app.reuniones.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import app.reuniones.reuniones.claveDeNombre
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -114,6 +121,10 @@ fun TituloDialog(actual: String, onGuardar: (String) -> Unit, onCancelar: () -> 
  * Le pone nombre a un Hablante, o se lo cambia, en una hoja inferior con el teclado abierto. Si ya tenía
  * nombre, viene escrito y seleccionado. Vacío vuelve a "Hablante N". [ejemplo] es lo primero que dijo,
  * para reconocerlo, y [frases] cuántas veces habló en total.
+ *
+ * [opciones] son nombres ya usados: tocar uno le pone ese nombre solo a este Hablante (así se une a esa persona).
+ * [voces] es cuántos Hablantes tiene la persona: si son más de uno, una casilla (marcada al empezar) cambia
+ * el nombre escrito en todos. [onGuardar] recibe el nombre y si cambia en todas sus voces.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,7 +133,9 @@ fun NombreHablanteHoja(
     nombres: Map<Int, String>,
     ejemplo: String,
     frases: Int,
-    onGuardar: (String) -> Unit,
+    opciones: List<String> = emptyList(),
+    voces: Int = 1,
+    onGuardar: (nombre: String, todasSusVoces: Boolean) -> Unit,
     onCancelar: () -> Unit,
 ) {
     val colores = Pizarra.colores
@@ -130,6 +143,12 @@ fun NombreHablanteHoja(
     val actual = nombres[hablante].orEmpty()
     var valor by remember { mutableStateOf(TextFieldValue(actual, TextRange(0, actual.length))) }
     val foco = remember { FocusRequester() }
+    var todasSusVoces by remember { mutableStateOf(true) }
+    val conVarias = voces > 1 && actual.isNotEmpty()
+    // Los nombres que no son el suyo. Si escribe algo distinto de su nombre, solo los que lo contienen.
+    val escrito = claveDeNombre(valor.text)
+    val mostradas = opciones.filter { claveDeNombre(it) != claveDeNombre(actual) }
+        .filter { escrito.isEmpty() || escrito == claveDeNombre(actual) || claveDeNombre(it).contains(escrito) }
     ModalBottomSheet(
         onDismissRequest = onCancelar,
         containerColor = colores.fondo,
@@ -165,6 +184,37 @@ fun NombreHablanteHoja(
             )
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.nombre_se_ve_en), style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
+            if (mostradas.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.nombres_usados), style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(mostradas, key = { it }) { nombre ->
+                        ChipParaElegir(nombre, elegido = null, onClick = { onGuardar(nombre, false) })
+                    }
+                }
+            }
+            if (conVarias) {
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(value = todasSusVoces, role = Role.Checkbox, onValueChange = { todasSusVoces = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = todasSusVoces,
+                        onCheckedChange = null,
+                        colors = CheckboxDefaults.colors(checkedColor = colores.tinta, checkmarkColor = colores.fondo, uncheckedColor = colores.tinta2),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        pluralStringResource(R.plurals.cambiar_en_sus_voces, voces, voces),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colores.tinta,
+                    )
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onCancelar, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -172,7 +222,7 @@ fun NombreHablanteHoja(
                 }
                 Spacer(Modifier.width(8.dp))
                 Button(
-                    onClick = { onGuardar(valor.text) },
+                    onClick = { onGuardar(valor.text, conVarias && todasSusVoces) },
                     colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.heightIn(min = 48.dp),
