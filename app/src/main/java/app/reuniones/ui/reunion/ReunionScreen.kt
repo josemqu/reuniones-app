@@ -26,6 +26,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -297,17 +298,22 @@ fun ReunionScreen(
             }
         },
     ) { padding ->
+      val volverAlAudio = enTranscripcion && sonando && !siguiendo && segmentoSonando != null
       Box(Modifier.fillMaxSize().padding(padding)) {
         Column(Modifier.fillMaxSize()) {
         // Las pestañas quedan fuera de las listas: fijas arriba mientras el contenido se desplaza.
         if (hayTranscripcion) Box(Modifier.padding(horizontal = 20.dp)) {
             Pestanas(pestana) { alcance.launch { paginas.animateScrollToPage(it) } }
         }
+        // Un respiro fijo bajo el divisor de las pestañas: el contenido que sube se corta 8 dp más abajo,
+        // no pegado al trazo de la pestaña activa.
+        if (hayTranscripcion) Spacer(Modifier.height(8.dp))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         // Deslizar a los lados cambia de pestaña. El reproductor está fuera, en la barra de abajo,
         // así que su barra de avance no compite con este gesto.
         HorizontalPager(
             state = paginas,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             userScrollEnabled = hayTranscripcion,
             verticalAlignment = Alignment.Top,
             key = { it },
@@ -316,7 +322,14 @@ fun ReunionScreen(
         LazyColumn(
             Modifier.fillMaxSize().then(if (enPaginaTranscripcion) Modifier.nestedScroll(dejarDeSeguir) else Modifier),
             state = if (enPaginaTranscripcion) listaTranscripcion else listaResumen,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+            // Abajo, 16 dp antes del reproductor o de la barra de gestos. Si está «Volver al audio», también
+            // su lugar, para que no tape el último Segmento.
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = if (hayTranscripcion) 8.dp else 16.dp,
+                bottom = if (volverAlAudio && pagina == PESTANA_TRANSCRIPCION) 88.dp else 16.dp,
+            ),
         ) {
             if (avisoGrabacionBorrada) item {
                 Aviso(R.drawable.ic_info, stringResource(R.string.grabacion_borrada_aviso))
@@ -353,8 +366,13 @@ fun ReunionScreen(
             item { SeccionEstadisticas(estadisticas) }
         }
         }
+        // El contenido se desvanece al llegar arriba, en vez de cortarse en seco bajo las pestañas.
+        if (hayTranscripcion) Box(
+            Modifier.fillMaxWidth().height(8.dp).background(Brush.verticalGradient(listOf(colores.fondo, Color.Transparent))),
+        )
         }
-        if (enTranscripcion && sonando && !siguiendo && segmentoSonando != null) {
+        }
+        if (volverAlAudio) {
             Button(
                 onClick = { siguiendo = true },
                 colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
