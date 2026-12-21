@@ -226,6 +226,36 @@ class ResumidorClaudeTest {
     }
 
     @Test
+    fun unBadRequestConCreditBalanceEsSinCreditos() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(400).setBody(
+            """{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}""",
+        ))
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.SIN_CREDITOS, fallo.tipo)
+        assertFalse(fallo.tipo.reintentable)
+    }
+
+    @Test
+    fun unLimiteDeGastoAplicadoEsSinCreditosAunqueSeaUn429() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(429).setBody(
+            """{"type":"error","error":{"type":"enforced_spend_limit_reached","message":"Spend limit reached."}}""",
+        ))
+
+        assertEquals(TipoFallo.SIN_CREDITOS, fallo().tipo)
+    }
+
+    @Test
+    fun unLimiteDeUsoComunSigueSiendoReintentable() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(429).setBody(
+            """{"type":"error","error":{"type":"rate_limit_error","message":"Too many requests."}}""",
+        ))
+
+        assertEquals(TipoFallo.LIMITE_DE_USO, fallo().tipo)
+    }
+
+    @Test
     fun unaClaveSinPermisoEnAnthropicEsSinPermiso() = runTest {
         servidor.enqueue(MockResponse().setResponseCode(403).setBody(
             """{"type":"error","error":{"type":"permission_error","message":"Your API key does not have permission to use the specified resource."}}""",

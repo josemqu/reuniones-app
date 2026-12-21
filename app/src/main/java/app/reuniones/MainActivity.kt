@@ -253,6 +253,7 @@ private fun AppReuniones(
             val estadisticasGlobales by remember { reuniones.estadisticasGlobales() }.collectAsState(initial = EstadisticasGlobales())
             AjustesScreen(
                 ajustes = ajustes,
+                anthropicSinSaldo = reuniones.anthropicSinSaldo(),
                 estadisticas = estadisticasGlobales,
                 tema = tema,
                 onTema = onTema,

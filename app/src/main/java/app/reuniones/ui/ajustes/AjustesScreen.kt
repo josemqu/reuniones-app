@@ -88,6 +88,8 @@ fun AjustesScreen(
     onTema: (Tema) -> Unit,
     onVolver: () -> Unit,
     onCambio: () -> Unit,
+    /** Anthropic rechazó el último Resumen por falta de crédito. */
+    anthropicSinSaldo: Boolean = false,
     probador: ProbadorDeClaves = remember { ProbadorDeClaves() },
     consultaDeSaldo: ConsultaDeSaldo = remember {
         ConsultaDeSaldo(LectorDeSaldoElevenLabs(clave = { ajustes.clave(Proveedor.ELEVENLABS) }))
@@ -152,6 +154,10 @@ fun AjustesScreen(
                 probador = probador,
                 snackbar = snackbar,
                 onCambio = alCambiar,
+                sinSaldo = anthropicSinSaldo,
+                debajo = {
+                    if (ajustes.clave(Proveedor.ANTHROPIC) != null) BloqueSaldoAnthropic(anthropicSinSaldo)
+                },
             )
             Spacer(Modifier.height(32.dp))
             SeccionEstadisticasGlobales(estadisticas)
@@ -270,6 +276,7 @@ private fun CampoClave(
     probador: ProbadorDeClaves,
     snackbar: SnackbarHostState,
     onCambio: () -> Unit,
+    sinSaldo: Boolean = false,
     debajo: @Composable () -> Unit = {},
 ) {
     val colores = Pizarra.colores
@@ -301,7 +308,7 @@ private fun CampoClave(
         }
     }
 
-    val conError = guardada == null || aviso == Aviso.NoSeGuardo || aviso == Aviso.PortapapelesVacio ||
+    val conError = sinSaldo || guardada == null || aviso == Aviso.NoSeGuardo || aviso == Aviso.PortapapelesVacio ||
         (aviso as? Aviso.Prueba)?.resultado == PruebaDeClave.NO_ES_VALIDA
     Text(titulo, style = MaterialTheme.typography.titleMedium, color = colores.tinta)
     Spacer(Modifier.height(8.dp))
@@ -368,6 +375,7 @@ private fun CampoClave(
             Linea(ok = false, texto = stringResource(if (proveedor == Proveedor.ELEVENLABS) R.string.clave_falta_transcripcion else R.string.clave_falta_resumen), color = colores.pendientes)
         }
     }
+    if (sinSaldo) Linea(ok = false, texto = stringResource(R.string.saldo_anthropic_sin_saldo), color = colores.pendientes)
     debajo()
 }
 

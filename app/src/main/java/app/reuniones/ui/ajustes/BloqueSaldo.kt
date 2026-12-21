@@ -11,6 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +79,38 @@ fun BloqueSaldo(estado: EstadoDeSaldo) {
             EstadoDeSaldo.SinPermiso -> Mensaje(R.string.saldo_sin_permiso)
             EstadoDeSaldo.SinConexion -> Mensaje(R.string.saldo_sin_conexion)
             EstadoDeSaldo.NoDisponible -> Mensaje(R.string.saldo_no_disponible)
+        }
+    }
+}
+
+/** URL de la consola de Anthropic donde se ve el Saldo. */
+private const val CONSOLA_ANTHROPIC = "https://console.anthropic.com/settings/billing"
+
+/**
+ * El Saldo de Anthropic debajo de su clave. Anthropic no lo informa: el bloque lo dice
+ * y da un enlace a la consola. Con [sinSaldo], el rótulo cambia a «Sin Saldo».
+ */
+@Composable
+fun BloqueSaldoAnthropic(sinSaldo: Boolean) {
+    val colores = Pizarra.colores
+    val contexto = LocalContext.current
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        HorizontalDivider(color = colores.divisor, thickness = 1.dp)
+        Spacer(Modifier.height(10.dp))
+        Rotulo(stringResource(R.string.saldo_rotulo), null)
+        Text(
+            stringResource(R.string.saldo_anthropic_no_informa),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colores.tinta,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        TextButton(
+            onClick = { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CONSOLA_ANTHROPIC))) },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, tint = colores.tinta, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.saldo_anthropic_enlace), style = MaterialTheme.typography.labelMedium, color = colores.tinta)
         }
     }
 }

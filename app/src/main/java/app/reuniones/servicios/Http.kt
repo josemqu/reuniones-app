@@ -45,6 +45,7 @@ internal fun motivoDeFallo(codigo: Int, cuerpo: String): MotivoDeFallo {
     val detalle = ((elevenLabs ?: anthropic)?.get("message") as? JsonPrimitive)?.contentOrNull
         ?.trim()?.take(LARGO_MAXIMO_DETALLE)?.takeIf { it.isNotEmpty() }
     val motivo = ((elevenLabs?.get("status") ?: anthropic?.get("type")) as? JsonPrimitive)?.contentOrNull
+    if (faltaDeCredito(codigo, cuerpo, detalle)) return MotivoDeFallo(TipoFallo.SIN_CREDITOS, detalle)
     if (codigo != 401 && codigo != 402 && codigo != 403) return MotivoDeFallo(tipoDeFallo(codigo), detalle)
     val tipo = when (motivo) {
         "invalid_api_key", "authentication_error" -> TipoFallo.CLAVE_INVALIDA
@@ -53,6 +54,17 @@ internal fun motivoDeFallo(codigo: Int, cuerpo: String): MotivoDeFallo {
         else -> if (detalle != null || codigo == 402) TipoFallo.RECHAZADO else TipoFallo.CLAVE_INVALIDA
     }
     return MotivoDeFallo(tipo, detalle)
+}
+
+/**
+ * Anthropic también avisa la falta de crédito fuera de los 401/402/403:
+ * un 400 con "credit balance" en el mensaje, y un 429 con `enforced_spend_limit_reached`.
+ * (El 400 viene de reportes de la comunidad, sin verificar.)
+ */
+private fun faltaDeCredito(codigo: Int, cuerpo: String, detalle: String?): Boolean = when (codigo) {
+    400 -> detalle?.contains("credit balance", ignoreCase = true) == true
+    429 -> cuerpo.contains("enforced_spend_limit_reached")
+    else -> false
 }
 
 /**
