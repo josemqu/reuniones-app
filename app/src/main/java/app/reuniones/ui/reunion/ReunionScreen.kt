@@ -1,5 +1,6 @@
 package app.reuniones.ui.reunion
 
+import androidx.compose.ui.draw.clip
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -111,6 +112,7 @@ import app.reuniones.reuniones.inicioEnMs
 import app.reuniones.reuniones.Tarea
 import app.reuniones.ui.Trazo
 import app.reuniones.ui.ChipEstado
+import app.reuniones.ui.brillo
 import app.reuniones.ui.detalleError
 import app.reuniones.ui.esDeClave
 import app.reuniones.ui.sePuedeReintentar
@@ -303,7 +305,7 @@ fun ReunionScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
-                            ChipEstado(reunion.estado, Modifier.padding(start = 8.dp))
+                            ChipEstado(reunion.estado, Modifier.padding(start = 8.dp), brillo = reunion.rehaceElResumen(resumen))
                         }
                     }
                 },
@@ -431,7 +433,7 @@ fun ReunionScreen(
                 }
                 reunion.rehaceElResumen(resumen) -> {
                     item {
-                        Aviso(R.drawable.ic_info, stringResource(R.string.rehaciendo_resumen))
+                        Aviso(R.drawable.ic_info, stringResource(R.string.rehaciendo_resumen), brillo = true)
                         Spacer(Modifier.height(8.dp))
                     }
                     item { PartesDelResumen(checkNotNull(resumen), nombres, onMarcarTarea) }
@@ -753,12 +755,12 @@ private fun FilaTarea(original: Tarea, tarea: Tarea, nombres: Map<Int, String>, 
 
 /** Un aviso con ícono, en el lugar del contenido que falta. */
 @Composable
-private fun Aviso(icono: Int, texto: String) {
+private fun Aviso(icono: Int, texto: String, brillo: Boolean = false) {
     val colores = Pizarra.colores
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2)
         Spacer(Modifier.width(12.dp))
-        Text(texto, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        Text(texto, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2, modifier = Modifier.brillo(brillo))
     }
 }
 
@@ -960,13 +962,15 @@ private fun FilaSegmento(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (resaltado) colores.riel else Color.Transparent, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (resaltado) colores.riel else Color.Transparent)
             .semantics { selected = resaltado }
             .clickable(onClickLabel = stringResource(R.string.escuchar_desde_aqui), role = Role.Button, onClick = onEscuchar)
             .heightIn(min = 48.dp)
-            .padding(vertical = 10.dp, horizontal = 8.dp),
+            .padding(top = 2.dp, bottom = 10.dp, start = 8.dp, end = 8.dp),
     ) {
-        Iman(segmento.hablante, nombres)
+        // Centrado con la fila del nombre, que mide 48 dp por su área táctil.
+        Iman(segmento.hablante, nombres, Modifier.padding(top = 11.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1011,7 +1015,7 @@ private fun FilaSegmento(
 private const val PESTANA_RESUMEN = 0
 private const val PESTANA_TRANSCRIPCION = 1
 
-/** Pestañas Resumen / Transcripción: áreas de 48 dp y el trazo de 64×7 dp pegado al divisor bajo la activa. */
+/** Pestañas Resumen / Transcripción: áreas de 52 dp y el trazo de 64×7 dp 6 dp por encima del divisor, bajo la activa. */
 @Composable
 private fun Pestanas(seleccionada: Int, onElegir: (Int) -> Unit) {
     val colores = Pizarra.colores
@@ -1023,8 +1027,9 @@ private fun Pestanas(seleccionada: Int, onElegir: (Int) -> Unit) {
                 Box(
                     Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) }),
+                        .heightIn(min = 52.dp)
+                        .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) })
+                        .padding(bottom = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

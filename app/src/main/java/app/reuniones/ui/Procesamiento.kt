@@ -83,9 +83,9 @@ fun detalleError(error: ErrorProcesamiento): String {
     }
 }
 
-/** Chip de estado: 28 dp, radio 8, ícono de 16 dp. Con error: fondo error-container y texto rojo. */
+/** Chip de estado: 28 dp, radio 8, ícono de 16 dp. Con error: fondo error-container y texto rojo. Con [brillo], el texto brilla. */
 @Composable
-fun ChipEstado(estado: EstadoReunion, modifier: Modifier = Modifier) {
+fun ChipEstado(estado: EstadoReunion, modifier: Modifier = Modifier, brillo: Boolean = false) {
     val colores = Pizarra.colores
     val (icono, texto) = when (estado) {
         EstadoReunion.ESPERANDO_PROCESAMIENTO -> R.drawable.ic_cloud_off to R.string.estado_esperando_internet
@@ -106,6 +106,6 @@ fun ChipEstado(estado: EstadoReunion, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(painterResource(icono), contentDescription = null, tint = tinta, modifier = Modifier.size(16.dp))
-        Text(stringResource(texto), color = tinta, style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp))
+        Text(stringResource(texto), color = if (brillo) colores.tinta2 else tinta, modifier = Modifier.brillo(brillo), style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp))
     }
 }
