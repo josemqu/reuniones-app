@@ -1,0 +1,45 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>PROTOTIPO Mención</title>
+<style>
+body{font:15px system-ui;margin:0;padding:16px 16px 120px;max-width:900px}
+h1{font-size:18px} .warn{background:#fee;padding:8px;border-radius:6px}
+.item{border-top:1px solid #ddd;padding:10px 0;display:grid;grid-template-columns:70px 1fr;gap:8px}
+.tag{font-size:12px;color:#666} button{min-height:40px;padding:0 12px;margin:4px 4px 0 0;cursor:pointer}
+.frase{font-size:13px;color:#555;margin-top:4px} .mal{color:#b00}
+.voto{margin-left:6px} .voto.bien{background:#cfc} .voto.malo{background:#fcc}
+#bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ccc;padding:10px 16px}
+audio{width:100%}
+</style>
+<h1>PROTOTIPO: ¿Claude acierta la Mención?</h1>
+<p class="warn">Código para tirar. Cada parte del Resumen tiene dos versiones: A (Claude copia la hora) y B (Claude da el número de línea). Tocá ▶ para escuchar. Después marcá si acertó.</p>
+<label>Empezar <input id="antes" type="number" value="3" min="0" max="15" style="width:50px"> segundos antes de la frase</label>
+<label style="margin-left:16px"><input type="checkbox" id="soloDif"> Solo donde A y B difieren</label>
+<div id="lista"></div>
+<pre id="resultado"></pre>
+<div id="bar"><div id="sonando">—</div><audio id="audio" controls></audio></div>
+<script>
+const D = __DATOS__;
+const audio = document.getElementById('audio'); audio.src = D.audio;
+const votos = JSON.parse(localStorage.getItem('votos-mencion') || '{}');
+function hhmm(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function sonar(it){const f=D.filas[it.linea];const desde=Math.max(0,f.seg-(+antes.value||0));audio.currentTime=desde;audio.play();
+ sonando.textContent=it.variante+' · '+it.parte+': '+it.texto.slice(0,90)+' → ['+f.hora+'] '+f.hablante+': '+f.texto.slice(0,120)}
+function votar(k,v){votos[k]=v;localStorage.setItem('votos-mencion',JSON.stringify(votos));pintar()}
+function pintar(){
+ const L=document.getElementById('lista');L.innerHTML='';
+ const grupos={};for(const it of D.items){(grupos[it.variante+it.parte+it.n]=it)}
+ for(const v of ['A','B']){const h=document.createElement('h2');h.textContent='Variante '+v+(v==='A'?' (hora)':' (número de línea)');L.append(h);
+  for(const it of D.items.filter(x=>x.variante===v)){
+   const otro=D.items.find(x=>x.variante!==v&&x.parte===it.parte&&x.texto===it.texto);
+   if(soloDif.checked&&otro&&otro.linea===it.linea)continue;
+   const k=v+'|'+it.parte+'|'+it.n;const d=document.createElement('div');d.className='item';
+   const f=it.linea!=null?D.filas[it.linea]:null;
+   d.innerHTML='<div class="tag">'+it.parte+'</div><div>'+it.texto+'<div class="frase '+(f?'':'mal')+'">'+(f?'['+f.hora+'] '+f.hablante+': '+f.texto.slice(0,160):it.estado+' (crudo: '+it.crudo+')')+'</div></div>';
+   const c=d.children[1];
+   if(f){const b=document.createElement('button');b.textContent='▶ '+f.hora;b.onclick=()=>sonar(it);c.append(b)}
+   for(const [val,txt] of [['bien','Acertó'],['cerca','Cerca'],['malo','Erró']]){const b=document.createElement('button');b.textContent=txt;b.className='voto'+(votos[k]===val?' '+(val==='cerca'?'bien':val):'');b.onclick=()=>votar(k,val);c.append(b)}
+   L.append(d)}}
+ const r={};for(const v of ['A','B']){const its=D.items.filter(x=>x.variante===v);r[v]={total:its.length,sinMencion:its.filter(x=>x.linea==null).length,bien:0,cerca:0,malo:0};
+  its.forEach(x=>{const o=votos[v+'|'+x.parte+'|'+x.n];if(o)r[v][o]++})}
+ resultado.textContent='Resultado (copialo al chat):\n'+JSON.stringify(r,null,1)}
+antes.onchange=pintar;soloDif.onchange=pintar;pintar();
+</script></html>
