@@ -3,7 +3,7 @@ package app.reuniones.reuniones
 import java.time.Duration
 
 /** Cuánto avanzó el paso que se está haciendo, de 0 a 1. Es una estimación: no llega a 1 hasta que el paso termina. */
-data class AvanceDePaso(val paso: PasoProcesamiento, val fraccion: Float)
+data class AvanceDePaso(val paso: PasoProcesamiento, val fraccion: Float, val subiendo: Boolean = false)
 
 /**
  * Un paso en curso (Transcribir o Resumir), medido con la marca del [Reloj].
@@ -30,7 +30,7 @@ internal data class PasoEnCurso(
             subida != null -> TRAMO_SUBIDA * subida
             else -> proporcion(ahora - inicio, esperado)
         }
-        return AvanceDePaso(paso, fraccion.coerceIn(0f, TOPE))
+        return AvanceDePaso(paso, fraccion.coerceIn(0f, TOPE), subiendo = finSubida == null && subida != null)
     }
 
     private fun proporcion(pasado: Duration, total: Duration): Float =

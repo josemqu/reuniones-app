@@ -37,6 +37,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearEasing
 import app.reuniones.reuniones.AvanceDePaso
+import app.reuniones.ui.EstadoRotativo
+import app.reuniones.ui.faseDeEstado
+import app.reuniones.ui.mensajesDe
 import app.reuniones.reuniones.indiceSonandoEn
 import app.reuniones.ui.Trazo
 import androidx.compose.foundation.selection.selectable
@@ -463,7 +466,16 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: Avan
                     PasoVisible.GRABACION -> false
                 }
             }?.fraccion
-            Paso(p.estado, titulo, texto, fraccion)
+            val rotativos = if (p.estado == EstadoPaso.EN_CURSO && !esperaAqui) {
+                when (p.paso) {
+                    PasoVisible.TRANSCRIPCION -> faseDeEstado(PasoProcesamiento.TRANSCRIBIR, avance)
+                    PasoVisible.RESUMEN -> faseDeEstado(PasoProcesamiento.RESUMIR, avance)
+                    PasoVisible.GRABACION -> null
+                }?.let(::mensajesDe)
+            } else {
+                null
+            }
+            Paso(p.estado, titulo, texto, fraccion, rotativos)
         }
     }
 }
@@ -705,7 +717,7 @@ private fun ConError(
  * [fraccion]: cuánto se estima que avanzó el paso en curso, de 0 a 1. Sin dato, el anillo muestra un cuarto fijo.
  */
 @Composable
-private fun Paso(estado: EstadoPaso, titulo: String, texto: String, fraccion: Float? = null) {
+private fun Paso(estado: EstadoPaso, titulo: String, texto: String, fraccion: Float? = null, mensajes: List<String>? = null) {
     val colores = Pizarra.colores
     // Entre dos avisos (cada medio segundo) el anillo crece parejo, sin saltos.
     val barrido by animateFloatAsState(
@@ -763,7 +775,9 @@ private fun Paso(estado: EstadoPaso, titulo: String, texto: String, fraccion: Fl
         Spacer(Modifier.width(16.dp))
         Column {
             Text(titulo, style = MaterialTheme.typography.titleMedium, color = tintaTitulo)
-            if (texto.isNotEmpty()) {
+            if (mensajes != null && estado == EstadoPaso.EN_CURSO) {
+                EstadoRotativo(mensajes)
+            } else if (texto.isNotEmpty()) {
                 Text(texto, style = MaterialTheme.typography.bodyMedium, color = if (estado == EstadoPaso.FALLO) colores.pendientes else colores.tinta2)
             }
         }
