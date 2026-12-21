@@ -159,7 +159,7 @@ private fun AppReuniones(
 ) {
     val filas by remember { reuniones.filas() }.collectAsState(initial = emptyList())
     val tareasAbiertas by remember { reuniones.tareasAbiertas() }.collectAsState(initial = emptyList())
-    val saldoBajo by remember { reuniones.saldoBajo() }.collectAsState(initial = null)
+    val avisosDeSaldo by remember { reuniones.avisosDeSaldo() }.collectAsState(initial = emptyList())
     val enCurso by reuniones.enCurso.collectAsState()
     val porConfirmar by reuniones.porConfirmarDescarte.collectAsState()
     val pausadaPorLlamada by reuniones.pausadaPorLlamada.collectAsState()
@@ -356,7 +356,7 @@ private fun AppReuniones(
             filas = filas,
             tareasAbiertas = tareasAbiertas,
             tiempoGrabado = tiempoLista,
-            saldoBajo = saldoBajo,
+            avisosDeSaldo = avisosDeSaldo,
             onMarcarTarea = { tarea -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) } },
             onAjustes = { enAjustes = true },
             onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
