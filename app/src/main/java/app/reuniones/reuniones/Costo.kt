@@ -11,12 +11,21 @@ data class Costo(
     val tokensEntrada: Long? = null,
     /** Tokens de salida que usó Claude. */
     val tokensSalida: Long? = null,
+    /** Tokens de entrada del último Resumen que Claude escribió bien. No suma: el Resumen nuevo reemplaza al anterior. */
+    val tokensEntradaUltimoResumen: Long? = null,
+    /** Tokens de salida del último Resumen que Claude escribió bien. */
+    val tokensSalidaUltimoResumen: Long? = null,
 ) {
-    /** Suma dos Costos. Un campo queda sin datos solo si los dos están sin datos. */
+    /**
+     * Suma dos Costos. Un campo queda sin datos solo si los dos están sin datos.
+     * Los tokens del último Resumen no se suman: queda el del Costo más nuevo ([otro]), si trae.
+     */
     operator fun plus(otro: Costo) = Costo(
         segundosAudio = sumar(segundosAudio, otro.segundosAudio, Double::plus),
         tokensEntrada = sumar(tokensEntrada, otro.tokensEntrada, Long::plus),
         tokensSalida = sumar(tokensSalida, otro.tokensSalida, Long::plus),
+        tokensEntradaUltimoResumen = otro.tokensEntradaUltimoResumen ?: tokensEntradaUltimoResumen,
+        tokensSalidaUltimoResumen = otro.tokensSalidaUltimoResumen ?: tokensSalidaUltimoResumen,
     )
 
     private fun <T> sumar(a: T?, b: T?, mas: (T, T) -> T): T? =
@@ -91,11 +100,24 @@ data class Estadisticas(
                 CostoClaude(
                     tokensEntrada = entrada,
                     tokensSalida = salida,
-                    dolares = entrada / 1e6 * Precios.CLAUDE_DOLARES_POR_MILLON_ENTRADA +
-                        salida / 1e6 * Precios.CLAUDE_DOLARES_POR_MILLON_SALIDA,
+                    dolares = dolaresDeClaude(entrada, salida),
                 )
             },
         )
+
+        /**
+         * Lo que costó el último Resumen que Claude escribió, no todos los intentos juntos. Vacío sin datos.
+         * Las Reuniones de antes de guardar ese dato tienen un solo Resumen: ahí vale el Costo de Claude entero.
+         */
+        fun dolaresDelUltimoResumen(costo: Costo?): Double? {
+            costo ?: return null
+            val entrada = costo.tokensEntradaUltimoResumen ?: costo.tokensEntrada ?: return null
+            val salida = costo.tokensSalidaUltimoResumen ?: costo.tokensSalida ?: return null
+            return dolaresDeClaude(entrada, salida)
+        }
+
+        private fun dolaresDeClaude(entrada: Long, salida: Long) =
+            entrada / 1e6 * Precios.CLAUDE_DOLARES_POR_MILLON_ENTRADA + salida / 1e6 * Precios.CLAUDE_DOLARES_POR_MILLON_SALIDA
     }
 }
 

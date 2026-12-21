@@ -89,11 +89,16 @@ class RepositorioRoom(
     override suspend fun costo(reunionId: Long): Costo? = costos.buscar(reunionId)?.aCosto()
 
     override suspend fun guardarCosto(reunionId: Long, costo: Costo) {
-        costos.guardar(CostoEntidad(reunionId, costo.segundosAudio, costo.tokensEntrada, costo.tokensSalida))
+        costos.guardar(
+            CostoEntidad(
+                reunionId, costo.segundosAudio, costo.tokensEntrada, costo.tokensSalida,
+                costo.tokensEntradaUltimoResumen, costo.tokensSalidaUltimoResumen,
+            ),
+        )
     }
 }
 
-private fun CostoEntidad.aCosto() = Costo(segundosAudio, tokensEntrada, tokensSalida)
+private fun CostoEntidad.aCosto() = Costo(segundosAudio, tokensEntrada, tokensSalida, tokensEntradaUltimoResumen, tokensSalidaUltimoResumen)
 
 private fun Resumen.aEntidad(reunionId: Long) = ResumenEntidad(
     reunionId = reunionId,

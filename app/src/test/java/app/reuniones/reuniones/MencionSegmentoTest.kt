@@ -20,6 +20,13 @@ class MencionSegmentoTest {
     }
 
     @Test
+    fun unSegmentoQueEmpiezaAMitadDeSegundoCuentaComoEmpezadoEnEseSegundo() {
+        val conMilisegundos = listOf(Segmento(1, Duration.ofMillis(65_400), Duration.ofSeconds(80), "mencionado"))
+
+        assertEquals(0, Mencion(Duration.ofSeconds(65)).indiceEn(conMilisegundos))
+    }
+
+    @Test
     fun sinSegmentoEnEsaHoraNoLleva() {
         assertNull(Mencion(Duration.ofSeconds(70)).indiceEn(segmentos))
     }

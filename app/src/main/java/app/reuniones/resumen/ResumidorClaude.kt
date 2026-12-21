@@ -31,6 +31,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import app.reuniones.servicios.claveDe
 import app.reuniones.servicios.enviar
+import app.reuniones.servicios.mencionAJson
+import app.reuniones.servicios.puntosDesdeJson
 import app.reuniones.servicios.tareasDesdeJson
 import okhttp3.RequestBody.Companion.toRequestBody
 
@@ -136,13 +138,15 @@ class ResumidorClaude(
 
     /** Decisiones o Pendientes: objetos con texto y la hora de su línea de la Transcripción. */
     private fun puntos(lista: JsonElement?): List<Punto> =
-        (lista as? JsonArray).orEmpty().map {
-            val punto = it.jsonObject
-            Punto(
-                texto = punto["texto"]!!.jsonPrimitive.content,
-                mencion = Mencion.desdeHora((punto["mencion"] as? JsonPrimitive)?.contentOrNull),
-            )
-        }
+        puntosDesdeJson(
+            JsonArray(
+                (lista as? JsonArray).orEmpty().map { punto ->
+                    // Claude manda la hora ("[0:12:05]"); puntosDesdeJson lee la Mención guardada, en milisegundos.
+                    val hora = ((punto as? JsonObject)?.get("mencion") as? JsonPrimitive)?.contentOrNull
+                    if (punto is JsonObject) JsonObject(punto + ("mencion" to mencionAJson(Mencion.desdeHora(hora)))) else punto
+                },
+            ),
+        )
 
     private companion object {
         const val SERVICIO = "Anthropic"

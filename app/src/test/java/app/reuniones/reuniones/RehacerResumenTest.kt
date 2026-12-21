@@ -63,6 +63,52 @@ class RehacerResumenTest {
     }
 
     @Test
+    fun elAvisoEstimaElCostoDelResumenAnteriorYNoDeTodosLosIntentos() = runTest {
+        val reunion = lista()
+        resumidor.tokensEntrada = 3_000
+        resumidor.tokensSalida = 800
+        reuniones.rehacerResumen(reunion.id)
+        reuniones.procesar(reunion.id)
+
+        // El último Resumen costó 3.000 de entrada y 800 de salida: 0,006 + 0,008. No los 5.000 y 1.300 de los dos intentos juntos.
+        assertEquals(0.014, reuniones.avisoDeRehacer(reunion.id)!!.dolares!!, 1e-9)
+    }
+
+    @Test
+    fun unIntentoFallidoNoCambiaLaEstimacionDelResumenAnterior() = runTest {
+        val reunion = lista()
+        resumidor.falla = TipoFallo.RECHAZADO
+        resumidor.costoAlFallar = Costo(tokensEntrada = 300, tokensSalida = 0)
+        reuniones.rehacerResumen(reunion.id)
+        reuniones.procesar(reunion.id)
+
+        assertEquals(0.009, reuniones.avisoDeRehacer(reunion.id)!!.dolares!!, 1e-9)
+    }
+
+    @Test
+    fun conLaTranscripcionSePuedeRehacerAunqueElResumenHayaFallado() = runTest {
+        resumidor.falla = TipoFallo.RECHAZADO
+        val reunion = reuniones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        reuniones.terminar()
+        reuniones.procesar(reunion.id)
+        assertEquals(EstadoReunion.CON_ERROR, reunion(reunion.id).estado)
+        assertNull(resumen(reunion.id))
+
+        val aviso = reuniones.avisoDeRehacer(reunion.id)!!
+        assertEquals(0, aviso.tareasHechas)
+        assertNull(aviso.dolares)
+
+        resumidor.falla = null
+        reuniones.rehacerResumen(reunion.id)
+        assertEquals(listOf(reunion.id), cola.reprogramadas)
+        reuniones.procesar(reunion.id)
+
+        assertEquals(EstadoReunion.LISTA, reunion(reunion.id).estado)
+        assertNotNull(resumen(reunion.id))
+    }
+
+    @Test
     fun elAvisoNoEstimaSiNoHayDatosDeClaude() = runTest {
         resumidor.tokensEntrada = null
         resumidor.tokensSalida = null

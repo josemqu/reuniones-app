@@ -16,12 +16,15 @@ data class Mencion(val inicio: Duration) {
      */
     fun suenaEn(posicion: Duration, sonando: Boolean, segmentos: List<Segmento>): Boolean {
         if (!sonando) return false
-        val fin = segmentos.firstOrNull { it.inicio == inicio }?.fin ?: inicio
+        val fin = segmentos.getOrNull(indiceEn(segmentos) ?: -1)?.fin ?: inicio
         return posicion >= inicioAudio && posicion < fin
     }
 
-    /** El lugar en la [segmentos] de la Transcripción donde se dijo esto: el primer Segmento que empieza en [inicio]. Null si no hay. */
-    fun indiceEn(segmentos: List<Segmento>): Int? = segmentos.indexOfFirst { it.inicio == inicio }.takeIf { it >= 0 }
+    /**
+     * El lugar en la [segmentos] de la Transcripción donde se dijo esto: el primer Segmento que empieza en el segundo de [inicio].
+     * Es el único criterio para unir una Mención con un Segmento. Null si no hay.
+     */
+    fun indiceEn(segmentos: List<Segmento>): Int? = segmentos.indexOfFirst { it.inicio.seconds == inicio.seconds }.takeIf { it >= 0 }
 
     companion object {
         val ANTES: Duration = Duration.ofSeconds(3)
@@ -93,7 +96,7 @@ data class Resumida(val resumen: Resumen, val tokensEntrada: Long?, val tokensSa
  */
 fun Resumen.conMencionesEn(segmentos: List<Segmento>): Resumen {
     fun Mencion?.enSegmento(): Mencion? =
-        this?.let { m -> segmentos.firstOrNull { it.inicio.seconds == m.inicio.seconds }?.let { Mencion(it.inicio) } }
+        this?.let { m -> m.indiceEn(segmentos)?.let { Mencion(segmentos[it].inicio) } }
     return copy(
         decisiones = decisiones.map { it.copy(mencion = it.mencion.enSegmento()) },
         tareas = tareas.map { it.copy(mencion = it.mencion.enSegmento()) },
