@@ -105,6 +105,7 @@ import app.reuniones.reuniones.rehaceElResumen
 import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
+import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.Segmento
 import app.reuniones.reuniones.inicioEnMs
 import app.reuniones.reuniones.Tarea
@@ -132,6 +133,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -399,7 +401,21 @@ fun ReunionScreen(
                 reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
                 transcripcion.isEmpty() -> item { Aviso(R.drawable.ic_mic_off, stringResource(R.string.transcripcion_vacia)) }
-                resumen != null -> item { PartesDelResumen(resumen, nombres, onMarcarTarea) }
+                resumen != null -> item {
+                    val escucha = if (reunion.rutaGrabacion != null && reproduccion.reproductor != null) {
+                        EscuchaDeMenciones(
+                            suena = { m -> m.suenaEn(Duration.ofMillis(posicionMs.toLong()), sonando, transcripcion) },
+                            onTocar = { m ->
+                                if (m.suenaEn(Duration.ofMillis(posicionMs.toLong()), sonando, transcripcion)) {
+                                    reproduccion.alternar()
+                                } else {
+                                    reproduccion.sonarDesde(m.inicioAudio.toMillis().toInt())
+                                }
+                            },
+                        )
+                    } else null
+                    PartesDelResumen(resumen, nombres, onMarcarTarea, escucha)
+                }
             }
             // La Transcripción tiene su pestaña, también mientras se resume o si falló el Resumen.
             if (transcripcion != null && enPaginaTranscripcion) {
@@ -588,7 +604,12 @@ private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance:
 
 /** Las cuatro partes del Resumen, en el orden del texto compartido, cada una con su tinta y su trazo. Una parte vacía lo dice. */
 @Composable
-private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>, onMarcarTarea: (Int, Tarea, Boolean) -> Unit) {
+private fun PartesDelResumen(
+    guardado: Resumen,
+    nombres: Map<Int, String>,
+    onMarcarTarea: (Int, Tarea, Boolean) -> Unit,
+    escucha: EscuchaDeMenciones? = null,
+) {
     val resumen = guardado.conNombres(nombres)
     val colores = Pizarra.colores
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -596,16 +617,16 @@ private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>, onMar
             resumen.temas.forEach { Punto(it) }
         }
         Parte(stringResource(R.string.resumen_decisiones), colores.decisiones, resumen.decisiones.size) {
-            resumen.decisiones.forEach { Punto(it.texto) }
+            resumen.decisiones.forEach { Punto(it.texto, it.mencion, colores.decisiones, escucha) }
         }
         Parte(stringResource(R.string.resumen_tareas), colores.tareas, resumen.tareas.size) {
             // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
             guardado.tareas.zip(resumen.tareas).forEachIndexed { i, (original, conNombre) ->
-                FilaTarea(original, conNombre, nombres) { onMarcarTarea(i, original, it) }
+                FilaTarea(original, conNombre, nombres, escucha) { onMarcarTarea(i, original, it) }
             }
         }
         Parte(stringResource(R.string.resumen_pendientes), colores.pendientes, resumen.pendientes.size) {
-            resumen.pendientes.forEach { Punto(it.texto) }
+            resumen.pendientes.forEach { Punto(it.texto, it.mencion, colores.pendientes, escucha) }
         }
     }
 }
@@ -640,10 +661,51 @@ private fun Parte(nombre: String, tinta: Color, cuenta: Int, contenido: @Composa
     }
 }
 
-/** Un Tema, una Decisión o un Pendiente: solo el texto. El color está en el trazo de la parte. */
+/** Cómo escuchar una Mención desde el Resumen: si su audio suena ahora y qué hacer al tocar su chip. */
+private class EscuchaDeMenciones(val suena: (Mencion) -> Boolean, val onTocar: (Mencion) -> Unit)
+
+/** Un Tema, una Decisión o un Pendiente: el texto y, si tiene Mención, su chip al final. El color está en el trazo de la parte. */
 @Composable
-private fun Punto(texto: String) {
-    Text(texto, style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+private fun Punto(texto: String, mencion: Mencion? = null, tinta: Color = Color.Unspecified, escucha: EscuchaDeMenciones? = null) {
+    Row(Modifier.fillMaxWidth().padding(vertical = if (mencion != null && escucha != null) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(texto, style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta, modifier = Modifier.weight(1f))
+        if (mencion != null && escucha != null) ChipMencion(mencion, tinta, escucha)
+    }
+}
+
+/**
+ * «▶ 14:39»: la hora de la Mención sobre fondo chip, con la tinta de la parte. Alto visible 24 dp, área táctil 48 dp.
+ * Mientras suena, el fondo es la tinta y el ícono, pausa.
+ */
+@Composable
+private fun ChipMencion(mencion: Mencion, tinta: Color, escucha: EscuchaDeMenciones) {
+    val colores = Pizarra.colores
+    val suena = escucha.suena(mencion)
+    val hora = formatoDuracion(mencion.inicio)
+    val accion = stringResource(if (suena) R.string.pausar else R.string.mencion_escuchar, hora)
+    Box(
+        Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = accion) { escucha.onTocar(mencion) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier
+                .height(24.dp)
+                .background(if (suena) tinta else colores.chip, RoundedCornerShape(8.dp))
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painterResource(if (suena) R.drawable.ic_pause else R.drawable.ic_play),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = if (suena) colores.fondo else tinta,
+            )
+            Spacer(Modifier.width(2.dp))
+            Text(hora, style = MaterialTheme.typography.labelMedium, color = if (suena) colores.fondo else tinta)
+        }
+    }
 }
 
 /**
@@ -651,7 +713,7 @@ private fun Punto(texto: String) {
  * Hecha, va tachada. [original] es la Tarea guardada, con "Hablante N"; [tarea], la misma con los nombres puestos.
  */
 @Composable
-private fun FilaTarea(original: Tarea, tarea: Tarea, nombres: Map<Int, String>, onCambio: (Boolean) -> Unit) {
+private fun FilaTarea(original: Tarea, tarea: Tarea, nombres: Map<Int, String>, escucha: EscuchaDeMenciones?, onCambio: (Boolean) -> Unit) {
     val colores = Pizarra.colores
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Checkbox(
@@ -688,6 +750,7 @@ private fun FilaTarea(original: Tarea, tarea: Tarea, nombres: Map<Int, String>, 
                 Text(detalle, style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
             }
         }
+        if (original.mencion != null && escucha != null) ChipMencion(original.mencion, colores.tareas, escucha)
     }
 }
 
