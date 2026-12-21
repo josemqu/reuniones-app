@@ -46,7 +46,29 @@ class Reuniones(
         consultaDeSaldo?.lectura?.map { lectura -> lectura?.saldo?.takeIf { it.esBajo } } ?: flowOf(null)
 
     /** Si Anthropic rechazó el último Resumen por falta de crédito. Se borra cuando un Resumen sale bien. */
+    private val anthropicMarcado = MutableStateFlow(sinSaldo.leer())
+
     fun anthropicSinSaldo(): Boolean = sinSaldo.leer()
+
+    /**
+     * Las líneas de aviso de arriba de la Lista, ElevenLabs primero. «Sin Saldo en ElevenLabs» reemplaza a «Saldo bajo».
+     * Cada línea se va sola cuando el servicio acepta un pedido o una lectura nueva muestra Saldo.
+     */
+    fun avisosDeSaldo(): Flow<List<AvisoDeSaldo>> = combine(
+        saldoBajo(),
+        consultaDeSaldo?.sinSaldoElevenLabs ?: flowOf(false),
+        anthropicMarcado,
+    ) { bajo, sinElevenLabs, sinAnthropic ->
+        listOfNotNull(
+            if (sinElevenLabs) AvisoDeSaldo.SinSaldoElevenLabs else bajo?.let { AvisoDeSaldo.SaldoBajoElevenLabs(it) },
+            if (sinAnthropic) AvisoDeSaldo.SinSaldoAnthropic else null,
+        )
+    }
+
+    private fun marcarAnthropic(marcada: Boolean) {
+        sinSaldo.guardar(marcada)
+        anthropicMarcado.value = marcada
+    }
 
     /** Las Reuniones, de la más nueva a la más vieja. */
     fun lista(): Flow<List<Reunion>> =
@@ -551,7 +573,13 @@ class Reuniones(
             hacer = { reunion ->
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
-                val transcrita = transcriptor.transcribir(ruta) { subido(reunion.id, it) }
+                val transcrita = try {
+                    transcriptor.transcribir(ruta) { subido(reunion.id, it) }
+                } catch (e: FalloDeServicio) {
+                    if (e.tipo == TipoFallo.SIN_CREDITOS) consultaDeSaldo?.marcarSinSaldo(true)
+                    throw e
+                }
+                consultaDeSaldo?.marcarSinSaldo(false)
                 // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
                 mutex.withLock {
                     sumarCosto(reunion.id, Costo(segundosAudio = transcrita.segundosAudio))
@@ -570,10 +598,10 @@ class Reuniones(
                 val resumida = try {
                     resumidor.resumir(textoTranscripcion(segmentos))
                 } catch (e: FalloDeServicio) {
-                    if (e.tipo == TipoFallo.SIN_CREDITOS) sinSaldo.guardar(true)
+                    if (e.tipo == TipoFallo.SIN_CREDITOS) marcarAnthropic(true)
                     throw e
                 }
-                sinSaldo.guardar(false)
+                marcarAnthropic(false)
                 val resumen = resumida.resumen.conMencionesEn(segmentos)
                 mutex.withLock {
                     // Si la borraron mientras se resumía, no queda un Resumen suelto.

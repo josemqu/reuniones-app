@@ -58,8 +58,9 @@ import app.reuniones.R
 import app.reuniones.reuniones.FilaDeLista
 import app.reuniones.reuniones.GrupoDeFecha
 import app.reuniones.reuniones.Reunion
-import app.reuniones.reuniones.Saldo
+import app.reuniones.reuniones.AvisoDeSaldo
 import app.reuniones.ui.textoDeAvisoDeSaldoBajo
+import app.reuniones.ui.textoDeAvisoSinSaldo
 import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.TareaAbierta
 import app.reuniones.reuniones.agruparPorFecha
@@ -77,8 +78,8 @@ fun ListaScreen(
     filas: List<FilaDeLista>,
     tareasAbiertas: List<TareaAbierta> = emptyList(),
     tiempoGrabado: Duration = Duration.ZERO,
-    /** El Saldo de ElevenLabs cuando es bajo (null si no): se avisa en una línea arriba de la Lista. */
-    saldoBajo: Saldo? = null,
+    /** Las líneas de aviso de Saldo arriba de la Lista: una por aviso. */
+    avisosDeSaldo: List<AvisoDeSaldo> = emptyList(),
     onAjustes: () -> Unit = {},
     onGrabar: () -> Unit = {},
     onCargarAudio: () -> Unit = {},
@@ -139,7 +140,7 @@ fun ListaScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-        if (saldoBajo != null) AvisoDeSaldoBajo(saldoBajo, onAjustes)
+        avisosDeSaldo.forEach { AvisoDeSaldoEnLista(it, onAjustes) }
         if (filas.isEmpty() && tareasAbiertas.isEmpty()) {
             ListaVacia(Modifier)
         } else {
@@ -201,9 +202,9 @@ fun ListaScreen(
     }
 }
 
-/** Una línea arriba de la Lista: el Saldo de ElevenLabs es bajo. Sin botón de cerrar; tocarla abre Ajustes. */
+/** Una línea arriba de la Lista: Saldo bajo o Sin Saldo. Sin botón de cerrar; tocarla abre Ajustes. */
 @Composable
-private fun AvisoDeSaldoBajo(saldo: Saldo, onAjustes: () -> Unit) {
+private fun AvisoDeSaldoEnLista(aviso: AvisoDeSaldo, onAjustes: () -> Unit) {
     val colores = Pizarra.colores
     Row(
         Modifier.fillMaxWidth()
@@ -215,7 +216,11 @@ private fun AvisoDeSaldoBajo(saldo: Saldo, onAjustes: () -> Unit) {
     ) {
         Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = colores.pendientes, modifier = Modifier.size(18.dp))
         Text(
-            textoDeAvisoDeSaldoBajo(saldo.minutosDeAudio),
+            when (aviso) {
+                is AvisoDeSaldo.SaldoBajoElevenLabs -> textoDeAvisoDeSaldoBajo(aviso.saldo.minutosDeAudio)
+                AvisoDeSaldo.SinSaldoElevenLabs -> textoDeAvisoSinSaldo("ElevenLabs")
+                AvisoDeSaldo.SinSaldoAnthropic -> textoDeAvisoSinSaldo("Anthropic")
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = colores.pendientes,
         )

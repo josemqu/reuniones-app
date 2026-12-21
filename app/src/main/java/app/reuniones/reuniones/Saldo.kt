@@ -63,8 +63,19 @@ class ConsultaDeSaldo(
     private val lector: LectorDeSaldo,
     private val almacen: AlmacenDeLecturaDeSaldo,
     private val reloj: Reloj,
+    private val sinSaldo: AlmacenDeSinSaldo = AlmacenDeSinSaldoEnMemoria(),
 ) {
     private val _lectura = MutableStateFlow(almacen.leer())
+    private val _sinSaldo = MutableStateFlow(sinSaldo.leer())
+
+    /** Si ElevenLabs rechazó el último pedido por falta de crédito. Se borra con una Transcripción que sale bien o con una lectura con Saldo. */
+    val sinSaldoElevenLabs: StateFlow<Boolean> = _sinSaldo.asStateFlow()
+
+    /** Pone o borra la marca «Sin Saldo» de ElevenLabs. */
+    fun marcarSinSaldo(marcada: Boolean) {
+        sinSaldo.guardar(marcada)
+        _sinSaldo.value = marcada
+    }
 
     /** La última lectura guardada. Se ve sin conexión y cambia con cada lectura nueva. */
     val lectura: StateFlow<LecturaDeSaldo?> = _lectura.asStateFlow()
@@ -80,6 +91,7 @@ class ConsultaDeSaldo(
         val lectura = LecturaDeSaldo(saldo, reloj.ahora())
         almacen.guardar(lectura)
         _lectura.value = lectura
+        if (saldo.creditos > 0) marcarSinSaldo(false)
         EstadoDeSaldo.Disponible(saldo)
     } catch (e: FalloDeServicio) {
         when (e.tipo) {

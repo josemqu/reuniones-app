@@ -32,6 +32,7 @@ class ReunionesApp : Application() {
             lector = LectorDeSaldoElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }),
             almacen = AlmacenDeLecturaDeSaldoPreferencias(this),
             reloj = RelojDelSistema,
+            sinSaldo = AlmacenDeSinSaldoPreferencias(this, clave = "elevenlabs_sin_saldo"),
         )
     }
 
