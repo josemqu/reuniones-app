@@ -210,6 +210,39 @@ class ResumidorClaudeTest {
         assertFalse(fallo().message.orEmpty().contains("clave-de-prueba"))
     }
 
+    @Test
+    fun sinSaldoEnAnthropicEsSinCreditos() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(402).setBody(
+            """{"type":"error","error":{"type":"billing_error","message":"Your credit balance is too low."}}""",
+        ))
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.SIN_CREDITOS, fallo.tipo)
+        assertFalse(fallo.tipo.reintentable)
+    }
+
+    @Test
+    fun unaClaveSinPermisoEnAnthropicEsSinPermiso() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(403).setBody(
+            """{"type":"error","error":{"type":"permission_error","message":"Your API key does not have permission to use the specified resource."}}""",
+        ))
+
+        assertEquals(TipoFallo.SIN_PERMISO, fallo().tipo)
+    }
+
+    @Test
+    fun elLimiteDeGastoDeAnthropicMuestraElMensajeDelServicio() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(400).setBody(
+            """{"type":"error","error":{"type":"invalid_request_error","message":"Workspace spend limit reached."}}""",
+        ))
+
+        val fallo = fallo()
+
+        assertEquals(TipoFallo.RECHAZADO, fallo.tipo)
+        assertEquals("Workspace spend limit reached.", fallo.detalle)
+    }
+
     private suspend fun fallo(): FalloDeServicio {
         try {
             resumidor().resumir(transcripcion)

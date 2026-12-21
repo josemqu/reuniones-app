@@ -128,6 +128,15 @@
     <string name="error_rechazado">%1$s no pudo leer la Grabación.</string>
     <string name="error_sin_grabacion">La Reunión no tiene Grabación.</string>
     <string name="error_audio_muy_grande">El audio pesa más de 3 GB, lo máximo que acepta %1$s.</string>
+    <string name="error_sin_creditos_elevenlabs">ElevenLabs dice que no alcanzan los créditos para este audio, o que la clave llegó a su límite de créditos. Revisá el límite de la clave en ElevenLabs.</string>
+    <string name="error_sin_creditos">%1$s dice que no hay saldo suficiente. Revisá la facturación de tu cuenta en %1$s.</string>
+    <string name="error_sin_permiso_elevenlabs">La clave de ElevenLabs no tiene permiso para Speech to Text. Activalo en la clave, en ElevenLabs.</string>
+    <string name="error_sin_permiso">La clave de %1$s no tiene permiso para esto. Revisá los permisos de la clave en %1$s.</string>
+    <string name="error_rechazado_con_detalle">%1$s respondió: %2$s</string>
+    <string name="error_arreglado_texto">Cuando lo arregles, tocá Reintentar.</string>
+    <string name="clave_sin_creditos">Sin créditos o saldo</string>
+    <string name="clave_sin_permiso">La clave no tiene permiso</string>
+    <string name="clave_rechazada">El servicio rechazó la clave</string>
     <string name="error_revisar_clave">Revisá la clave de %1$s</string>
     <string name="error_revisar_clave_texto">Pegá la clave en Ajustes y tocá Reintentar.</string>
     <string name="error_reintentar_texto">La app ya probó varias veces. Al reintentar, sigue desde este paso.</string>

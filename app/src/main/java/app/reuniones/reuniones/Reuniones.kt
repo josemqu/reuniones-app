@@ -367,7 +367,7 @@ class Reuniones(
             } finally {
                 if (medido) dejarDeMedir(id)
             }
-            if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo)
+            if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo, fallo.detalle)
             // Cada paso que sale bien empieza la cuenta de intentos de nuevo y guarda cuánto tardó.
             val tardo = inicio?.let { reloj.marca() - it }
             actualizar(id) {
@@ -386,7 +386,7 @@ class Reuniones(
      * Sin internet, la Reunión espera y se reintenta sin límite: no cuenta como intento.
      * Un fallo pasajero del servicio cuenta; al llegar a [INTENTOS_AUTOMATICOS], queda con error.
      */
-    private suspend fun trasFallo(id: Long, paso: PasoProcesamiento, tipo: TipoFallo): ResultadoProcesamiento {
+    private suspend fun trasFallo(id: Long, paso: PasoProcesamiento, tipo: TipoFallo, detalle: String?): ResultadoProcesamiento {
         var resultado = ResultadoProcesamiento.TERMINADO
         actualizar(id) {
             val fallos = if (tipo == TipoFallo.SIN_CONEXION) fallosSeguidos else fallosSeguidos + 1
@@ -394,7 +394,7 @@ class Reuniones(
                 resultado = ResultadoProcesamiento.REINTENTAR_MAS_TARDE
                 copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, fallosSeguidos = fallos)
             } else {
-                copy(estado = EstadoReunion.CON_ERROR, error = ErrorProcesamiento(paso, tipo), fallosSeguidos = 0)
+                copy(estado = EstadoReunion.CON_ERROR, error = ErrorProcesamiento(paso, tipo, detalle), fallosSeguidos = 0)
             }
         }
         return resultado

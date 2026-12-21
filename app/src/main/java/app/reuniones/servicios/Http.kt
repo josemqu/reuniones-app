@@ -5,6 +5,10 @@ import app.reuniones.reuniones.TipoFallo
 import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * La clave de un servicio, leída en cada envío (así una clave nueva de Ajustes sirve sin reiniciar).
@@ -13,12 +17,42 @@ import okhttp3.Request
 internal fun claveDe(servicio: String, clave: () -> String?): String =
     clave()?.takeIf { it.isNotBlank() } ?: throw FalloDeServicio(TipoFallo.FALTA_CLAVE, "Falta la clave de $servicio")
 
-/** Qué tipo de fallo es una respuesta HTTP sin éxito. */
+/** Qué tipo de fallo es una respuesta HTTP sin éxito, mirando solo el código. */
 internal fun tipoDeFallo(codigo: Int): TipoFallo = when {
     codigo == 401 || codigo == 403 -> TipoFallo.CLAVE_INVALIDA
     codigo == 429 -> TipoFallo.LIMITE_DE_USO
     codigo >= 500 || codigo == 408 -> TipoFallo.SERVIDOR
     else -> TipoFallo.RECHAZADO
+}
+
+/** Por qué falló una respuesta HTTP: el [tipo] y el mensaje del servicio ([detalle]), si vino. */
+internal data class MotivoDeFallo(val tipo: TipoFallo, val detalle: String?)
+
+private const val LARGO_MAXIMO_DETALLE = 300
+
+/**
+ * Lee el cuerpo del error para saber el motivo real. Los dos servicios mandan JSON:
+ * - ElevenLabs: `{"detail":{"status":"quota_exceeded","message":"..."}}`
+ * - Anthropic: `{"type":"error","error":{"type":"billing_error","message":"..."}}`
+ * Solo los 401, 402 y 403 se miran por el cuerpo: un 401 de ElevenLabs puede ser clave inválida,
+ * sin créditos, sin permiso u otra cosa. Un 401/403 que no se entiende queda como clave inválida.
+ * El cuerpo no lleva la clave: se usa solo para clasificar y para el mensaje del servicio.
+ */
+internal fun motivoDeFallo(codigo: Int, cuerpo: String): MotivoDeFallo {
+    val objeto = runCatching { Json.parseToJsonElement(cuerpo) as? JsonObject }.getOrNull()
+    val elevenLabs = objeto?.get("detail") as? JsonObject
+    val anthropic = objeto?.get("error") as? JsonObject
+    val detalle = ((elevenLabs ?: anthropic)?.get("message") as? JsonPrimitive)?.contentOrNull
+        ?.trim()?.take(LARGO_MAXIMO_DETALLE)?.takeIf { it.isNotEmpty() }
+    val motivo = ((elevenLabs?.get("status") ?: anthropic?.get("type")) as? JsonPrimitive)?.contentOrNull
+    if (codigo != 401 && codigo != 402 && codigo != 403) return MotivoDeFallo(tipoDeFallo(codigo), detalle)
+    val tipo = when (motivo) {
+        "invalid_api_key", "authentication_error" -> TipoFallo.CLAVE_INVALIDA
+        "quota_exceeded", "billing_error" -> TipoFallo.SIN_CREDITOS
+        "missing_permissions", "permission_error" -> TipoFallo.SIN_PERMISO
+        else -> if (detalle != null || codigo == 402) TipoFallo.RECHAZADO else TipoFallo.CLAVE_INVALIDA
+    }
+    return MotivoDeFallo(tipo, detalle)
 }
 
 /**
@@ -29,7 +63,8 @@ internal fun tipoDeFallo(codigo: Int): TipoFallo = when {
 internal fun OkHttpClient.enviar(servicio: String, pedido: Request): String = try {
     newCall(pedido).execute().use { respuesta ->
         if (!respuesta.isSuccessful) {
-            throw FalloDeServicio(tipoDeFallo(respuesta.code), "$servicio respondió ${respuesta.code}")
+            val motivo = motivoDeFallo(respuesta.code, respuesta.body?.string().orEmpty())
+            throw FalloDeServicio(motivo.tipo, "$servicio respondió ${respuesta.code}", detalle = motivo.detalle)
         }
         respuesta.body?.string().orEmpty()
     }

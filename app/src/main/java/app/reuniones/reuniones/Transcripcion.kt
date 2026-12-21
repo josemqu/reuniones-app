@@ -50,6 +50,12 @@ data class Transcrita(val segmentos: List<Segmento>, val segundosAudio: Double?)
 enum class TipoFallo(val reintentable: Boolean) {
     FALTA_CLAVE(reintentable = false),
     CLAVE_INVALIDA(reintentable = false),
+
+    /** El servicio dice que no hay créditos o saldo (ElevenLabs `quota_exceeded`, Anthropic `billing_error`). Reintentar no sirve. */
+    SIN_CREDITOS(reintentable = false),
+
+    /** La clave es válida pero no tiene permiso para esto (`missing_permissions`, `permission_error`). */
+    SIN_PERMISO(reintentable = false),
     LIMITE_DE_USO(reintentable = true),
     SERVIDOR(reintentable = true),
     SIN_CONEXION(reintentable = true),
@@ -73,6 +79,8 @@ class FalloDeServicio(
     mensaje: String,
     causa: Throwable? = null,
     val costo: Costo? = null,
+    /** El mensaje que el servicio dio para explicar el rechazo, si lo dio. Nunca incluye la clave. */
+    val detalle: String? = null,
 ) : Exception(mensaje, causa)
 
 /**

@@ -40,7 +40,7 @@ enum class PasoProcesamiento {
 }
 
 /** En qué paso falló el procesamiento y por qué. */
-data class ErrorProcesamiento(val paso: PasoProcesamiento, val tipo: TipoFallo)
+data class ErrorProcesamiento(val paso: PasoProcesamiento, val tipo: TipoFallo, val detalle: String? = null)
 
 /** Qué tiene que hacer quien corre el procesamiento después de [Reuniones.procesar]. */
 enum class ResultadoProcesamiento {

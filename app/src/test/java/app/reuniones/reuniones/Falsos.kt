@@ -21,6 +21,9 @@ class TranscriptorFalso : Transcriptor {
     var segmentos: List<Segmento> = listOf(Segmento(1, Duration.ZERO, Duration.ofSeconds(4), "Bueno, arranquemos."))
     var falla: TipoFallo? = null
 
+    /** El mensaje del servicio que acompaña a [falla], si lo hay. */
+    var detalleFalla: String? = null
+
     /** Los segundos de audio que "mandó" en cada intento. */
     var segundosAudio: Double? = 600.0
 
@@ -43,7 +46,7 @@ class TranscriptorFalso : Transcriptor {
         this.alSubir = alSubir
         transcritas += rutaGrabacion
         durante()
-        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
+        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar, detalle = detalleFalla) }
         excepcion?.let { throw it }
         return Transcrita(segmentos, segundosAudio)
     }

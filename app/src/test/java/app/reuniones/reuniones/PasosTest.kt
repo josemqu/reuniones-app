@@ -87,6 +87,16 @@ class PasosTest {
     }
 
     @Test
+    fun sinCreditosOSinPermisoOfreceIrAAjustesYReintentar() {
+        for (tipo in listOf(TipoFallo.SIN_CREDITOS, TipoFallo.SIN_PERMISO)) {
+            assertEquals(
+                listOf(IR_A_AJUSTES, REINTENTAR),
+                ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, tipo).acciones(),
+            )
+        }
+    }
+
+    @Test
     fun unFalloPasajeroSoloSeReintenta() {
         assertEquals(listOf(REINTENTAR), ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, TipoFallo.SERVIDOR).acciones())
     }

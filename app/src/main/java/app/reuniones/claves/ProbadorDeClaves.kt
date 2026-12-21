@@ -2,7 +2,7 @@ package app.reuniones.claves
 
 import app.reuniones.reuniones.TipoFallo
 import app.reuniones.resumen.VERSION_API_ANTHROPIC
-import app.reuniones.servicios.tipoDeFallo
+import app.reuniones.servicios.motivoDeFallo
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
@@ -12,7 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /** Qué pasó al probar una clave contra su servicio. */
-enum class PruebaDeClave { FUNCIONA, NO_ES_VALIDA, SIN_CONEXION, NO_RESPONDIO }
+enum class PruebaDeClave { FUNCIONA, NO_ES_VALIDA, SIN_CREDITOS, SIN_PERMISO, RECHAZADA, SIN_CONEXION, NO_RESPONDIO }
 
 /**
  * Prueba una clave con un pedido barato que no gasta saldo: la lista de modelos de cada servicio.
@@ -40,11 +40,15 @@ class ProbadorDeClaves(
         }.get().build()
         try {
             cliente.newCall(pedido).execute().use { respuesta ->
+                if (respuesta.isSuccessful) return@use PruebaDeClave.FUNCIONA
+                val motivo = motivoDeFallo(respuesta.code, respuesta.body?.string().orEmpty())
                 when {
-                    respuesta.isSuccessful -> PruebaDeClave.FUNCIONA
-                    proveedor == Proveedor.ELEVENLABS && respuesta.code == 401 &&
-                        respuesta.body?.string().orEmpty().contains("missing_permissions") -> PruebaDeClave.FUNCIONA
-                    tipoDeFallo(respuesta.code) == TipoFallo.CLAVE_INVALIDA -> PruebaDeClave.NO_ES_VALIDA
+                    // Una clave de ElevenLabs con permisos limitados no puede listar modelos, pero es válida.
+                    proveedor == Proveedor.ELEVENLABS && motivo.tipo == TipoFallo.SIN_PERMISO -> PruebaDeClave.FUNCIONA
+                    motivo.tipo == TipoFallo.CLAVE_INVALIDA -> PruebaDeClave.NO_ES_VALIDA
+                    motivo.tipo == TipoFallo.SIN_CREDITOS -> PruebaDeClave.SIN_CREDITOS
+                    motivo.tipo == TipoFallo.SIN_PERMISO -> PruebaDeClave.SIN_PERMISO
+                    respuesta.code in 400..403 -> PruebaDeClave.RECHAZADA
                     else -> PruebaDeClave.NO_RESPONDIO
                 }
             }

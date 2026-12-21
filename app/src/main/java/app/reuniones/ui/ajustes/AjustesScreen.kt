@@ -333,6 +333,9 @@ private fun CampoClave(
                     when (a.resultado) {
                         PruebaDeClave.FUNCIONA -> R.string.clave_funciona
                         PruebaDeClave.NO_ES_VALIDA -> R.string.clave_no_es_valida
+                        PruebaDeClave.SIN_CREDITOS -> R.string.clave_sin_creditos
+                        PruebaDeClave.SIN_PERMISO -> R.string.clave_sin_permiso
+                        PruebaDeClave.RECHAZADA -> R.string.clave_rechazada
                         PruebaDeClave.SIN_CONEXION -> R.string.clave_sin_conexion
                         PruebaDeClave.NO_RESPONDIO -> R.string.clave_no_respondio
                     },

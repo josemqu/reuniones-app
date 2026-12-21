@@ -625,6 +625,8 @@ private fun CabeceraDeTranscripcion(transcripcion: List<Segmento>, nombres: Map<
     Spacer(Modifier.height(8.dp))
 }
 
+private val TIPOS_REVISAR_CLAVE = setOf(TipoFallo.FALTA_CLAVE, TipoFallo.CLAVE_INVALIDA)
+
 /** Los pasos, con el que falló, y la caja de error con la acción útil: Ir a Ajustes y/o Reintentar. */
 @Composable
 private fun ConError(
@@ -654,7 +656,7 @@ private fun ConError(
             )
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (deClave) stringResource(R.string.error_revisar_clave, error.paso.servicio()) else detalleError(error),
+                    if (deClave && error.tipo in TIPOS_REVISAR_CLAVE) stringResource(R.string.error_revisar_clave, error.paso.servicio()) else detalleError(error),
                     style = MaterialTheme.typography.titleMedium,
                     color = colores.pendientes,
                 )
@@ -665,6 +667,7 @@ private fun ConError(
                             AccionDeError.REINTENTAR !in acciones && !deClave -> R.string.error_audio_muy_grande_texto
                             error.tipo == TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto
                             error.paso == PasoProcesamiento.RESUMIR -> R.string.error_reintentar_resumen_texto
+                            error.tipo == TipoFallo.SIN_CREDITOS || error.tipo == TipoFallo.SIN_PERMISO -> R.string.error_arreglado_texto
                             deClave -> R.string.error_revisar_clave_texto
                             else -> R.string.error_reintentar_texto
                         },

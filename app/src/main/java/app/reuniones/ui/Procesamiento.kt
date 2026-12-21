@@ -37,9 +37,10 @@ fun PasoProcesamiento.servicio(): String = when (this) {
     PasoProcesamiento.RESUMIR -> "Anthropic"
 }
 
-/** El error se arregla en Ajustes (clave faltante o inválida). */
+/** El error se arregla con la clave: faltante, inválida, sin créditos o sin permiso. */
 fun ErrorProcesamiento.esDeClave(): Boolean =
-    tipo == TipoFallo.FALTA_CLAVE || tipo == TipoFallo.CLAVE_INVALIDA
+    tipo == TipoFallo.FALTA_CLAVE || tipo == TipoFallo.CLAVE_INVALIDA ||
+        tipo == TipoFallo.SIN_CREDITOS || tipo == TipoFallo.SIN_PERMISO
 
 /** Reintentar puede arreglarlo. Un audio demasiado grande va a fallar igual. */
 fun ErrorProcesamiento.sePuedeReintentar(): Boolean = tipo != TipoFallo.AUDIO_MUY_GRANDE
@@ -59,10 +60,20 @@ fun detalleError(error: ErrorProcesamiento): String {
     return when (error.tipo) {
         TipoFallo.FALTA_CLAVE -> stringResource(R.string.error_falta_clave, servicio)
         TipoFallo.CLAVE_INVALIDA -> stringResource(R.string.error_clave_invalida, servicio)
+        TipoFallo.SIN_CREDITOS -> stringResource(
+            if (error.paso == PasoProcesamiento.TRANSCRIBIR) R.string.error_sin_creditos_elevenlabs else R.string.error_sin_creditos,
+            servicio,
+        )
+        TipoFallo.SIN_PERMISO -> stringResource(
+            if (error.paso == PasoProcesamiento.TRANSCRIBIR) R.string.error_sin_permiso_elevenlabs else R.string.error_sin_permiso,
+            servicio,
+        )
         TipoFallo.LIMITE_DE_USO -> stringResource(R.string.error_limite, servicio)
         TipoFallo.SERVIDOR -> stringResource(R.string.error_servidor, servicio)
         TipoFallo.SIN_CONEXION -> stringResource(R.string.error_sin_conexion, servicio)
-        TipoFallo.RECHAZADO -> if (error.paso == PasoProcesamiento.RESUMIR) {
+        TipoFallo.RECHAZADO -> if (error.detalle != null) {
+            stringResource(R.string.error_rechazado_con_detalle, servicio, error.detalle)
+        } else if (error.paso == PasoProcesamiento.RESUMIR) {
             stringResource(R.string.error_rechazado_resumen, servicio)
         } else {
             stringResource(R.string.error_rechazado, servicio)
