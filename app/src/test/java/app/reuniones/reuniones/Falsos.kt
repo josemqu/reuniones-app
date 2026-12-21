@@ -57,9 +57,9 @@ class ResumidorFalso : Resumidor {
     var resumen = Resumen(
         titulo = "Organización de la feria de libros",
         temas = listOf("Fecha y lugar de la feria"),
-        decisiones = listOf("La feria se hace el sábado 14 en el salón grande."),
+        decisiones = listOf(Punto("La feria se hace el sábado 14 en el salón grande.")),
         tareas = listOf(Tarea("Pedir 20 mesas a la escuela", "Hablante 1", "esta semana")),
-        pendientes = listOf("¿Se cobra entrada?"),
+        pendientes = listOf(Punto("¿Se cobra entrada?")),
     )
     var falla: TipoFallo? = null
 

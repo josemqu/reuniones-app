@@ -108,9 +108,9 @@ class NombresTest {
         val resumen = Resumen(
             titulo = "Hablante 1 presenta la obra",
             temas = listOf("Lo que propuso Hablante 2"),
-            decisiones = listOf("Hablante 1 contrata al plomero"),
+            decisiones = listOf(Punto("Hablante 1 contrata al plomero")),
             tareas = listOf(Tarea("Pedir presupuesto", "Hablante 2", "el viernes"), Tarea("Comprar membrana", null, null)),
-            pendientes = listOf("¿Hablante 12 viene el lunes?"),
+            pendientes = listOf(Punto("¿Hablante 12 viene el lunes?")),
         )
 
         val conNombres = resumen.conNombres(mapOf(1 to "Carlos", 2 to "Ana"))
@@ -119,9 +119,9 @@ class NombresTest {
             Resumen(
                 titulo = "Carlos presenta la obra",
                 temas = listOf("Lo que propuso Ana"),
-                decisiones = listOf("Carlos contrata al plomero"),
+                decisiones = listOf(Punto("Carlos contrata al plomero")),
                 tareas = listOf(Tarea("Pedir presupuesto", "Ana", "el viernes"), Tarea("Comprar membrana", null, null)),
-                pendientes = listOf("¿Hablante 12 viene el lunes?"),
+                pendientes = listOf(Punto("¿Hablante 12 viene el lunes?")),
             ),
             conNombres,
         )
@@ -186,5 +186,79 @@ class NombresTest {
         reuniones.nombrarHablante(primera.id, 1, "Carlos")
 
         assertEquals(emptyMap<Int, String>(), reuniones.nombresHablantes(segunda.id).first())
+    }
+
+    private val tresVoces = listOf(
+        Segmento(1, Duration.ZERO, Duration.ofSeconds(10), "Bueno, arranquemos."),
+        Segmento(2, Duration.ofSeconds(10), Duration.ofSeconds(20), "¿Y la membrana?"),
+        Segmento(3, Duration.ofSeconds(20), Duration.ofSeconds(50), "La paga el consorcio."),
+    )
+
+    @Test
+    fun dosHablantesConElMismoNombreSonUnaSolaPersonaYGuardanSuNumero() = runTest {
+        transcriptor.segmentos = tresVoces
+        val reunion = lista()
+        reuniones.nombrarHablante(reunion.id, 1, "Ana")
+
+        reuniones.nombrarHablante(reunion.id, 3, "  ana ")
+
+        val nombres = reuniones.nombresHablantes(reunion.id).first()
+        assertEquals(mapOf(1 to "Ana", 3 to "Ana"), nombres)
+        assertEquals(tresVoces, reuniones.transcripcion(reunion.id).first())
+        assertEquals(listOf("Ana", "Hablante 2"), cabeceraTranscripcion(tresVoces, nombres)!!.hablantes)
+        assertEquals(listOf(Persona(1, "Ana", listOf(1, 3)), Persona(2, "Hablante 2", listOf(2))), personasDe(tresVoces, nombres))
+        val tiempos = reuniones.estadisticas(reunion.id).first().hablantes
+        assertEquals(listOf("Ana", "Hablante 2"), tiempos.map { it.nombre })
+        assertEquals(80.0, tiempos.first().porcentaje, 0.01)
+        assertEquals(listOf(1, 2), reuniones.filas().first().single().hablantes.map { it.numero })
+    }
+
+    @Test
+    fun cambiarElNombreEnTodasSusVocesCambiaLaPersonaEntera() = runTest {
+        transcriptor.segmentos = tresVoces
+        val reunion = lista()
+        reuniones.nombrarHablante(reunion.id, 1, "Ana")
+        reuniones.nombrarHablante(reunion.id, 3, "Ana")
+
+        reuniones.nombrarHablante(reunion.id, 3, "Ana María", todasSusVoces = true)
+
+        assertEquals(mapOf(1 to "Ana María", 3 to "Ana María"), reuniones.nombresHablantes(reunion.id).first())
+    }
+
+    @Test
+    fun cambiarElNombreSoloEnUnaVozLaSeparaDeLaPersona() = runTest {
+        transcriptor.segmentos = tresVoces
+        val reunion = lista()
+        reuniones.nombrarHablante(reunion.id, 1, "Ana")
+        reuniones.nombrarHablante(reunion.id, 3, "Ana")
+
+        reuniones.nombrarHablante(reunion.id, 3, "Beto")
+
+        assertEquals(mapOf(1 to "Ana", 3 to "Beto"), reuniones.nombresHablantes(reunion.id).first())
+    }
+
+    @Test
+    fun corregirMayusculasEnTodasSusVocesUsaLoQueSeEscribio() = runTest {
+        transcriptor.segmentos = tresVoces
+        val reunion = lista()
+        reuniones.nombrarHablante(reunion.id, 1, "ana")
+        reuniones.nombrarHablante(reunion.id, 3, "ana")
+
+        reuniones.nombrarHablante(reunion.id, 1, "Ana", todasSusVoces = true)
+
+        assertEquals(mapOf(1 to "Ana", 3 to "Ana"), reuniones.nombresHablantes(reunion.id).first())
+    }
+
+    @Test
+    fun losNombresParaElegirTraenPrimeroLosDeEstaReunionSinRepetir() = runTest {
+        transcriptor.segmentos = tresVoces
+        val vieja = lista()
+        val nueva = lista()
+        reuniones.nombrarHablante(vieja.id, 1, "Carlos")
+        reuniones.nombrarHablante(vieja.id, 2, "ana")
+        reuniones.nombrarHablante(nueva.id, 2, "Beto")
+        reuniones.nombrarHablante(nueva.id, 3, "Ana")
+
+        assertEquals(listOf("Beto", "Ana", "Carlos"), reuniones.nombresParaElegir(nueva.id).first())
     }
 }

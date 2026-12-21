@@ -212,10 +212,30 @@ class Reuniones(
     /**
      * Le pone nombre a un Hablante de la Reunión. Un nombre en blanco lo vuelve a "Hablante N".
      * La Transcripción y el Resumen guardados no cambian: los nombres se aplican al mostrar.
+     *
+     * Si otro Hablante de la Reunión ya tiene ese nombre (sin contar mayúsculas ni espacios), los dos pasan a ser
+     * la misma persona y se escribe igual que el que ya estaba. Con [todasSusVoces], el nombre cambia también en
+     * los demás Hablantes de la misma persona ([vocesDe]); si no, solo en [hablante].
      */
-    suspend fun nombrarHablante(id: Long, hablante: Int, nombre: String): Unit = mutex.withLock {
+    suspend fun nombrarHablante(id: Long, hablante: Int, nombre: String, todasSusVoces: Boolean = false): Unit = mutex.withLock {
         if (repositorio.buscar(id) == null) return
-        repositorio.guardarNombreHablante(id, hablante, nombre.trim().ifEmpty { null })
+        val nombres = repositorio.observarNombresHablantes(id).first()
+        val voces = if (todasSusVoces) vocesDe(hablante, nombres) else listOf(hablante)
+        val limpio = nombre.trim().ifEmpty { null }
+        val escrito = limpio?.let { n ->
+            nombres.entries.firstOrNull { it.key !in voces && claveDeNombre(it.value) == claveDeNombre(n) }?.value ?: n
+        }
+        voces.forEach { repositorio.guardarNombreHablante(id, it, escrito) }
+    }
+
+    /**
+     * Los nombres para elegir al nombrar un Hablante de la Reunión [id]: primero los de esa Reunión,
+     * después los de las demás, de la más nueva a la más vieja. Sin repetir.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun nombresParaElegir(id: Long): Flow<List<String>> = lista().flatMapLatest { todas ->
+        val orden = listOf(id) + todas.map { it.id }.filter { it != id }
+        combine(orden.map { repositorio.observarNombresHablantes(it) }) { porReunion -> nombresParaElegir(porReunion.toList()) }
     }
 
     /** Los nombres de los Hablantes de una Reunión, por número de Hablante. Los que no tienen nombre no están. */
@@ -400,6 +420,38 @@ class Reuniones(
         return resultado
     }
 
+    /**
+     * Qué perdería el usuario al rehacer el Resumen de la Reunión. Vacío si no se puede rehacer:
+     * hace falta una Transcripción con voz, y que la Reunión no esté procesándose.
+     * No hace falta un Resumen: si el último intento falló o nunca se escribió, también se puede pedir de nuevo.
+     */
+    suspend fun avisoDeRehacer(id: Long): AvisoDeRehacer? {
+        if (!sePuedeRehacer(id)) return null
+        return AvisoDeRehacer(
+            tareasHechas = repositorio.resumen(id)?.tareas?.count { it.hecha } ?: 0,
+            dolares = Estadisticas.dolaresDelUltimoResumen(repositorio.costo(id)),
+        )
+    }
+
+    /**
+     * Le pide a Claude un Resumen nuevo con la Transcripción guardada, sin necesitar la Grabación.
+     * El Resumen viejo queda hasta que llegue el nuevo: si algo falla, no se pierde.
+     * Si se puede rehacer, la Reunión vuelve a la cola; si no, no hace nada.
+     */
+    suspend fun rehacerResumen(id: Long): Unit = mutex.withLock {
+        if (!sePuedeRehacer(id)) return
+        val reunion = repositorio.buscar(id) ?: return
+        repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
+        cola.programar(id, deNuevo = true)
+    }
+
+    /** Si la Reunión tiene una Transcripción con voz y no se está procesando: lista, o parada por un error. */
+    private suspend fun sePuedeRehacer(id: Long): Boolean {
+        val reunion = repositorio.buscar(id) ?: return false
+        if (reunion.estado != EstadoReunion.LISTA && reunion.estado != EstadoReunion.CON_ERROR) return false
+        return !repositorio.transcripcion(id).isNullOrEmpty()
+    }
+
     /** El botón Reintentar: borra el error y vuelve a procesar desde el paso que falló. */
     suspend fun reintentar(id: Long): Unit = mutex.withLock {
         val reunion = repositorio.buscar(id) ?: return
@@ -480,18 +532,30 @@ class Reuniones(
             nombre = PasoProcesamiento.RESUMIR,
             estado = EstadoReunion.RESUMIENDO,
             // Sin voz no hay nada que resumir: el paso queda hecho sin pedir el Resumen.
-            hecho = { repositorio.resumen(it.id) != null || repositorio.transcripcion(it.id).isNullOrEmpty() },
+            // Un Resumen guardado en una Reunión que no está lista es el viejo de un Resumen que se está rehaciendo.
+            hecho = { repositorio.transcripcion(it.id).isNullOrEmpty() || (repositorio.resumen(it.id) != null && it.estado == EstadoReunion.LISTA) },
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
                 val resumida = resumidor.resumir(textoTranscripcion(segmentos))
-                val resumen = resumida.resumen
+                val resumen = resumida.resumen.conMencionesEn(segmentos)
                 mutex.withLock {
                     // Si la borraron mientras se resumía, no queda un Resumen suelto.
                     val actual = repositorio.buscar(reunion.id) ?: return@withLock
-                    sumarCosto(reunion.id, Costo(tokensEntrada = resumida.tokensEntrada, tokensSalida = resumida.tokensSalida))
+                    sumarCosto(
+                        reunion.id,
+                        Costo(
+                            tokensEntrada = resumida.tokensEntrada,
+                            tokensSalida = resumida.tokensSalida,
+                            tokensEntradaUltimoResumen = resumida.tokensEntrada,
+                            tokensSalidaUltimoResumen = resumida.tokensSalida,
+                        ),
+                    )
+                    val viejo = repositorio.resumen(reunion.id)
                     repositorio.guardarResumen(reunion.id, resumen)
-                    // El título sugerido no pisa un título que ya tenga la Reunión.
-                    repositorio.guardar(actual.copy(titulo = actual.titulo ?: resumen.titulo))
+                    // El título sugerido no pisa un título que el usuario puso o cambió. Si es el que había sugerido Claude, se actualiza.
+                    val titulo = if (actual.titulo == null || actual.titulo == viejo?.titulo) resumen.titulo else actual.titulo
+                    // Con el Resumen guardado la Reunión ya está lista: si se corta acá, no se vuelve a pedir.
+                    repositorio.guardar(actual.copy(titulo = titulo, estado = EstadoReunion.LISTA, error = null))
                 }
             },
         ),

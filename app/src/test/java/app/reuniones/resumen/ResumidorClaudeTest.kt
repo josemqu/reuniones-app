@@ -2,10 +2,13 @@ package app.reuniones.resumen
 
 import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.FalloDeServicio
+import app.reuniones.reuniones.Mencion
+import app.reuniones.reuniones.Punto
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
 import java.io.File
+import java.time.Duration
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -85,14 +88,14 @@ class ResumidorClaudeTest {
                     "Difusión de la feria con carteles",
                     "Si se cobra entrada o es gratis",
                 ),
-                decisiones = listOf("La feria se hará el sábado 14 en el salón grande."),
+                decisiones = listOf(Punto("La feria se hará el sábado 14 en el salón grande.", Mencion(Duration.ofSeconds(6)))),
                 tareas = listOf(
-                    Tarea("Confirmar la reserva del salón grande para el sábado 14", "Hablante 2", "el viernes"),
-                    Tarea("Pedir unas 20 mesas a la escuela", "Hablante 1", "esta semana"),
+                    Tarea("Confirmar la reserva del salón grande para el sábado 14", "Hablante 2", "el viernes", mencion = Mencion(Duration.ofSeconds(65))),
+                    Tarea("Pedir unas 20 mesas a la escuela", "Hablante 1", "esta semana", mencion = Mencion(Duration.ZERO)),
                     Tarea("Armar los carteles para difundir la feria", "Hablante 3", null),
                 ),
                 pendientes = listOf(
-                    "¿Se cobra entrada o es gratis? Hay que hablarlo con la comisión y retomarlo en la próxima reunión.",
+                    Punto("¿Se cobra entrada o es gratis? Hay que hablarlo con la comisión y retomarlo en la próxima reunión."),
                 ),
             ),
             resumen,

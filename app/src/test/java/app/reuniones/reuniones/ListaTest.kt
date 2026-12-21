@@ -20,7 +20,7 @@ class ListaTest {
     private val reuniones = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, transcriptor, resumidor, ColaFalsa())
 
     private fun resumenNeutro() {
-        resumidor.resumen = Resumen("Titulo", listOf("tema"), listOf("decision"), emptyList(), emptyList())
+        resumidor.resumen = Resumen("Titulo", listOf("tema"), listOf(Punto("decision")), emptyList(), emptyList())
     }
 
     private suspend fun procesada(titulo: String? = null): Reunion {
@@ -36,7 +36,7 @@ class ListaTest {
     fun laFilaCuentaLasPartesDelResumenYMuestraLosHablantesYElCosto() = runTest {
         resumidor.resumen = resumidor.resumen.copy(
             temas = listOf("a", "b"),
-            decisiones = listOf("c"),
+            decisiones = listOf(Punto("c")),
             tareas = listOf(Tarea("d", null, null), Tarea("e", null, null), Tarea("f", null, null)),
             pendientes = emptyList(),
         )
@@ -132,9 +132,9 @@ class ListaTest {
     @Test
     fun buscarPorElTextoDelResumen() = runTest {
         resumenNeutro()
-        resumidor.resumen = resumidor.resumen.copy(decisiones = listOf("Se hace el sábado en el salón"))
+        resumidor.resumen = resumidor.resumen.copy(decisiones = listOf(Punto("Se hace el sábado en el salón")))
         procesada("Una")
-        resumidor.resumen = resumidor.resumen.copy(decisiones = listOf("Se pospone"), pendientes = listOf("¿Cobramos entrada?"))
+        resumidor.resumen = resumidor.resumen.copy(decisiones = listOf(Punto("Se pospone")), pendientes = listOf(Punto("¿Cobramos entrada?")))
         procesada("Otra")
 
         val filas = reuniones.filas().first()

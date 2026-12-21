@@ -9,6 +9,8 @@ import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.Segmento
 import app.reuniones.reuniones.TipoFallo
+import app.reuniones.servicios.puntosAJson
+import app.reuniones.servicios.puntosDesdeJson
 import app.reuniones.servicios.tareasAJson
 import app.reuniones.servicios.tareasDesdeJson
 import java.time.Duration
@@ -87,19 +89,24 @@ class RepositorioRoom(
     override suspend fun costo(reunionId: Long): Costo? = costos.buscar(reunionId)?.aCosto()
 
     override suspend fun guardarCosto(reunionId: Long, costo: Costo) {
-        costos.guardar(CostoEntidad(reunionId, costo.segundosAudio, costo.tokensEntrada, costo.tokensSalida))
+        costos.guardar(
+            CostoEntidad(
+                reunionId, costo.segundosAudio, costo.tokensEntrada, costo.tokensSalida,
+                costo.tokensEntradaUltimoResumen, costo.tokensSalidaUltimoResumen,
+            ),
+        )
     }
 }
 
-private fun CostoEntidad.aCosto() = Costo(segundosAudio, tokensEntrada, tokensSalida)
+private fun CostoEntidad.aCosto() = Costo(segundosAudio, tokensEntrada, tokensSalida, tokensEntradaUltimoResumen, tokensSalidaUltimoResumen)
 
 private fun Resumen.aEntidad(reunionId: Long) = ResumenEntidad(
     reunionId = reunionId,
     titulo = titulo,
     temas = textos(temas),
-    decisiones = textos(decisiones),
+    decisiones = puntosAJson(decisiones).toString(),
     tareas = tareasAJson(tareas).toString(),
-    pendientes = textos(pendientes),
+    pendientes = puntosAJson(pendientes).toString(),
     tareasHechas = JsonArray(tareas.indices.filter { tareas[it].hecha }.map(::JsonPrimitive)).toString(),
 )
 
@@ -108,9 +115,9 @@ private fun ResumenEntidad.aResumen(): Resumen {
     return Resumen(
         titulo = titulo,
         temas = textos(temas),
-        decisiones = textos(decisiones),
+        decisiones = puntosDesdeJson(Json.parseToJsonElement(decisiones)),
         tareas = tareasDesdeJson(Json.parseToJsonElement(tareas)).mapIndexed { i, tarea -> tarea.copy(hecha = i in hechas) },
-        pendientes = textos(pendientes),
+        pendientes = puntosDesdeJson(Json.parseToJsonElement(pendientes)),
     )
 }
 

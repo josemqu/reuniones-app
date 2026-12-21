@@ -61,15 +61,15 @@ internal fun filaDeLista(
         conNombres?.let {
             add(it.titulo)
             addAll(it.temas)
-            addAll(it.decisiones)
+            addAll(it.decisiones.map { d -> d.texto })
             it.tareas.forEach { t -> add(t.descripcion); t.responsable?.let(::add); t.fecha?.let(::add) }
-            addAll(it.pendientes)
+            addAll(it.pendientes.map { p -> p.texto })
         }
     }.joinToString("\n")
     return FilaDeLista(
         reunion = reunion,
         cuentas = resumen?.let { CuentasDelResumen(it.temas.size, it.decisiones.size, it.tareas.size, it.pendientes.size) },
-        hablantes = transcripcion.orEmpty().map { it.hablante }.distinct().sorted()
+        hablantes = transcripcion.orEmpty().map { personaDe(it.hablante, nombres) }.distinct().sorted()
             .map { HablanteDeFila(it, nombreHablante(it, nombres)) },
         costoDolares = Estadisticas.de(costo).totalDolares,
         sinVoz = reunion.estado == EstadoReunion.LISTA && resumen == null,

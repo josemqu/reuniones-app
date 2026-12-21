@@ -88,6 +88,8 @@
     <string name="grabacion_borrada_aviso">La Grabación se borró. El Resumen y la Transcripción siguen acá.</string>
     <string name="reproducir">Reproducir</string>
     <string name="pausar">Pausar</string>
+    <string name="mencion_escuchar">Escuchar desde %1$s</string>
+    <string name="mencion_ver_transcripcion">Ver en la Transcripción, %1$s</string>
     <string name="reproductor_tiempo">%1$s / %2$s</string>
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
 
@@ -97,6 +99,14 @@
 
     <!-- Borrar -->
     <string name="mas_opciones">Más opciones</string>
+    <string name="rehacer_resumen">Rehacer Resumen</string>
+    <string name="rehacer_resumen_titulo">¿Rehacer el Resumen?</string>
+    <string name="rehacer_resumen_texto">Claude lo vuelve a escribir y agrega dónde se dijo cada Tarea, Decisión y Pendiente.</string>
+    <string name="rehacer_resumen_perdes">Vas a perder las %1$d Tareas que marcaste como hechas.</string>
+    <string name="rehacer_resumen_perdes_una">Vas a perder la Tarea que marcaste como hecha.</string>
+    <string name="rehacer_resumen_costo">Cuesta unos %1$s.</string>
+    <string name="rehacer_resumen_boton">Rehacer</string>
+    <string name="rehaciendo_resumen">Rehaciendo el Resumen…</string>
     <string name="borrar_grabacion">Borrar Grabación</string>
     <string name="borrar_reunion">Borrar Reunión</string>
     <string name="borrar_grabacion_titulo">¿Borrás la Grabación?</string>
@@ -180,6 +190,12 @@
         <item quantity="one">%1$s dice «%2$s» y %3$d frase más.</item>
         <item quantity="other">%1$s dice «%2$s» y %3$d frases más.</item>
     </plurals>
+    <string name="nombres_usados">Nombres ya usados</string>
+    <plurals name="cambiar_en_sus_voces">
+        <item quantity="one">Cambiar en su %1$d voz</item>
+        <item quantity="other">Cambiar en sus %1$d voces</item>
+    </plurals>
+    <string name="transcripcion_todos">Todos</string>
     <string name="nombre_se_ve_en">Se ve en la Transcripción, el Resumen y el texto compartido.</string>
     <string name="cambiar_titulo">Cambiar título</string>
     <string name="titulo_etiqueta">Título</string>

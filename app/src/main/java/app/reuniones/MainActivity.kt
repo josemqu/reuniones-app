@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import app.reuniones.reuniones.Tema
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.produceState
+import app.reuniones.reuniones.AvisoDeRehacer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,7 @@ import app.reuniones.grabacion.AudioDeUri
 import app.reuniones.grabacion.ServicioGrabacion
 import app.reuniones.reuniones.EstadoPermiso
 import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.EstadisticasGlobales
 import app.reuniones.reuniones.Reuniones
@@ -164,10 +167,18 @@ private fun AppReuniones(
 
     var verGrabando by rememberSaveable { mutableStateOf(false) }
     var abierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
+    // La Mención tocada en «Tareas abiertas»: la Reunión abierta la atiende y la suelta.
+    // Se guarda en milisegundos, como el resto del estado de la pantalla, y se suelta al salir de la Reunión.
+    var mencionAlAbrirMs by rememberSaveable { mutableLongStateOf(NINGUNA) }
     var verPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
     // El audio de una Reunión sigue al ir a Ajustes y volver; al salir de la Reunión, se corta.
-    LaunchedEffect(abierta) { if (abierta == NINGUNA) reproduccion.soltar() }
+    LaunchedEffect(abierta) {
+        if (abierta == NINGUNA) {
+            reproduccion.soltar()
+            mencionAlAbrirMs = NINGUNA
+        }
+    }
     // La fila Claves de «Antes de grabar»: se vuelve a leer cada vez que se guarda una clave en Ajustes.
     var clavesListas by remember { mutableStateOf(ajustes.faltantes().isEmpty()) }
     // El tiempo del chip rojo de la Lista, mientras haya una Grabación en curso.
@@ -291,8 +302,13 @@ private fun AppReuniones(
             val transcripcion by remember(abierta) { reuniones.transcripcion(abierta) }.collectAsState(initial = null)
             val resumen by remember(abierta) { reuniones.resumen(abierta) }.collectAsState(initial = null)
             val nombres by remember(abierta) { reuniones.nombresHablantes(abierta) }.collectAsState(initial = emptyMap())
+            val nombresParaElegir by remember(abierta) { reuniones.nombresParaElegir(abierta) }.collectAsState(initial = emptyList())
             val estadisticas by remember(abierta) { reuniones.estadisticas(abierta) }.collectAsState(initial = Estadisticas())
             val avance by remember(abierta) { reuniones.avance(abierta) }.collectAsState(initial = null)
+            // Se vuelve a calcular cuando cambia lo que decide si se puede rehacer o qué se pierde.
+            val avisoDeRehacer by produceState<AvisoDeRehacer?>(null, abierta, reunion?.estado, resumen, transcripcion) {
+                value = reuniones.avisoDeRehacer(abierta)
+            }
             BackHandler { abierta = NINGUNA }
             reunion?.let {
                 ReunionScreen(
@@ -300,15 +316,20 @@ private fun AppReuniones(
                     transcripcion = transcripcion,
                     resumen = resumen,
                     nombres = nombres,
+                    nombresParaElegir = nombresParaElegir,
                     estadisticas = estadisticas,
                     avance = avance,
                     onCambiarTitulo = { titulo -> scope.launch { reuniones.cambiarTitulo(it.id, titulo) } },
-                    onNombrarHablante = { hablante, nombre -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre) } },
+                    onNombrarHablante = { hablante, nombre, todasSusVoces -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre, todasSusVoces) } },
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
+                    avisoDeRehacer = avisoDeRehacer,
+                    onRehacerResumen = { scope.launch { reuniones.rehacerResumen(it.id) } },
                     onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
                     reproduccion = reproduccion,
+                    mencionInicial = if (mencionAlAbrirMs == NINGUNA) null else Mencion(Duration.ofMillis(mencionAlAbrirMs)),
+                    onMencionAtendida = { mencionAlAbrirMs = NINGUNA },
                     onBorrarGrabacion = { scope.launch { reuniones.borrarGrabacion(it.id) } },
                     onBorrarReunion = {
                         abierta = NINGUNA
@@ -341,6 +362,13 @@ private fun AppReuniones(
                 if (enCurso?.id == reunion.id) {
                     verGrabando = true
                 } else if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
+                    mencionAlAbrirMs = NINGUNA
+                    abierta = reunion.id
+                }
+            },
+            onAbrirMencion = { reunion, mencion ->
+                if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
+                    mencionAlAbrirMs = mencion.inicio.toMillis()
                     abierta = reunion.id
                 }
             },

@@ -20,13 +20,45 @@ fun Resumen.conNombres(nombres: Map<Int, String>): Resumen {
     return copy(
         titulo = titulo.n(),
         temas = temas.map { it.n() },
-        decisiones = decisiones.map { it.n() },
+        decisiones = decisiones.map { it.copy(texto = it.texto.n()) },
         tareas = tareas.map { it.copy(descripcion = it.descripcion.n(), responsable = it.responsable?.n(), fecha = it.fecha?.n()) },
-        pendientes = pendientes.map { it.n() },
+        pendientes = pendientes.map { it.copy(texto = it.texto.n()) },
     )
 }
 
 private val HABLANTE = Regex("""\bHablante (\d+)(?!\d)""")
+
+/** Para comparar nombres: no cuentan las mayúsculas ni los espacios al principio o al final. */
+internal fun claveDeNombre(nombre: String): String = nombre.trim().lowercase()
+
+/**
+ * Los Hablantes de la misma persona que [hablante], él incluido, de menor a mayor.
+ * Dos Hablantes con el mismo nombre son la misma persona. Uno sin nombre es solo él.
+ */
+fun vocesDe(hablante: Int, nombres: Map<Int, String>): List<Int> {
+    val clave = nombres[hablante]?.let(::claveDeNombre) ?: return listOf(hablante)
+    return nombres.filterValues { claveDeNombre(it) == clave }.keys.sorted()
+}
+
+/** El Hablante que representa a la persona de [hablante]: el de número más chico con su mismo nombre. Da su color. */
+fun personaDe(hablante: Int, nombres: Map<Int, String>): Int = vocesDe(hablante, nombres).first()
+
+/** Una persona que habla en la Reunión: [hablante] la representa (ver [personaDe]) y [voces] son todos sus Hablantes. */
+data class Persona(val hablante: Int, val nombre: String, val voces: List<Int>)
+
+/** Las personas que hablan en los Segmentos, en orden de aparición. Los Hablantes con el mismo nombre son una sola. */
+fun personasDe(segmentos: List<Segmento>, nombres: Map<Int, String>): List<Persona> =
+    segmentos.map { personaDe(it.hablante, nombres) }.distinct()
+        .map { Persona(it, nombreHablante(it, nombres), vocesDe(it, nombres)) }
+
+/**
+ * Los nombres para elegir al nombrar un Hablante, sin repetir: primero los de la primera Reunión de
+ * [porReunion] (la que se está viendo), después los de las demás, en ese orden. Dentro de cada una, por número de Hablante.
+ */
+fun nombresParaElegir(porReunion: List<Map<Int, String>>): List<String> =
+    porReunion.flatMap { nombres -> nombres.entries.sortedBy { it.key }.map { it.value.trim() } }
+        .filter { it.isNotEmpty() }
+        .distinctBy(::claveDeNombre)
 
 /** La letra del imán de un Hablante: la inicial de su nombre, o "H" si todavía es "Hablante N". */
 fun inicialHablante(hablante: Int, nombres: Map<Int, String>): String =

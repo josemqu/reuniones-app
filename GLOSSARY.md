@@ -21,7 +21,7 @@ El texto de todo lo que se dijo en una Grabación, separado por Hablante.
 _Avoid_: Texto, subtítulos, dictado
 
 **Hablante**:
-Una de las personas que habla en una Reunión, tal como la distingue la Transcripción. Empieza como "Hablante 1" y el usuario puede ponerle un nombre.
+Una voz que la Transcripción distingue en una Reunión. Empieza como "Hablante 1" y el usuario puede ponerle un nombre. A veces la Transcripción separa a una misma persona en dos Hablantes: si el usuario les pone el mismo nombre, la app los muestra como una sola persona. Cada Hablante conserva siempre su número original.
 _Avoid_: Participante, persona, orador
 
 **Resumen**:
@@ -49,3 +49,7 @@ _Avoid_: Acción, to-do, compromiso
 **Pendiente**:
 Una pregunta que quedó sin respuesta en la Reunión.
 _Avoid_: Duda, tema abierto
+
+**Mención**:
+El lugar de la Grabación donde se dijo una Tarea, una Decisión o un Pendiente. Cada una tiene como mucho una Mención. Al tocarla, la Grabación suena desde ahí. Si la Grabación se borró, se ve esa parte de la Transcripción.
+_Avoid_: Momento, marca, timestamp, enlace
