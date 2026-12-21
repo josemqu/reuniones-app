@@ -60,9 +60,12 @@ fun textoDeAvisoDeSaldoBajo(minutos: Long): String =
 
 private val DIA_Y_MES = DateTimeFormatter.ofPattern("d MMM", ESPANOL)
 
+/** "4 ene": el día y el mes sin el punto de la abreviatura. */
+private fun diaYMes(instante: Instant, zona: ZoneId): String =
+    DIA_Y_MES.format(instante.atZone(zona)).replace(".", "")
+
 /** "4 ene". */
-fun formatoRenovacion(instante: Instant): String =
-    DIA_Y_MES.format(instante.atZone(ZoneId.systemDefault())).replace(".", "")
+fun formatoRenovacion(instante: Instant): String = diaYMes(instante, ZoneId.systemDefault())
 
 /** "hoy, 10:05", "ayer, 18:40" o "4 ene, 18:40": cuándo se leyó un dato, visto desde [ahora]. */
 fun formatoCuandoSeLeyo(leida: Instant, ahora: Instant, zona: ZoneId = ZoneId.systemDefault()): String {
@@ -72,7 +75,7 @@ fun formatoCuandoSeLeyo(leida: Instant, ahora: Instant, zona: ZoneId = ZoneId.sy
     return when (dia) {
         hoy -> "hoy, $hora"
         hoy.minusDays(1) -> "ayer, $hora"
-        else -> DIA_Y_MES.format(leida.atZone(zona)).replace(".", "") + ", $hora"
+        else -> diaYMes(leida, zona) + ", $hora"
     }
 }
 

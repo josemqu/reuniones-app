@@ -13,12 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,14 +87,20 @@ fun BloqueSaldo(estado: EstadoDeSaldo, ahora: Instant = Instant.now(), onAbrirCl
 }
 
 /** URL de la consola de Anthropic donde se ve el Saldo. */
-private const val CONSOLA_ANTHROPIC = "https://console.anthropic.com/settings/billing"
+internal const val CONSOLA_ANTHROPIC = "https://console.anthropic.com/settings/billing"
+
+/** URL de ElevenLabs donde se ven y se crean las claves de la API. */
+internal const val CLAVES_ELEVENLABS = "https://elevenlabs.io/app/settings/api-keys"
+
+/** Abre [url] en el navegador. */
+internal fun Context.abrirUrl(url: String) = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
 /**
  * El Saldo de Anthropic debajo de su clave. Anthropic no lo informa: el bloque lo dice
- * y da un enlace a la consola. Con [sinSaldo], el rótulo cambia a «Sin Saldo».
+ * y da un enlace a la consola. La marca «Sin Saldo» se muestra en el campo de la clave, no acá.
  */
 @Composable
-fun BloqueSaldoAnthropic(sinSaldo: Boolean) {
+fun BloqueSaldoAnthropic() {
     val colores = Pizarra.colores
     val contexto = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -108,7 +114,7 @@ fun BloqueSaldoAnthropic(sinSaldo: Boolean) {
             modifier = Modifier.padding(top = 4.dp),
         )
         TextButton(
-            onClick = { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CONSOLA_ANTHROPIC))) },
+            onClick = { contexto.abrirUrl(CONSOLA_ANTHROPIC) },
             modifier = Modifier.heightIn(min = 48.dp),
         ) {
             Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, tint = colores.tinta, modifier = Modifier.size(18.dp))

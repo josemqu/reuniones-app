@@ -38,13 +38,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.reuniones.claves.ProbadorDeClaves
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import app.reuniones.datos.AlmacenDeLecturaDeSaldoPreferencias
-import app.reuniones.grabacion.RelojDelSistema
 import app.reuniones.reuniones.ConsultaDeSaldo
 import app.reuniones.reuniones.EstadoDeSaldo
-import app.reuniones.saldo.LectorDeSaldoElevenLabs
 import androidx.compose.runtime.LaunchedEffect
 import app.reuniones.claves.PruebaDeClave
 import kotlinx.coroutines.launch
@@ -55,7 +50,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -63,8 +57,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -76,8 +68,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.claves.Ajustes
@@ -108,7 +98,6 @@ fun AjustesScreen(
             consultaDeSaldo.consultar()
         }
     }
-    val alCambiar = { onCambio() }
     // Otra clave de ElevenLabs es otra cuenta: la lectura guardada ya no sirve.
     val alCambiarElevenLabs = { consultaDeSaldo.descartar(); cambios++; onCambio() }
     val colores = Pizarra.colores
@@ -152,9 +141,7 @@ fun AjustesScreen(
                 onCambio = alCambiarElevenLabs,
                 debajo = {
                     saldo?.let {
-                        BloqueSaldo(it, onAbrirClaves = {
-                            contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elevenlabs.io/app/settings/api-keys")))
-                        })
+                        BloqueSaldo(it, onAbrirClaves = { contexto.abrirUrl(CLAVES_ELEVENLABS) })
                     }
                 },
             )
@@ -165,10 +152,10 @@ fun AjustesScreen(
                 ajustes = ajustes,
                 probador = probador,
                 snackbar = snackbar,
-                onCambio = alCambiar,
+                onCambio = onCambio,
                 sinSaldo = anthropicSinSaldo,
                 debajo = {
-                    if (ajustes.clave(Proveedor.ANTHROPIC) != null) BloqueSaldoAnthropic(anthropicSinSaldo)
+                    if (ajustes.clave(Proveedor.ANTHROPIC) != null) BloqueSaldoAnthropic()
                 },
             )
             Spacer(Modifier.height(32.dp))
