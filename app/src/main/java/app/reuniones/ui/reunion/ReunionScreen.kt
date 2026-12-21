@@ -30,6 +30,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import app.reuniones.reuniones.AvanceDePaso
 import app.reuniones.reuniones.indiceSonandoEn
 import app.reuniones.ui.Trazo
 import androidx.compose.foundation.selection.selectable
@@ -141,6 +148,8 @@ fun ReunionScreen(
     resumen: Resumen?,
     nombres: Map<Int, String> = emptyMap(),
     estadisticas: Estadisticas = Estadisticas(),
+    /** Cuánto avanzó el paso que se está haciendo. Vacío si no se está haciendo ninguno. */
+    avance: AvanceDePaso? = null,
     onVolver: () -> Unit,
     onCambiarTitulo: (String) -> Unit = {},
     onNombrarHablante: (hablante: Int, nombre: String) -> Unit = { _, _ -> },
@@ -315,7 +324,7 @@ fun ReunionScreen(
                 reunion.estado == EstadoReunion.CON_ERROR && error != null -> item {
                     ConError(reunion, error, transcripcion, onAjustes, onReintentar)
                 }
-                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion) }
+                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
                 transcripcion.isEmpty() -> item { Aviso(R.drawable.ic_mic_off, stringResource(R.string.transcripcion_vacia)) }
                 resumen != null -> item { PartesDelResumen(resumen, nombres, onMarcarTarea) }
@@ -414,7 +423,7 @@ private fun TextoSuelto(texto: String) {
 
 /** Los tres pasos del procesamiento: hechos con círculo relleno, el que corre con anillo, pendientes vacíos. */
 @Composable
-private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?) {
+private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso? = null) {
     val error = reunion.error.takeIf { reunion.estado == EstadoReunion.CON_ERROR }
     val pasos = pasosDeProcesamiento(reunion.estado, error, transcrita = transcripcion != null)
     val esperando = reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO
@@ -446,7 +455,15 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?) {
                     else -> stringResource(R.string.paso_resumiendo) to stringResource(R.string.paso_resumiendo_texto)
                 }
             }
-            Paso(p.estado, titulo, texto)
+            // El avance es del paso que corre ahora: Transcribir o Resumir.
+            val fraccion = avance?.takeIf {
+                p.estado == EstadoPaso.EN_CURSO && when (p.paso) {
+                    PasoVisible.TRANSCRIPCION -> it.paso == PasoProcesamiento.TRANSCRIBIR
+                    PasoVisible.RESUMEN -> it.paso == PasoProcesamiento.RESUMIR
+                    PasoVisible.GRABACION -> false
+                }
+            }?.fraccion
+            Paso(p.estado, titulo, texto, fraccion)
         }
     }
 }
@@ -461,10 +478,10 @@ private fun textoHablantes(cantidad: Int): String = when (cantidad) {
 
 /** Pasos y la nota con ícono. [transcrita]: ya hay Transcripción guardada. */
 @Composable
-private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?) {
+private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso?) {
     val colores = Pizarra.colores
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Pasos(reunion, transcripcion)
+        Pasos(reunion, transcripcion, avance)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
             Text(stringResource(R.string.procesando_aviso), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
@@ -682,10 +699,19 @@ private fun ConError(
 /**
  * Marcador de paso, círculo de 32 dp con borde de 2 dp: hecho = relleno con tilde; en curso = anillo de progreso;
  * pendiente = vacío; fallo = relleno rojo.
+ * [fraccion]: cuánto se estima que avanzó el paso en curso, de 0 a 1. Sin dato, el anillo muestra un cuarto fijo.
  */
 @Composable
-private fun Paso(estado: EstadoPaso, titulo: String, texto: String) {
+private fun Paso(estado: EstadoPaso, titulo: String, texto: String, fraccion: Float? = null) {
     val colores = Pizarra.colores
+    // Entre dos avisos (cada medio segundo) el anillo crece parejo, sin saltos.
+    val barrido by animateFloatAsState(
+        targetValue = (fraccion ?: 0.25f) * 360f,
+        animationSpec = tween(durationMillis = 500, easing = LinearEasing),
+        label = "avance del paso",
+    )
+    val porcentaje = fraccion?.let { (it * 100).toInt() }
+    val descripcionAvance = porcentaje?.let { stringResource(R.string.paso_avance, it) }
     val tintaTitulo = when (estado) {
         EstadoPaso.FALLO -> colores.pendientes
         EstadoPaso.PENDIENTE -> colores.tinta2
@@ -710,12 +736,23 @@ private fun Paso(estado: EstadoPaso, titulo: String, texto: String) {
             when (estado) {
                 EstadoPaso.HECHO -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colores.fondo, modifier = Modifier.size(18.dp))
                 EstadoPaso.FALLO -> Icon(painterResource(R.drawable.ic_priority_high), contentDescription = null, tint = colores.sobrePendientes, modifier = Modifier.size(18.dp))
-                EstadoPaso.EN_CURSO -> Canvas(Modifier.size(20.dp)) {
+                EstadoPaso.EN_CURSO -> Canvas(
+                    Modifier.size(20.dp).then(
+                        if (fraccion != null && descripcionAvance != null) {
+                            Modifier.semantics {
+                                progressBarRangeInfo = ProgressBarRangeInfo(fraccion, 0f..1f)
+                                stateDescription = descripcionAvance
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
+                ) {
                     val trazo = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                     val lado = size.width - trazo.width
                     val esquina = Offset(trazo.width / 2, trazo.width / 2)
                     drawArc(colores.divisor, 0f, 360f, false, esquina, Size(lado, lado), style = trazo)
-                    drawArc(colores.tinta, -90f, 90f, false, esquina, Size(lado, lado), style = trazo)
+                    drawArc(colores.tinta, -90f, barrido, false, esquina, Size(lado, lado), style = trazo)
                 }
                 EstadoPaso.PENDIENTE -> Unit
             }

@@ -4,6 +4,9 @@ import java.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -239,6 +242,51 @@ class Reuniones(
         }
     }
 
+    /**
+     * Cuánto avanzó el paso que se está haciendo en la Reunión (Transcribir o Resumir). Vacío si no se hace ninguno.
+     * Se actualiza solo, cada medio segundo, mientras el paso corre.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun avance(id: Long): Flow<AvanceDePaso?> = pasosEnCurso.map { it[id] }.distinctUntilChanged().flatMapLatest { enCurso ->
+        if (enCurso == null) {
+            flowOf<AvanceDePaso?>(null)
+        } else {
+            flow<AvanceDePaso?> {
+                while (true) {
+                    emit(enCurso.avance(reloj.marca()))
+                    delay(CADA_CUANTO_AVANZA)
+                }
+            }
+        }
+    }.distinctUntilChanged()
+
+    /** Los pasos que se están haciendo ahora, por Reunión. Viven en memoria: el procesamiento corre en este mismo proceso. */
+    private val pasosEnCurso = MutableStateFlow<Map<Long, PasoEnCurso>>(emptyMap())
+
+    private suspend fun empezarAMedir(reunion: Reunion, paso: PasoProcesamiento): Duration {
+        val inicio = reloj.marca()
+        val anteriores = repositorio.observarTodas().first().filter { it.id != reunion.id }
+        pasosEnCurso.update { it + (reunion.id to PasoEnCurso(paso, inicio, tiempoEsperado(paso, reunion.duracion, anteriores))) }
+        return inicio
+    }
+
+    /** El Transcriptor avisa cuánto subió del audio. Al llegar a 1, el resto del círculo sigue por tiempo. */
+    private fun subido(id: Long, fraccion: Float) {
+        pasosEnCurso.update { todos ->
+            val enCurso = todos[id] ?: return@update todos
+            val cambiado = if (fraccion >= 1f) {
+                enCurso.copy(subida = 1f, finSubida = enCurso.finSubida ?: reloj.marca())
+            } else {
+                enCurso.copy(subida = fraccion.coerceAtLeast(0f))
+            }
+            todos + (id to cambiado)
+        }
+    }
+
+    private fun dejarDeMedir(id: Long) {
+        pasosEnCurso.update { it - id }
+    }
+
     /** Las Reuniones con lo que muestra la Lista (cuentas, Hablantes, Costo), de la más nueva a la más vieja. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun filas(): Flow<List<FilaDeLista>> = lista().flatMapLatest { todas ->
@@ -295,6 +343,10 @@ class Reuniones(
             val actual = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
             if (paso.hecho(actual)) continue
             actualizar(id) { copy(estado = paso.estado, error = null) }
+            // Transcribir y Resumir se miden: el círculo de cada uno avanza según lo que tardaron las Reuniones anteriores.
+            // Un reintento empieza a medir de nuevo.
+            val medido = paso.nombre != PasoProcesamiento.UNIR_PEDAZOS
+            val inicio = if (medido) empezarAMedir(actual, paso.nombre) else null
             val fallo = try {
                 paso.hacer(actual)
                 null
@@ -312,10 +364,19 @@ class Reuniones(
             } catch (e: Exception) {
                 // Un error que el adaptador no esperaba: se trata como un fallo pasajero del servicio.
                 FalloDeServicio(TipoFallo.SERVIDOR, "Error inesperado en ${paso.nombre}", e)
+            } finally {
+                if (medido) dejarDeMedir(id)
             }
             if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo)
-            // Cada paso que sale bien empieza la cuenta de intentos de nuevo.
-            actualizar(id) { copy(fallosSeguidos = 0) }
+            // Cada paso que sale bien empieza la cuenta de intentos de nuevo y guarda cuánto tardó.
+            val tardo = inicio?.let { reloj.marca() - it }
+            actualizar(id) {
+                when (paso.nombre) {
+                    PasoProcesamiento.TRANSCRIBIR -> copy(fallosSeguidos = 0, tiempoTranscribir = tardo)
+                    PasoProcesamiento.RESUMIR -> copy(fallosSeguidos = 0, tiempoResumir = tardo)
+                    PasoProcesamiento.UNIR_PEDAZOS -> copy(fallosSeguidos = 0)
+                }
+            }
         }
         actualizar(id) { copy(estado = EstadoReunion.LISTA, error = null, fallosSeguidos = 0) }
         return ResultadoProcesamiento.TERMINADO
@@ -407,7 +468,7 @@ class Reuniones(
             hacer = { reunion ->
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
-                val transcrita = transcriptor.transcribir(ruta)
+                val transcrita = transcriptor.transcribir(ruta) { subido(reunion.id, it) }
                 // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
                 mutex.withLock {
                     sumarCosto(reunion.id, Costo(segundosAudio = transcrita.segundosAudio))
@@ -525,6 +586,9 @@ class Reuniones(
          * Cuántas veces seguidas puede fallar el servicio (límite, servidor) antes de mostrar el error.
          * La falta de internet no cuenta.
          */
+        /** Cada cuánto se recalcula el avance estimado de un paso, en milisegundos. */
+        private const val CADA_CUANTO_AVANZA: Long = 500
+
         const val INTENTOS_AUTOMATICOS = 5
 
         /** Lo más que pesa un audio que acepta ElevenLabs para transcribir: 3 GB. */

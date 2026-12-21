@@ -20,6 +20,10 @@ data class Reunion(
     val fallosSeguidos: Int = 0,
     /** Si su Grabación es un audio que el usuario cargó, en vez de grabarlo con la app. */
     val cargada: Boolean = false,
+    /** Cuánto tardó el último Transcribir que salió bien. Vacío si no se midió (Reuniones viejas). */
+    val tiempoTranscribir: Duration? = null,
+    /** Cuánto tardó el último Resumir que salió bien. Vacío si no se midió (Reuniones viejas). */
+    val tiempoResumir: Duration? = null,
 )
 
 private val DIA_DEL_TITULO = java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale.forLanguageTag("es-AR"))

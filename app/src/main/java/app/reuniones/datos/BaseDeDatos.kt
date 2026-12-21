@@ -30,15 +30,17 @@ import kotlinx.coroutines.flow.Flow
  * Versión 6: qué Tareas del Resumen marcó el usuario como hechas.
  * Versión 7: si la Grabación de la Reunión es un audio cargado.
  * Versión 8: tabla del Costo de cada Reunión. Las Reuniones de antes no tienen fila: quedan sin datos.
+ * Versión 9: cuánto tardaron Transcribir y Resumir en cada Reunión. Las de antes quedan sin datos.
  */
 @Database(
     entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class, CostoEntidad::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 abstract class BaseDeDatos : RoomDatabase() {
@@ -72,6 +74,10 @@ data class ReunionEntidad(
     @ColumnInfo(defaultValue = "0") val fallosSeguidos: Int = 0,
     /** Si la Grabación es un audio que el usuario cargó. Las Reuniones de antes de la versión 7 son grabadas. */
     @ColumnInfo(defaultValue = "0") val cargada: Boolean = false,
+    /** Cuánto tardó Transcribir, en milisegundos. Vacío si no se midió. */
+    val tiempoTranscribirMs: Long? = null,
+    /** Cuánto tardó Resumir, en milisegundos. Vacío si no se midió. */
+    val tiempoResumirMs: Long? = null,
 )
 
 /** Marca que la Reunión ya se transcribió, aunque la Transcripción haya salido vacía. */

@@ -45,6 +45,19 @@ class TranscriptorElevenLabsTest {
     }
 
     @Test
+    fun avisaCuantoSubioDelAudioHastaTerminar() = runTest {
+        grabacion.writeBytes(ByteArray(200_000) { it.toByte() })
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
+        val avisos = mutableListOf<Float>()
+
+        transcriptor().transcribir(grabacion.path) { avisos += it }
+
+        assertTrue("avisó varias veces: $avisos", avisos.size > 2)
+        assertEquals(avisos.sorted(), avisos)
+        assertEquals(1f, avisos.last(), 0f)
+    }
+
+    @Test
     fun mandaLaGrabacionConSeparacionDeHablantesYEnEspanol() = runTest {
         servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
 

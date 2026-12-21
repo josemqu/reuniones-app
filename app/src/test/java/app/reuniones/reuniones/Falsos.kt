@@ -34,7 +34,13 @@ class TranscriptorFalso : Transcriptor {
     /** Se llama mientras "transcribe", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun transcribir(rutaGrabacion: String): Transcrita {
+    private var alSubir: (Float) -> Unit = {}
+
+    /** Avisa, como el Transcriptor real mientras manda el audio, cuánto se subió. Solo sirve dentro de [durante]. */
+    fun subir(fraccion: Float) = alSubir(fraccion)
+
+    override suspend fun transcribir(rutaGrabacion: String, alSubir: (Float) -> Unit): Transcrita {
+        this.alSubir = alSubir
         transcritas += rutaGrabacion
         durante()
         falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }

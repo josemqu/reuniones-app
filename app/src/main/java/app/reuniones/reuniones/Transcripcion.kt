@@ -37,9 +37,10 @@ fun cabeceraTranscripcion(segmentos: List<Segmento>, nombres: Map<Int, String>):
 interface Transcriptor {
     /**
      * Devuelve los segmentos de la Transcripción, en orden. Vacío si no se detectó voz.
+     * [alSubir] recibe cuánto se subió del audio, de 0 a 1, mientras se sube.
      * @throws FalloDeServicio si el servicio no pudo transcribir.
      */
-    suspend fun transcribir(rutaGrabacion: String): Transcrita
+    suspend fun transcribir(rutaGrabacion: String, alSubir: (Float) -> Unit = {}): Transcrita
 }
 
 /** Lo que devuelve el [Transcriptor]: los segmentos y cuántos segundos de audio se mandaron (el uso que cobra ElevenLabs). */

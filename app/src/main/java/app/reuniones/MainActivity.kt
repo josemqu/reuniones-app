@@ -292,6 +292,7 @@ private fun AppReuniones(
             val resumen by remember(abierta) { reuniones.resumen(abierta) }.collectAsState(initial = null)
             val nombres by remember(abierta) { reuniones.nombresHablantes(abierta) }.collectAsState(initial = emptyMap())
             val estadisticas by remember(abierta) { reuniones.estadisticas(abierta) }.collectAsState(initial = Estadisticas())
+            val avance by remember(abierta) { reuniones.avance(abierta) }.collectAsState(initial = null)
             BackHandler { abierta = NINGUNA }
             reunion?.let {
                 ReunionScreen(
@@ -300,6 +301,7 @@ private fun AppReuniones(
                     resumen = resumen,
                     nombres = nombres,
                     estadisticas = estadisticas,
+                    avance = avance,
                     onCambiarTitulo = { titulo -> scope.launch { reuniones.cambiarTitulo(it.id, titulo) } },
                     onNombrarHablante = { hablante, nombre -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre) } },
                     onVolver = { abierta = NINGUNA },

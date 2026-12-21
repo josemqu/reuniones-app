@@ -138,6 +138,8 @@ private fun ReunionEntidad.aReunion() = Reunion(
     },
     fallosSeguidos = fallosSeguidos,
     cargada = cargada,
+    tiempoTranscribir = tiempoTranscribirMs?.let(Duration::ofMillis),
+    tiempoResumir = tiempoResumirMs?.let(Duration::ofMillis),
 )
 
 private fun Reunion.aEntidad() = ReunionEntidad(
@@ -151,4 +153,6 @@ private fun Reunion.aEntidad() = ReunionEntidad(
     errorTipo = error?.tipo?.name,
     fallosSeguidos = fallosSeguidos,
     cargada = cargada,
+    tiempoTranscribirMs = tiempoTranscribir?.toMillis(),
+    tiempoResumirMs = tiempoResumir?.toMillis(),
 )
