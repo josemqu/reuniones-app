@@ -20,6 +20,9 @@ data class Mencion(val inicio: Duration) {
         return posicion >= inicioAudio && posicion < fin
     }
 
+    /** El lugar en la [segmentos] de la Transcripción donde se dijo esto: el primer Segmento que empieza en [inicio]. Null si no hay. */
+    fun indiceEn(segmentos: List<Segmento>): Int? = segmentos.indexOfFirst { it.inicio == inicio }.takeIf { it >= 0 }
+
     companion object {
         val ANTES: Duration = Duration.ofSeconds(3)
 

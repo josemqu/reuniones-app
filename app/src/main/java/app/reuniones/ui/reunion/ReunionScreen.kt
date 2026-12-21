@@ -193,6 +193,8 @@ fun ReunionScreen(
     // Si se borra la Grabación, el audio se corta.
     LaunchedEffect(reunion.rutaGrabacion) { if (reunion.rutaGrabacion == null) reproduccion.soltar() }
     var siguiendo by remember { mutableStateOf(true) }
+    // La frase a la que llevó una Mención sin Grabación: queda resaltada.
+    var mencionada by remember { mutableStateOf<Int?>(null) }
     // Cada pestaña guarda su propio desplazamiento.
     val listaResumen = rememberLazyListState()
     val listaTranscripcion = rememberLazyListState()
@@ -222,6 +224,8 @@ fun ReunionScreen(
     // Antes de los Segmentos van el aviso de Grabación borrada (si está), la cabecera y el filtro (si está).
     val primerSegmento = (if (avisoGrabacionBorrada) 2 else 1) + (if (conFiltro) 1 else 0)
     // Con filtro, la lista va al último Segmento visible que ya sonó.
+    // Sin filtro (una Mención lo quita), los Segmentos empiezan después del aviso y la cabecera.
+    val primerSegmentoSinFiltro = if (avisoGrabacionBorrada) 2 else 1
     val filaSonando = segmentoSonando?.let { s -> visibles.indexOfLast { it.index <= s }.takeIf { it >= 0 } }
     LaunchedEffect(filaSonando, siguiendo, enTranscripcion) {
         if (enTranscripcion && siguiendo && filaSonando != null) listaTranscripcion.animateScrollToItem(primerSegmento + filaSonando)
@@ -385,6 +389,23 @@ fun ReunionScreen(
                                 }
                             },
                         )
+                    } else if (reunion.rutaGrabacion == null) {
+                        // Sin Grabación, la Mención lleva a esa frase en la Transcripción, resaltada.
+                        EscuchaDeMenciones(
+                            suena = { false },
+                            onTocar = { m ->
+                                m.indiceEn(transcripcion)?.let { i ->
+                                    filtro = null
+                                    mencionada = i
+                                    siguiendo = false
+                                    alcance.launch {
+                                        paginas.animateScrollToPage(PESTANA_TRANSCRIPCION)
+                                        listaTranscripcion.scrollToItem(primerSegmentoSinFiltro + i)
+                                    }
+                                }
+                            },
+                            conAudio = false,
+                        )
                     } else null
                     PartesDelResumen(resumen, nombres, onMarcarTarea, escucha)
                 }
@@ -395,11 +416,12 @@ fun ReunionScreen(
                     FilaSegmento(
                         segmento,
                         nombres,
-                        resaltado = i == segmentoSonando,
+                        resaltado = i == segmentoSonando || i == mencionada,
                         onNombrar = { nombrando = segmento.hablante },
                         onEscuchar = {
                             // El audio salta al Segmento y la lista vuelve a seguirlo.
                             siguiendo = true
+                            mencionada = null
                             reproduccion.sonarDesde(segmento.inicioEnMs())
                         },
                     )
@@ -625,7 +647,7 @@ private fun Parte(nombre: String, tinta: Color, cuenta: Int, contenido: @Composa
 }
 
 /** Cómo escuchar una Mención desde el Resumen: si su audio suena ahora y qué hacer al tocar su chip. */
-private class EscuchaDeMenciones(val suena: (Mencion) -> Boolean, val onTocar: (Mencion) -> Unit)
+private class EscuchaDeMenciones(val suena: (Mencion) -> Boolean, val onTocar: (Mencion) -> Unit, val conAudio: Boolean = true)
 
 /** Un Tema, una Decisión o un Pendiente: el texto y, si tiene Mención, su chip al final. El color está en el trazo de la parte. */
 @Composable
@@ -645,7 +667,14 @@ private fun ChipMencion(mencion: Mencion, tinta: Color, escucha: EscuchaDeMencio
     val colores = Pizarra.colores
     val suena = escucha.suena(mencion)
     val hora = formatoDuracion(mencion.inicio)
-    val accion = stringResource(if (suena) R.string.pausar else R.string.mencion_escuchar, hora)
+    val accion = stringResource(
+        when {
+            !escucha.conAudio -> R.string.mencion_ver_transcripcion
+            suena -> R.string.pausar
+            else -> R.string.mencion_escuchar
+        },
+        hora,
+    )
     Box(
         Modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -660,7 +689,13 @@ private fun ChipMencion(mencion: Mencion, tinta: Color, escucha: EscuchaDeMencio
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painterResource(if (suena) R.drawable.ic_pause else R.drawable.ic_play),
+                painterResource(
+                    when {
+                        !escucha.conAudio -> R.drawable.ic_description
+                        suena -> R.drawable.ic_pause
+                        else -> R.drawable.ic_play
+                    },
+                ),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = if (suena) colores.fondo else tinta,
