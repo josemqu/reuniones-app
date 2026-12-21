@@ -8,6 +8,7 @@ import app.reuniones.datos.RepositorioRoom
 import app.reuniones.grabacion.GrabadorMediaRecorder
 import app.reuniones.grabacion.RelojDelSistema
 import app.reuniones.procesamiento.ColaWorkManager
+import app.reuniones.datos.AlmacenDeSinSaldoPreferencias
 import app.reuniones.datos.AlmacenDeTemaPreferencias
 import app.reuniones.reuniones.PreferenciaDeTema
 import app.reuniones.reuniones.Reuniones
@@ -31,6 +32,7 @@ class ReunionesApp : Application() {
             transcriptor = TranscriptorElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }),
             resumidor = ResumidorClaude(clave = { claves.leer(Proveedor.ANTHROPIC) }),
             cola = ColaWorkManager(this),
+            sinSaldo = AlmacenDeSinSaldoPreferencias(this),
         )
     }
 }
