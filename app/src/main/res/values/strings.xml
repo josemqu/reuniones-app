@@ -173,6 +173,7 @@
     <string name="transcripcion_vacia">No se detectó voz en la Grabación. La Transcripción quedó vacía.</string>
     <string name="hablante">Hablante %1$d</string>
     <string name="ponerle_nombre">Ponerle nombre</string>
+    <string name="cambiar_nombre">Cambiar nombre</string>
     <string name="nombre_etiqueta">Nombre</string>
     <string name="hablante_dice">%1$s dice «%2$s».</string>
     <plurals name="hablante_dice_y_mas">

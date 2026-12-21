@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.stateDescription
@@ -798,6 +799,7 @@ private fun FilaSegmento(
 ) {
     val colores = Pizarra.colores
     val nombre = nombres[segmento.hablante]
+    val textoCambiar = stringResource(R.string.cambiar_nombre) + ": " + nombre.orEmpty()
     Row(
         Modifier
             .fillMaxWidth()
@@ -811,11 +813,24 @@ private fun FilaSegmento(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    nombre ?: stringResource(R.string.hablante, segmento.hablante),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colores.tinta,
-                )
+                if (nombre != null) {
+                    // Tocar el nombre lo cambia. Al guardar, cambia en toda la Reunión.
+                    TextButton(
+                        onClick = onNombrar,
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = textoCambiar },
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                    ) {
+                        Text(nombre, style = MaterialTheme.typography.labelLarge, color = colores.tinta)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = colores.tinta2)
+                    }
+                } else {
+                    Text(
+                        stringResource(R.string.hablante, segmento.hablante),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colores.tinta,
+                    )
+                }
                 if (nombre == null) {
                     TextButton(onClick = onNombrar, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = colores.tareas)
