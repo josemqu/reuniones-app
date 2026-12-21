@@ -37,6 +37,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.reuniones.claves.ProbadorDeClaves
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import app.reuniones.datos.AlmacenDeLecturaDeSaldoPreferencias
+import app.reuniones.grabacion.RelojDelSistema
 import app.reuniones.reuniones.ConsultaDeSaldo
 import app.reuniones.reuniones.EstadoDeSaldo
 import app.reuniones.saldo.LectorDeSaldoElevenLabs
@@ -89,8 +94,13 @@ fun AjustesScreen(
     onVolver: () -> Unit,
     onCambio: () -> Unit,
     probador: ProbadorDeClaves = remember { ProbadorDeClaves() },
+    contexto: Context = LocalContext.current,
     consultaDeSaldo: ConsultaDeSaldo = remember {
-        ConsultaDeSaldo(LectorDeSaldoElevenLabs(clave = { ajustes.clave(Proveedor.ELEVENLABS) }))
+        ConsultaDeSaldo(
+            lector = LectorDeSaldoElevenLabs(clave = { ajustes.clave(Proveedor.ELEVENLABS) }),
+            almacen = AlmacenDeLecturaDeSaldoPreferencias(contexto),
+            reloj = RelojDelSistema,
+        )
     },
 ) {
     // El Saldo se pide al abrir Ajustes y cada vez que cambia una clave. Sin clave de ElevenLabs no hay bloque.
@@ -102,7 +112,9 @@ fun AjustesScreen(
             consultaDeSaldo.consultar()
         }
     }
-    val alCambiar = { cambios++; onCambio() }
+    val alCambiar = { onCambio() }
+    // Otra clave de ElevenLabs es otra cuenta: la lectura guardada ya no sirve.
+    val alCambiarElevenLabs = { consultaDeSaldo.descartar(); cambios++; onCambio() }
     val colores = Pizarra.colores
     val snackbar = remember { SnackbarHostState() }
     BackHandler(onBack = onVolver)
@@ -141,8 +153,14 @@ fun AjustesScreen(
                 ajustes = ajustes,
                 probador = probador,
                 snackbar = snackbar,
-                onCambio = alCambiar,
-                debajo = { saldo?.let { BloqueSaldo(it) } },
+                onCambio = alCambiarElevenLabs,
+                debajo = {
+                    saldo?.let {
+                        BloqueSaldo(it, onAbrirClaves = {
+                            contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elevenlabs.io/app/settings/api-keys")))
+                        })
+                    }
+                },
             )
             Spacer(Modifier.height(20.dp))
             CampoClave(
