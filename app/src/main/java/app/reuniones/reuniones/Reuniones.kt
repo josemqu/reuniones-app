@@ -33,7 +33,11 @@ class Reuniones(
     private val transcriptor: Transcriptor,
     private val resumidor: Resumidor,
     private val cola: ColaDeProcesamiento,
+    private val sinSaldo: AlmacenDeSinSaldo = AlmacenDeSinSaldoEnMemoria(),
 ) {
+
+    /** Si Anthropic rechazó el último Resumen por falta de crédito. Se borra cuando un Resumen sale bien. */
+    fun anthropicSinSaldo(): Boolean = sinSaldo.leer()
 
     /** Las Reuniones, de la más nueva a la más vieja. */
     fun lista(): Flow<List<Reunion>> =
@@ -536,7 +540,13 @@ class Reuniones(
             hecho = { repositorio.transcripcion(it.id).isNullOrEmpty() || (repositorio.resumen(it.id) != null && it.estado == EstadoReunion.LISTA) },
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
-                val resumida = resumidor.resumir(textoTranscripcion(segmentos))
+                val resumida = try {
+                    resumidor.resumir(textoTranscripcion(segmentos))
+                } catch (e: FalloDeServicio) {
+                    if (e.tipo == TipoFallo.SIN_CREDITOS) sinSaldo.guardar(true)
+                    throw e
+                }
+                sinSaldo.guardar(false)
                 val resumen = resumida.resumen.conMencionesEn(segmentos)
                 mutex.withLock {
                     // Si la borraron mientras se resumía, no queda un Resumen suelto.
