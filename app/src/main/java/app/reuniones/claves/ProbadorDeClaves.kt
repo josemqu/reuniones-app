@@ -41,7 +41,7 @@ class ProbadorDeClaves(
         try {
             cliente.newCall(pedido).execute().use { respuesta ->
                 if (respuesta.isSuccessful) return@use PruebaDeClave.FUNCIONA
-                val motivo = motivoDeFallo(respuesta.code, respuesta.body?.string().orEmpty())
+                val motivo = motivoDeFallo(respuesta.code, respuesta.body?.string().orEmpty(), esAnthropic = proveedor == Proveedor.ANTHROPIC)
                 when {
                     // Una clave de ElevenLabs con permisos limitados no puede listar modelos, pero es válida.
                     proveedor == Proveedor.ELEVENLABS && motivo.tipo == TipoFallo.SIN_PERMISO -> PruebaDeClave.FUNCIONA

@@ -29,6 +29,7 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import app.reuniones.servicios.SERVICIO_ANTHROPIC
 import app.reuniones.servicios.claveDe
 import app.reuniones.servicios.enviar
 import app.reuniones.servicios.mencionAJson
@@ -149,7 +150,7 @@ class ResumidorClaude(
         )
 
     private companion object {
-        const val SERVICIO = "Anthropic"
+        const val SERVICIO = SERVICIO_ANTHROPIC
         const val MODELO = "claude-sonnet-5-5"
         const val MAX_TOKENS = 8000
         const val VERSION_API = VERSION_API_ANTHROPIC

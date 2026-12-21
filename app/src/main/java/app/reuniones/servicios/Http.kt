@@ -30,6 +30,9 @@ internal data class MotivoDeFallo(val tipo: TipoFallo, val detalle: String?)
 
 private const val LARGO_MAXIMO_DETALLE = 300
 
+/** El nombre con que Anthropic va en [enviar]. */
+internal const val SERVICIO_ANTHROPIC = "Anthropic"
+
 /**
  * Lee el cuerpo del error para saber el motivo real. Los dos servicios mandan JSON:
  * - ElevenLabs: `{"detail":{"status":"quota_exceeded","message":"..."}}`
@@ -38,14 +41,14 @@ private const val LARGO_MAXIMO_DETALLE = 300
  * sin créditos, sin permiso u otra cosa. Un 401/403 que no se entiende queda como clave inválida.
  * El cuerpo no lleva la clave: se usa solo para clasificar y para el mensaje del servicio.
  */
-internal fun motivoDeFallo(codigo: Int, cuerpo: String): MotivoDeFallo {
+internal fun motivoDeFallo(codigo: Int, cuerpo: String, esAnthropic: Boolean = false): MotivoDeFallo {
     val objeto = runCatching { Json.parseToJsonElement(cuerpo) as? JsonObject }.getOrNull()
     val elevenLabs = objeto?.get("detail") as? JsonObject
     val anthropic = objeto?.get("error") as? JsonObject
     val detalle = ((elevenLabs ?: anthropic)?.get("message") as? JsonPrimitive)?.contentOrNull
         ?.trim()?.take(LARGO_MAXIMO_DETALLE)?.takeIf { it.isNotEmpty() }
     val motivo = ((elevenLabs?.get("status") ?: anthropic?.get("type")) as? JsonPrimitive)?.contentOrNull
-    if (faltaDeCredito(codigo, cuerpo, detalle)) return MotivoDeFallo(TipoFallo.SIN_CREDITOS, detalle)
+    if (esAnthropic && faltaDeCredito(codigo, cuerpo, detalle)) return MotivoDeFallo(TipoFallo.SIN_CREDITOS, detalle)
     if (codigo != 401 && codigo != 402 && codigo != 403) return MotivoDeFallo(tipoDeFallo(codigo), detalle)
     val tipo = when (motivo) {
         "invalid_api_key", "authentication_error" -> TipoFallo.CLAVE_INVALIDA
@@ -57,7 +60,7 @@ internal fun motivoDeFallo(codigo: Int, cuerpo: String): MotivoDeFallo {
 }
 
 /**
- * Anthropic también avisa la falta de crédito fuera de los 401/402/403:
+ * Anthropic también avisa la falta de crédito fuera de los 401/402/403 (solo se mira con `esAnthropic`):
  * un 400 con "credit balance" en el mensaje, y un 429 con `enforced_spend_limit_reached`.
  * (El 400 viene de reportes de la comunidad, sin verificar.)
  */
@@ -75,7 +78,7 @@ private fun faltaDeCredito(codigo: Int, cuerpo: String, detalle: String?): Boole
 internal fun OkHttpClient.enviar(servicio: String, pedido: Request): String = try {
     newCall(pedido).execute().use { respuesta ->
         if (!respuesta.isSuccessful) {
-            val motivo = motivoDeFallo(respuesta.code, respuesta.body?.string().orEmpty())
+            val motivo = motivoDeFallo(respuesta.code, respuesta.body?.string().orEmpty(), esAnthropic = servicio == SERVICIO_ANTHROPIC)
             throw FalloDeServicio(motivo.tipo, "$servicio respondió ${respuesta.code}", detalle = motivo.detalle)
         }
         respuesta.body?.string().orEmpty()
