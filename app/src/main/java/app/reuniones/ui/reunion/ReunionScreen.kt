@@ -104,6 +104,7 @@ import app.reuniones.reuniones.AvisoDeRehacer
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.rehaceElResumen
 import app.reuniones.reuniones.PasoProcesamiento
+import app.reuniones.reuniones.Precios
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.Mencion
@@ -177,6 +178,8 @@ fun ReunionScreen(
     onNombrarHablante: (hablante: Int, nombre: String, todasSusVoces: Boolean) -> Unit = { _, _, _ -> },
     onAjustes: () -> Unit = {},
     onReintentar: () -> Unit = {},
+    /** El botón «Transcribir» de una Reunión Sin transcribir. */
+    onTranscribir: () -> Unit = {},
     /** Qué se pierde al rehacer el Resumen. Vacío si no se puede rehacer ahora. */
     avisoDeRehacer: AvisoDeRehacer? = null,
     onRehacerResumen: () -> Unit = {},
@@ -438,6 +441,7 @@ fun ReunionScreen(
                     }
                     item { PartesDelResumen(checkNotNull(resumen), nombres, onMarcarTarea) }
                 }
+                reunion.estado == EstadoReunion.SIN_TRANSCRIBIR -> item { SinTranscribir(reunion, onTranscribir) }
                 reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
                 transcripcion.isEmpty() -> item { Aviso(R.drawable.ic_mic_off, stringResource(R.string.transcripcion_vacia)) }
@@ -634,6 +638,20 @@ private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance:
             Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
             Text(stringResource(R.string.procesando_aviso), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
         }
+    }
+}
+
+/** Una Reunión Sin transcribir: cuánto cuesta transcribirla y el botón para pedirlo. No pregunta de nuevo. */
+@Composable
+private fun SinTranscribir(reunion: Reunion, onTranscribir: () -> Unit) {
+    val colores = Pizarra.colores
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Aviso(R.drawable.ic_info, stringResource(R.string.sin_transcribir_texto, formatoDolares(Precios.dolaresDeTranscribir(reunion.duracion))))
+        Button(
+            onClick = onTranscribir,
+            modifier = Modifier.heightIn(min = 48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
+        ) { Text(stringResource(R.string.transcribir)) }
     }
 }
 

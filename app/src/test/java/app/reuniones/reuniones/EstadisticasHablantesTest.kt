@@ -21,7 +21,7 @@ class EstadisticasHablantesTest {
     private suspend fun procesada(vararg segmentos: Segmento): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(30))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         transcriptor.segmentos = segmentos.toList()
         reuniones.procesar(reunion.id)
         return reunion
@@ -65,7 +65,7 @@ class EstadisticasHablantesTest {
     fun sinTranscripcionNoHayDatos() = runTest {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(1))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
 
         assertTrue(hablantes(reunion.id).isEmpty())
     }

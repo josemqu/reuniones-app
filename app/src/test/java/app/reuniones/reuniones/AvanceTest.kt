@@ -21,7 +21,7 @@ class AvanceTest {
     private suspend fun grabada(duracion: Duration = Duration.ofMinutes(10)): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(duracion)
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         return reunion
     }
 

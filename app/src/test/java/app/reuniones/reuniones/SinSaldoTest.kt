@@ -24,7 +24,7 @@ class SinSaldoTest {
     private suspend fun grabada(): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         return reunion
     }
 
@@ -110,7 +110,7 @@ class SinSaldoTest {
         val propias = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, transcriptor, resumidor, ColaFalsa(), sinSaldo = escrituras)
         val reunion = propias.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        propias.terminar()
+        propias.terminarYTranscribir()
 
         propias.procesar(reunion.id)
 

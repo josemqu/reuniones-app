@@ -120,7 +120,7 @@ class SaldoBajoTest {
     private suspend fun grabada(reuniones: Reuniones): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         return reunion
     }
 }

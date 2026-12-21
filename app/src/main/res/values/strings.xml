@@ -90,10 +90,13 @@
     <string name="permitir">Permitir</string>
 
     <!-- Descartar -->
-    <string name="descartar_titulo">¿Descartás la Grabación?</string>
-    <string name="descartar_texto">Duró menos de 30 segundos. Si la descartás, la Reunión no queda en la lista.</string>
+    <string name="transcribir_titulo">¿Transcribís la Reunión?</string>
+    <string name="transcribir_texto">Dura %1$s. Transcribirla cuesta unos %2$s; el Resumen se cobra aparte.</string>
+    <string name="transcribir_texto_corta">Duró menos de 30 segundos. Si la descartás, la Reunión no queda en la lista.</string>
+    <string name="transcribir">Transcribir</string>
+    <string name="ahora_no">Ahora no</string>
     <string name="descartar">Descartar</string>
-    <string name="conservar">Conservar</string>
+    <string name="sin_transcribir_texto">Todavía no pediste transcribir esta Reunión. Transcribirla cuesta unos %1$s; el Resumen se cobra aparte.</string>
 
     <!-- Reunión -->
     <string name="reunion_meta">%1$s · %2$s · %3$s</string>
@@ -132,6 +135,7 @@
     <!-- Procesamiento -->
     <string name="canal_procesamiento">Procesamiento</string>
     <string name="notificacion_procesando">Procesando una Reunión</string>
+    <string name="estado_sin_transcribir">Sin transcribir</string>
     <string name="estado_esperando_internet">Esperando internet</string>
     <string name="estado_transcribiendo">Transcribiendo</string>
     <string name="estado_resumiendo">Resumiendo</string>

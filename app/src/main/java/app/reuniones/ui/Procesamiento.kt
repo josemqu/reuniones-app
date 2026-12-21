@@ -88,6 +88,7 @@ fun detalleError(error: ErrorProcesamiento): String {
 fun ChipEstado(estado: EstadoReunion, modifier: Modifier = Modifier, brillo: Boolean = false) {
     val colores = Pizarra.colores
     val (icono, texto) = when (estado) {
+        EstadoReunion.SIN_TRANSCRIBIR -> R.drawable.ic_mic to R.string.estado_sin_transcribir
         EstadoReunion.ESPERANDO_PROCESAMIENTO -> R.drawable.ic_cloud_off to R.string.estado_esperando_internet
         EstadoReunion.TRANSCRIBIENDO -> R.drawable.ic_graphic_eq to R.string.estado_transcribiendo
         EstadoReunion.RESUMIENDO -> R.drawable.ic_graphic_eq to R.string.estado_resumiendo

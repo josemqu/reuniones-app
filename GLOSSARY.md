@@ -20,6 +20,10 @@ _Avoid_: Parte, fragmento, chunk, segmento (Segmento es una parte de la Transcri
 El texto de todo lo que se dijo en una Grabación, separado por Hablante.
 _Avoid_: Texto, subtítulos, dictado
 
+**Sin transcribir**:
+Una Reunión que tiene su Grabación pero el usuario todavía no pidió transcribirla. No tiene Transcripción ni Resumen. La app nunca transcribe sin que el usuario lo pida.
+_Avoid_: Pendiente (es una parte del Resumen), en espera, borrador
+
 **Hablante**:
 Una voz que la Transcripción distingue en una Reunión. Empieza como "Hablante 1" y el usuario puede ponerle un nombre. A veces la Transcripción separa a una misma persona en dos Hablantes: si el usuario les pone el mismo nombre, la app los muestra como una sola persona. Cada Hablante conserva siempre su número original.
 _Avoid_: Participante, persona, orador

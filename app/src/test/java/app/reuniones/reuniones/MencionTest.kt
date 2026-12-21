@@ -114,7 +114,7 @@ class MencionTest {
         val reuniones = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, transcriptor, resumidor, ColaFalsa())
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         transcriptor.segmentos = listOf(segmento(0), segmento(65_400, 2))
         resumidor.resumen = resumen(null).copy(
             decisiones = listOf(Punto("d", Mencion.desdeHora("[0:01:05]")), Punto("e", Mencion.desdeHora("[0:09:00]"))),

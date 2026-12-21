@@ -69,6 +69,10 @@ object Precios {
     /** Lo mismo, para los tokens de salida: US$ 10 por millón. Misma fuente. */
     const val CLAUDE_DOLARES_POR_MILLON_SALIDA = 10.0
 
+    /** Lo que se estima que cuesta transcribir una Grabación de esta duración. */
+    fun dolaresDeTranscribir(duracion: java.time.Duration): Double =
+        duracion.toMillis() / 3_600_000.0 * ELEVENLABS_DOLARES_POR_HORA
+
     /** ElevenLabs: unos 1000 créditos por hora de audio. Es una sola medición con la clave real, no un precio publicado. */
     const val ELEVENLABS_CREDITOS_POR_HORA = 1000
 }

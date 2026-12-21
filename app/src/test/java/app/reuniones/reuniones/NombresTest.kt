@@ -22,7 +22,7 @@ class NombresTest {
     private suspend fun lista(): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         reuniones.procesar(reunion.id)
         return reunion
     }
@@ -143,7 +143,7 @@ class NombresTest {
     fun alResumidorLeLlegaLaTranscripcionSinNombres() = runTest {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         reuniones.nombrarHablante(reunion.id, 1, "Carlos")
 
         reuniones.procesar(reunion.id)

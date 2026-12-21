@@ -22,7 +22,7 @@ class ConcurrenciaTest {
     private suspend fun procesada(): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         reuniones.procesar(reunion.id)
         return reunion
     }
@@ -46,7 +46,7 @@ class ConcurrenciaTest {
     fun cambiarElTituloMientrasSeProcesaNoSePierde() = runTest {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         repositorio.cederAlLeer = true
         resumidor.durante = { launch { reuniones.cambiarTitulo(reunion.id, "Mi título") } }
 
@@ -61,7 +61,7 @@ class ConcurrenciaTest {
     fun borrarMientrasSeGuardaLaTranscripcionNoDejaDatosSueltos() = runTest {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         repositorio.cederAlLeer = true
         transcriptor.durante = { launch { reuniones.borrar(reunion.id) } }
 
@@ -76,7 +76,7 @@ class ConcurrenciaTest {
     fun borrarMientrasSeGuardaElResumenNoDejaDatosSueltos() = runTest {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         repositorio.cederAlLeer = true
         resumidor.durante = { launch { reuniones.borrar(reunion.id) } }
 

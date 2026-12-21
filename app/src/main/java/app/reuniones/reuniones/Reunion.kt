@@ -32,6 +32,13 @@ private val DIA_DEL_TITULO = java.time.format.DateTimeFormatter.ofPattern("d 'de
 fun tituloPropuesto(reunion: Reunion, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): String =
     "Reunión del " + DIA_DEL_TITULO.format(reunion.inicio.atZone(zona))
 
+/**
+ * La pregunta de si transcribir una Reunión recién grabada o cargada.
+ * [dolares]: el Costo estimado de la Transcripción (sin el Resumen, que no se puede saber antes).
+ * [sePuedeDescartar]: la Grabación es tan corta que también se ofrece descartarla.
+ */
+data class PreguntaDeTranscripcion(val reunion: Reunion, val dolares: Double, val sePuedeDescartar: Boolean)
+
 /** Los pasos del procesamiento, en orden. Cada uno guarda su resultado antes de seguir. */
 enum class PasoProcesamiento {
     UNIR_PEDAZOS,
@@ -54,6 +61,9 @@ enum class ResultadoProcesamiento {
 enum class EstadoReunion {
     GRABANDO,
     PAUSADA,
+
+    /** Tiene su Grabación, pero el usuario todavía no pidió transcribirla. */
+    SIN_TRANSCRIBIR,
     ESPERANDO_PROCESAMIENTO,
     TRANSCRIBIENDO,
     RESUMIENDO,

@@ -18,7 +18,7 @@ class EstadisticasTest {
     private suspend fun grabada(): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(30))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         return reunion
     }
 
@@ -218,7 +218,7 @@ class EstadisticasTest {
 
     @Test
     fun unaReunionCargadaTieneElMismoCosto() = runTest {
-        val cargada = reuniones.cargar(AudioFalso("feria.mp3", duracion = Duration.ofMinutes(45)))
+        val cargada = reuniones.cargarYTranscribir(AudioFalso("feria.mp3", duracion = Duration.ofMinutes(45)))
         transcriptor.segundosAudio = 2700.0
 
         reuniones.procesar(cargada.id)
