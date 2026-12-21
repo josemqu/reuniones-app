@@ -37,6 +37,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.reuniones.claves.ProbadorDeClaves
+import android.content.Context
+import app.reuniones.reuniones.ConsultaDeSaldo
+import app.reuniones.reuniones.EstadoDeSaldo
+import androidx.compose.runtime.LaunchedEffect
 import app.reuniones.claves.PruebaDeClave
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
@@ -46,7 +50,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -54,8 +57,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -67,8 +68,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.claves.Ajustes
@@ -84,8 +83,23 @@ fun AjustesScreen(
     onTema: (Tema) -> Unit,
     onVolver: () -> Unit,
     onCambio: () -> Unit,
+    /** Anthropic rechazó el último Resumen por falta de crédito. */
+    anthropicSinSaldo: Boolean = false,
     probador: ProbadorDeClaves = remember { ProbadorDeClaves() },
+    contexto: Context = LocalContext.current,
+    consultaDeSaldo: ConsultaDeSaldo = (contexto.applicationContext as app.reuniones.ReunionesApp).consultaDeSaldo,
 ) {
+    // El Saldo se pide al abrir Ajustes y cada vez que cambia una clave. Sin clave de ElevenLabs no hay bloque.
+    var cambios by remember { mutableStateOf(0) }
+    var saldo by remember { mutableStateOf<EstadoDeSaldo?>(null) }
+    LaunchedEffect(cambios) {
+        saldo = if (ajustes.clave(Proveedor.ELEVENLABS) == null) null else {
+            saldo = EstadoDeSaldo.Cargando
+            consultaDeSaldo.consultar()
+        }
+    }
+    // Otra clave de ElevenLabs es otra cuenta: la lectura guardada ya no sirve.
+    val alCambiarElevenLabs = { consultaDeSaldo.descartar(); cambios++; onCambio() }
     val colores = Pizarra.colores
     val snackbar = remember { SnackbarHostState() }
     BackHandler(onBack = onVolver)
@@ -124,7 +138,12 @@ fun AjustesScreen(
                 ajustes = ajustes,
                 probador = probador,
                 snackbar = snackbar,
-                onCambio = onCambio,
+                onCambio = alCambiarElevenLabs,
+                debajo = {
+                    saldo?.let {
+                        BloqueSaldo(it, onAbrirClaves = { contexto.abrirUrl(CLAVES_ELEVENLABS) })
+                    }
+                },
             )
             Spacer(Modifier.height(20.dp))
             CampoClave(
@@ -134,6 +153,10 @@ fun AjustesScreen(
                 probador = probador,
                 snackbar = snackbar,
                 onCambio = onCambio,
+                sinSaldo = anthropicSinSaldo,
+                debajo = {
+                    if (ajustes.clave(Proveedor.ANTHROPIC) != null) BloqueSaldoAnthropic()
+                },
             )
             Spacer(Modifier.height(32.dp))
             SeccionEstadisticasGlobales(estadisticas)
@@ -252,6 +275,8 @@ private fun CampoClave(
     probador: ProbadorDeClaves,
     snackbar: SnackbarHostState,
     onCambio: () -> Unit,
+    sinSaldo: Boolean = false,
+    debajo: @Composable () -> Unit = {},
 ) {
     val colores = Pizarra.colores
     val scope = rememberCoroutineScope()
@@ -282,7 +307,7 @@ private fun CampoClave(
         }
     }
 
-    val conError = guardada == null || aviso == Aviso.NoSeGuardo || aviso == Aviso.PortapapelesVacio ||
+    val conError = sinSaldo || guardada == null || aviso == Aviso.NoSeGuardo || aviso == Aviso.PortapapelesVacio ||
         (aviso as? Aviso.Prueba)?.resultado == PruebaDeClave.NO_ES_VALIDA
     Text(titulo, style = MaterialTheme.typography.titleMedium, color = colores.tinta)
     Spacer(Modifier.height(8.dp))
@@ -349,6 +374,8 @@ private fun CampoClave(
             Linea(ok = false, texto = stringResource(if (proveedor == Proveedor.ELEVENLABS) R.string.clave_falta_transcripcion else R.string.clave_falta_resumen), color = colores.pendientes)
         }
     }
+    if (sinSaldo) Linea(ok = false, texto = stringResource(R.string.saldo_anthropic_sin_saldo), color = colores.pendientes)
+    debajo()
 }
 
 /** Una línea de estado con ícono: tilde si está bien, advertencia (en rojo) si pide atención. */

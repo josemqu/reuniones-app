@@ -40,5 +40,44 @@ fun formatoMinutos(minutos: Double): String = numeroEspanol("#,##0.#").format(mi
 fun formatoDolares(dolares: Double): String =
     if (dolares > 0 && dolares < 0.005) "menos de US$ 0,01" else "US$ %.2f".format(ESPANOL, dolares)
 
+/** "6 h 20 min", "1 h" o "25 min". */
+fun formatoHorasDeAudio(minutos: Long): String {
+    val h = minutos / 60
+    val m = minutos % 60
+    return when {
+        h == 0L -> "$m min"
+        m == 0L -> "$h h"
+        else -> "$h h $m min"
+    }
+}
+
+/** La línea de la Lista cuando un servicio rechazó un pedido por falta de crédito. */
+fun textoDeAvisoSinSaldo(servicio: String): String = "Sin Saldo en $servicio"
+
+/** La línea de la Lista cuando el Saldo de ElevenLabs es bajo. */
+fun textoDeAvisoDeSaldoBajo(minutos: Long): String =
+    "Saldo bajo en ElevenLabs: alcanza para ${formatoHorasDeAudio(minutos)} de audio"
+
+private val DIA_Y_MES = DateTimeFormatter.ofPattern("d MMM", ESPANOL)
+
+/** "4 ene": el día y el mes sin el punto de la abreviatura. */
+private fun diaYMes(instante: Instant, zona: ZoneId): String =
+    DIA_Y_MES.format(instante.atZone(zona)).replace(".", "")
+
+/** "4 ene". */
+fun formatoRenovacion(instante: Instant): String = diaYMes(instante, ZoneId.systemDefault())
+
+/** "hoy, 10:05", "ayer, 18:40" o "4 ene, 18:40": cuándo se leyó un dato, visto desde [ahora]. */
+fun formatoCuandoSeLeyo(leida: Instant, ahora: Instant, zona: ZoneId = ZoneId.systemDefault()): String {
+    val dia = leida.atZone(zona).toLocalDate()
+    val hoy = ahora.atZone(zona).toLocalDate()
+    val hora = HORA.format(leida.atZone(zona))
+    return when (dia) {
+        hoy -> "hoy, $hora"
+        hoy.minusDays(1) -> "ayer, $hora"
+        else -> diaYMes(leida, zona) + ", $hora"
+    }
+}
+
 /** "10:05". */
 fun formatoHora(instante: Instant): String = HORA.format(instante.atZone(ZoneId.systemDefault()))

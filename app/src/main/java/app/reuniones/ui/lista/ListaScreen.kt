@@ -58,6 +58,9 @@ import app.reuniones.R
 import app.reuniones.reuniones.FilaDeLista
 import app.reuniones.reuniones.GrupoDeFecha
 import app.reuniones.reuniones.Reunion
+import app.reuniones.reuniones.AvisoDeSaldo
+import app.reuniones.ui.textoDeAvisoDeSaldoBajo
+import app.reuniones.ui.textoDeAvisoSinSaldo
 import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.TareaAbierta
 import app.reuniones.reuniones.agruparPorFecha
@@ -75,6 +78,8 @@ fun ListaScreen(
     filas: List<FilaDeLista>,
     tareasAbiertas: List<TareaAbierta> = emptyList(),
     tiempoGrabado: Duration = Duration.ZERO,
+    /** Las líneas de aviso de Saldo arriba de la Lista: una por aviso. */
+    avisosDeSaldo: List<AvisoDeSaldo> = emptyList(),
     onAjustes: () -> Unit = {},
     onGrabar: () -> Unit = {},
     onCargarAudio: () -> Unit = {},
@@ -134,11 +139,13 @@ fun ListaScreen(
             }
         },
     ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+        avisosDeSaldo.forEach { AvisoDeSaldoEnLista(it, onAjustes) }
         if (filas.isEmpty() && tareasAbiertas.isEmpty()) {
-            ListaVacia(Modifier.padding(padding))
+            ListaVacia(Modifier)
         } else {
             LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
+                Modifier.fillMaxSize(),
                 // Espacio para que Cargar audio y Grabar no tapen la última fila.
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 176.dp),
             ) {
@@ -191,6 +198,32 @@ fun ListaScreen(
                 }
             }
         }
+        }
+    }
+}
+
+/** Una línea arriba de la Lista: Saldo bajo o Sin Saldo. Sin botón de cerrar; tocarla abre Ajustes. */
+@Composable
+private fun AvisoDeSaldoEnLista(aviso: AvisoDeSaldo, onAjustes: () -> Unit) {
+    val colores = Pizarra.colores
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onAjustes)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = colores.pendientes, modifier = Modifier.size(18.dp))
+        Text(
+            when (aviso) {
+                is AvisoDeSaldo.SaldoBajoElevenLabs -> textoDeAvisoDeSaldoBajo(aviso.saldo.minutosDeAudio)
+                AvisoDeSaldo.SinSaldoElevenLabs -> textoDeAvisoSinSaldo("ElevenLabs")
+                AvisoDeSaldo.SinSaldoAnthropic -> textoDeAvisoSinSaldo("Anthropic")
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = colores.pendientes,
+        )
     }
 }
 

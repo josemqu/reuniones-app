@@ -33,7 +33,43 @@ class Reuniones(
     private val transcriptor: Transcriptor,
     private val resumidor: Resumidor,
     private val cola: ColaDeProcesamiento,
+    private val sinSaldo: AlmacenDeSinSaldo = AlmacenDeSinSaldoEnMemoria(),
+    private val consultaDeSaldo: ConsultaDeSaldo? = null,
+    private val esperaAntesDeLeerElSaldo: Duration = ESPERA_ANTES_DE_LEER_EL_SALDO,
 ) {
+
+    /**
+     * El Saldo de ElevenLabs de la última lectura guardada, mientras sea bajo; si no, null.
+     * Alimenta el aviso de la Lista. Usa la lectura guardada, así que se ve sin conexión. Nunca bloquea nada.
+     */
+    fun saldoBajo(): Flow<Saldo?> =
+        consultaDeSaldo?.lectura?.map { lectura -> lectura?.saldo?.takeIf { it.esBajo } } ?: flowOf(null)
+
+    /** Si Anthropic rechazó el último Resumen por falta de crédito. Se borra cuando un Resumen sale bien. */
+    private val anthropicMarcado = MutableStateFlow(sinSaldo.leer())
+
+    fun anthropicSinSaldo(): Boolean = anthropicMarcado.value
+
+    /**
+     * Las líneas de aviso de arriba de la Lista, ElevenLabs primero. «Sin Saldo en ElevenLabs» reemplaza a «Saldo bajo».
+     * Cada línea se va sola cuando el servicio acepta un pedido o una lectura nueva muestra Saldo.
+     */
+    fun avisosDeSaldo(): Flow<List<AvisoDeSaldo>> = combine(
+        saldoBajo(),
+        consultaDeSaldo?.sinSaldoElevenLabs ?: flowOf(false),
+        anthropicMarcado,
+    ) { bajo, sinElevenLabs, sinAnthropic ->
+        listOfNotNull(
+            if (sinElevenLabs) AvisoDeSaldo.SinSaldoElevenLabs else bajo?.let { AvisoDeSaldo.SaldoBajoElevenLabs(it) },
+            if (sinAnthropic) AvisoDeSaldo.SinSaldoAnthropic else null,
+        )
+    }
+
+    private fun marcarAnthropic(marcada: Boolean) {
+        if (anthropicMarcado.value == marcada) return
+        sinSaldo.guardar(marcada)
+        anthropicMarcado.value = marcada
+    }
 
     /** Las Reuniones, de la más nueva a la más vieja. */
     fun lista(): Flow<List<Reunion>> =
@@ -357,6 +393,23 @@ class Reuniones(
      * Un fallo pasajero deja la Reunión esperando y pide reintentar (ver [trasFallo]).
      */
     suspend fun procesar(id: Long): ResultadoProcesamiento {
+        var transcribio = false
+        val resultado = procesarPasos(id) { transcribio = true }
+        if (transcribio) leerElSaldoTrasProcesar()
+        return resultado
+    }
+
+    /**
+     * Al terminar de procesar una Reunión se lee el Saldo de nuevo. Se espera unos segundos:
+     * ElevenLabs tarda en contar la Transcripción.
+     */
+    private suspend fun leerElSaldoTrasProcesar() {
+        val consulta = consultaDeSaldo ?: return
+        delay(esperaAntesDeLeerElSaldo.toMillis())
+        consulta.consultar()
+    }
+
+    private suspend fun procesarPasos(id: Long, alTranscribir: () -> Unit): ResultadoProcesamiento {
         val reunion = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
         if (reunion.estado !in PROCESABLES) return ResultadoProcesamiento.TERMINADO
         for (paso in pasos) {
@@ -389,6 +442,7 @@ class Reuniones(
             }
             if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo, fallo.detalle)
             // Cada paso que sale bien empieza la cuenta de intentos de nuevo y guarda cuánto tardó.
+            if (paso.nombre == PasoProcesamiento.TRANSCRIBIR) alTranscribir()
             val tardo = inicio?.let { reloj.marca() - it }
             actualizar(id) {
                 when (paso.nombre) {
@@ -520,7 +574,13 @@ class Reuniones(
             hacer = { reunion ->
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
-                val transcrita = transcriptor.transcribir(ruta) { subido(reunion.id, it) }
+                val transcrita = try {
+                    transcriptor.transcribir(ruta) { subido(reunion.id, it) }
+                } catch (e: FalloDeServicio) {
+                    if (e.tipo == TipoFallo.SIN_CREDITOS) consultaDeSaldo?.marcarSinSaldo(true)
+                    throw e
+                }
+                consultaDeSaldo?.marcarSinSaldo(false)
                 // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
                 mutex.withLock {
                     sumarCosto(reunion.id, Costo(segundosAudio = transcrita.segundosAudio))
@@ -536,7 +596,13 @@ class Reuniones(
             hecho = { repositorio.transcripcion(it.id).isNullOrEmpty() || (repositorio.resumen(it.id) != null && it.estado == EstadoReunion.LISTA) },
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
-                val resumida = resumidor.resumir(textoTranscripcion(segmentos))
+                val resumida = try {
+                    resumidor.resumir(textoTranscripcion(segmentos))
+                } catch (e: FalloDeServicio) {
+                    if (e.tipo == TipoFallo.SIN_CREDITOS) marcarAnthropic(true)
+                    throw e
+                }
+                marcarAnthropic(false)
                 val resumen = resumida.resumen.conMencionesEn(segmentos)
                 mutex.withLock {
                     // Si la borraron mientras se resumía, no queda un Resumen suelto.
@@ -646,13 +712,16 @@ class Reuniones(
     val enCurso: StateFlow<Reunion?> = _enCurso.asStateFlow()
 
     companion object {
+        /** Cuánto se espera tras la Transcripción antes de leer el Saldo: ElevenLabs tarda hasta 15 s en contarla. */
+        private val ESPERA_ANTES_DE_LEER_EL_SALDO: Duration = Duration.ofSeconds(8)
+
+        /** Cada cuánto se recalcula el avance estimado de un paso, en milisegundos. */
+        private const val CADA_CUANTO_AVANZA: Long = 500
+
         /**
          * Cuántas veces seguidas puede fallar el servicio (límite, servidor) antes de mostrar el error.
          * La falta de internet no cuenta.
          */
-        /** Cada cuánto se recalcula el avance estimado de un paso, en milisegundos. */
-        private const val CADA_CUANTO_AVANZA: Long = 500
-
         const val INTENTOS_AUTOMATICOS = 5
 
         /** Lo más que pesa un audio que acepta ElevenLabs para transcribir: 3 GB. */

@@ -199,6 +199,19 @@ class TranscriptorElevenLabsTest {
     }
 
     @Test
+    fun lasReglasDeCreditoDeAnthropicNoAplicanAElevenLabs() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(429).setBody(
+            """{"detail":{"status":"enforced_spend_limit_reached","message":"Spend limit reached."}}""",
+        ))
+        servidor.enqueue(MockResponse().setResponseCode(400).setBody(
+            """{"detail":{"status":"bad_request","message":"Your credit balance is too low."}}""",
+        ))
+
+        assertEquals(TipoFallo.LIMITE_DE_USO, fallo().tipo)
+        assertEquals(TipoFallo.RECHAZADO, fallo().tipo)
+    }
+
+    @Test
     fun sinCreditosEsUnFalloPropioQueNoSeReintenta() = runTest {
         servidor.enqueue(MockResponse().setResponseCode(401).setBody(
             """{"detail":{"status":"quota_exceeded","message":"This request exceeds your quota of 10000."}}""",
