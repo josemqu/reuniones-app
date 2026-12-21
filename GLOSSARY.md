@@ -49,3 +49,7 @@ _Avoid_: Acción, to-do, compromiso
 **Pendiente**:
 Una pregunta que quedó sin respuesta en la Reunión.
 _Avoid_: Duda, tema abierto
+
+**Mención**:
+El lugar de la Grabación donde se dijo una Tarea, una Decisión o un Pendiente. Cada una tiene como mucho una Mención. Al tocarla, la Grabación suena desde ahí.
+_Avoid_: Momento, marca, timestamp, enlace

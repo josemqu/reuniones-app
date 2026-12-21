@@ -124,7 +124,11 @@ button{font:inherit;color:inherit;background:none;border:0}
 .pg{margin-bottom:24px}
 .scroll{overflow-y:auto}
 .mrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-/* A: chip */
+/* A: chip en línea, al final del texto */
+.mchip.inl{display:inline-flex;height:auto;margin:0 0 0 6px;padding:0;vertical-align:1px;position:relative}
+.mchip.inl:before{content:"";position:absolute;inset:-10px -6px}
+.mchip.inl span{height:24px;font-size:12.5px;padding:0 8px 0 4px}
+/* A (vieja): chip */
 .mchip{height:48px;display:inline-flex;align-items:center;margin:-10px 0 -12px -6px;padding:0 6px;cursor:pointer}
 .mchip span{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px 0 6px;border-radius:8px;background:var(--chip);color:var(--c);font-size:13px;font-weight:650}
 .mchip .ms{font-size:18px}
@@ -191,13 +195,13 @@ function mencionUI(id, m, color, etiqueta){
   if (!m) return '';
   const on = activo===id && sonando;
   const t = m.replace(/^0:/,'');
-  if (v==='A') return '<a class="mchip'+(on?' on':'')+'" style="--c:'+color+'" onclick="escuchar(\''+id+'\',\''+m+'\')" aria-label="Escuchar '+etiqueta+'"><span><span class="ms">'+(on?'pause':'play_arrow')+'</span>'+t+'</span></a>';
+  if (v==='A') return '<a class="mchip inl'+(on?' on':'')+'" style="--c:'+color+'" onclick="escuchar(\''+id+'\',\''+m+'\')" aria-label="Escuchar '+etiqueta+'"><span><span class="ms">'+(on?'pause':'play_arrow')+'</span>'+t+'</span></a>';
   if (v==='B') return '<a class="gcol'+(on?' on':'')+'" style="--c:'+color+'" onclick="event.stopPropagation();escuchar(\''+id+'\',\''+m+'\')" aria-label="Escuchar"><span class="ms">'+(on?'pause':'play_circle')+'</span><small>'+t+'</small></a>';
   return '';
 }
 function itemTexto(lista, pre, color){
   return lista.map((x,i)=>{ const id=pre+i, on=activo===id&&sonando;
-    if (v==='A') return '<li><div class="pcol"><span>'+x.texto+'</span>'+(x.mencion?'<div class="mrow">'+mencionUI(id,x.mencion,color,'')+'</div>':'')+'</div></li>';
+    if (v==='A') return '<li>'+x.texto+mencionUI(id,x.mencion,color,'')+'</li>';
     if (v==='B') return '<li class="bli"><span style="flex:1">'+x.texto+'</span>'+mencionUI(id,x.mencion,color,'')+'</li>';
     return '<li class="'+(x.mencion?'crow':'')+(on?' on':'')+'" style="--c:'+color+'" '+(x.mencion?'onclick="escuchar(\''+id+'\',\''+x.mencion+'\')"':'')+'>'+x.texto+(x.mencion?'<span class="ms hp">'+(on?'pause':'headphones')+'</span>':'')+'</li>';
   }).join('');
@@ -207,7 +211,7 @@ function tareas(){
     const meta=[r,t.fecha].filter(Boolean).join(' · ');
     const mag = t.responsable ? '<div class="mag" style="--m:'+magCol(t.responsable)+'">'+r[0].toUpperCase()+'</div>' : '';
     const chk = '<div class="chk"></div>';
-    if (v==='A') return '<div class="task">'+chk+mag+'<div class="pcol"><p>'+t.descripcion+'</p><div class="mrow">'+mencionUI(id,t.mencion,'var(--tar)','')+(meta?'<span class="who">'+meta+'</span>':'')+'</div></div></div>';
+    if (v==='A') return '<div class="task">'+chk+mag+'<div style="flex:1"><p>'+t.descripcion+mencionUI(id,t.mencion,'var(--tar)','')+'</p>'+(meta?'<span class="who">'+meta+'</span>':'')+'</div></div>';
     if (v==='B') return '<div class="task" style="align-items:center">'+chk+mag+'<div style="flex:1"><p>'+t.descripcion+'</p>'+(meta?'<span class="who">'+meta+'</span>':'')+'</div>'+mencionUI(id,t.mencion,'var(--tar)','')+'</div>';
     return '<div class="task'+(t.mencion?' crow':'')+(on?' on':'')+'" style="--c:var(--tar)" '+(t.mencion?'onclick="escuchar(\''+id+'\',\''+t.mencion+'\')"':'')+'>'+chk+mag+'<div style="flex:1"><p>'+t.descripcion+(t.mencion?'<span class="ms hp">'+(on?'pause':'headphones')+'</span>':'')+'</p>'+(meta?'<span class="who">'+meta+'</span>':'')+'</div></div>';
   }).join('');
@@ -235,7 +239,7 @@ function lista(){
   const ts = D.tareas.slice(0,3).map((t,i)=>{ const r=nom(t.responsable); const meta=[r,t.fecha,D.titulo].filter(Boolean).join(' · ');
     const ir = '(function(){vista=\'reunion\';escuchar(\'t'+i+'\',\''+t.mencion+'\')})()';
     const mag = t.responsable ? '<div class="mag" style="--m:'+magCol(t.responsable)+';width:22px;height:22px;font-size:11px">'+r[0].toUpperCase()+'</div>' : '';
-    if (v==='A') return '<div class="homet"><div class="chk"></div>'+mag+'<div class="htxt"><b>'+t.descripcion+'</b><div class="mrow">'+(t.mencion?'<a class="mchip" style="--c:var(--tar)" onclick="'+ir+'"><span><span class="ms">play_arrow</span>'+t.mencion.replace(/^0:/,'')+'</span></a>':'')+'<span>'+meta+'</span></div></div></div>';
+    if (v==='A') return '<div class="homet"><div class="chk"></div>'+mag+'<div class="htxt"><b style="-webkit-line-clamp:3">'+t.descripcion+(t.mencion?'<a class="mchip inl" style="--c:var(--tar)" onclick="'+ir+'"><span><span class="ms">play_arrow</span>'+t.mencion.replace(/^0:/,'')+'</span></a>':'')+'</b><span>'+meta+'</span></div></div>';
     if (v==='B') return '<div class="homet"><div class="chk"></div>'+mag+'<div class="htxt" onclick="vista=\'reunion\';pintar()"><b>'+t.descripcion+'</b><span>'+meta+'</span></div>'+(t.mencion?'<a class="gcol" style="--c:var(--tar)" onclick="'+ir+'"><span class="ms">play_circle</span><small>'+t.mencion.replace(/^0:/,'')+'</small></a>':'')+'</div>';
     return '<div class="homet crow" onclick="'+(t.mencion?ir:'vista=\'reunion\';pintar()')+'"><div class="chk"></div>'+mag+'<div class="htxt"><b>'+t.descripcion+(t.mencion?'<span class="ms hp" style="--c:var(--tar)">headphones</span>':'')+'</b><span>'+meta+'</span></div></div>';
   }).join('');
