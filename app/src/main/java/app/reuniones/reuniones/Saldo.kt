@@ -73,6 +73,7 @@ class ConsultaDeSaldo(
 
     /** Pone o borra la marca «Sin Saldo» de ElevenLabs. */
     fun marcarSinSaldo(marcada: Boolean) {
+        if (_sinSaldo.value == marcada) return
         sinSaldo.guardar(marcada)
         _sinSaldo.value = marcada
     }

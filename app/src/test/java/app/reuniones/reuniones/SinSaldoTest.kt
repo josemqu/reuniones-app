@@ -103,4 +103,24 @@ class SinSaldoTest {
 
         assertFalse(reuniones.anthropicSinSaldo())
     }
+
+    @Test
+    fun unResumenQueSaleBienNoVuelveAEscribirLaMarcaSiYaEstabaBorrada() = runTest {
+        val escrituras = EscriturasContadas()
+        val propias = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, transcriptor, resumidor, ColaFalsa(), sinSaldo = escrituras)
+        val reunion = propias.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        propias.terminar()
+
+        propias.procesar(reunion.id)
+
+        assertEquals(0, escrituras.cantidad)
+    }
+}
+
+private class EscriturasContadas : AlmacenDeSinSaldo {
+    var cantidad = 0
+    private var marcada = false
+    override fun leer() = marcada
+    override fun guardar(marcada: Boolean) { cantidad++; this.marcada = marcada }
 }

@@ -48,7 +48,7 @@ class Reuniones(
     /** Si Anthropic rechazó el último Resumen por falta de crédito. Se borra cuando un Resumen sale bien. */
     private val anthropicMarcado = MutableStateFlow(sinSaldo.leer())
 
-    fun anthropicSinSaldo(): Boolean = sinSaldo.leer()
+    fun anthropicSinSaldo(): Boolean = anthropicMarcado.value
 
     /**
      * Las líneas de aviso de arriba de la Lista, ElevenLabs primero. «Sin Saldo en ElevenLabs» reemplaza a «Saldo bajo».
@@ -66,6 +66,7 @@ class Reuniones(
     }
 
     private fun marcarAnthropic(marcada: Boolean) {
+        if (anthropicMarcado.value == marcada) return
         sinSaldo.guardar(marcada)
         anthropicMarcado.value = marcada
     }
@@ -711,16 +712,16 @@ class Reuniones(
     val enCurso: StateFlow<Reunion?> = _enCurso.asStateFlow()
 
     companion object {
-        /**
-         * Cuántas veces seguidas puede fallar el servicio (límite, servidor) antes de mostrar el error.
-         * La falta de internet no cuenta.
-         */
         /** Cuánto se espera tras la Transcripción antes de leer el Saldo: ElevenLabs tarda hasta 15 s en contarla. */
         private val ESPERA_ANTES_DE_LEER_EL_SALDO: Duration = Duration.ofSeconds(8)
 
         /** Cada cuánto se recalcula el avance estimado de un paso, en milisegundos. */
         private const val CADA_CUANTO_AVANZA: Long = 500
 
+        /**
+         * Cuántas veces seguidas puede fallar el servicio (límite, servidor) antes de mostrar el error.
+         * La falta de internet no cuenta.
+         */
         const val INTENTOS_AUTOMATICOS = 5
 
         /** Lo más que pesa un audio que acepta ElevenLabs para transcribir: 3 GB. */
