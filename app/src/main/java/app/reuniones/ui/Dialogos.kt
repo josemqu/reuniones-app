@@ -49,6 +49,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
+import app.reuniones.reuniones.AvisoDeRehacer
 import app.reuniones.ui.theme.Pizarra
 
 /** Pregunta si se descarta una Grabación de menos de 30 segundos. */
@@ -78,6 +79,35 @@ fun DescartarDialog(onDescartar: () -> Unit, onConservar: () -> Unit) {
 @Composable
 fun BorrarGrabacionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
     BorrarDialog(R.string.borrar_grabacion_titulo, R.string.borrar_grabacion_texto, onBorrar, onCancelar)
+
+/** Avisa qué hace rehacer el Resumen, qué se pierde y cuánto cuesta, antes de pedirlo. */
+@Composable
+fun RehacerResumenDialog(aviso: AvisoDeRehacer, onRehacer: () -> Unit, onCancelar: () -> Unit) {
+    val colores = Pizarra.colores
+    val perdes = when (aviso.tareasHechas) {
+        0 -> null
+        1 -> stringResource(R.string.rehacer_resumen_perdes_una)
+        else -> stringResource(R.string.rehacer_resumen_perdes, aviso.tareasHechas)
+    }
+    val texto = listOfNotNull(
+        stringResource(R.string.rehacer_resumen_texto),
+        perdes,
+        aviso.dolares?.let { stringResource(R.string.rehacer_resumen_costo, formatoDolares(it)) },
+    ).joinToString(" ")
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        containerColor = colores.fondo,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(stringResource(R.string.rehacer_resumen_titulo), style = MaterialTheme.typography.headlineSmall) },
+        text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
+        confirmButton = {
+            TextButton(onClick = onRehacer) { Text(stringResource(R.string.rehacer_resumen_boton), style = MaterialTheme.typography.labelLarge) }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
+        },
+    )
+}
 
 /** Confirma borrar la Reunión entera. */
 @Composable
