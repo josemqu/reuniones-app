@@ -32,6 +32,10 @@ _Avoid_: Minuta, acta, notas
 Lo que la app estima que se gastó en los servicios externos para procesar una Reunión, sumando todos los intentos. Se muestra en uso (minutos de audio, tokens) y en dólares.
 _Avoid_: Gasto, precio, consumo
 
+**Saldo**:
+Lo que le queda a una cuenta de un servicio externo para gastar. Cada servicio lo cuenta en su propia unidad (créditos o dólares).
+_Avoid_: Créditos, cuota, uso, límite, fondos, presupuesto
+
 ### Partes del Resumen
 
 **Tema**:
