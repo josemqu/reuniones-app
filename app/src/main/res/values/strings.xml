@@ -88,6 +88,7 @@
     <string name="grabacion_borrada_aviso">La Grabación se borró. El Resumen y la Transcripción siguen acá.</string>
     <string name="reproducir">Reproducir</string>
     <string name="pausar">Pausar</string>
+    <string name="mencion_escuchar">Escuchar desde %1$s</string>
     <string name="reproductor_tiempo">%1$s / %2$s</string>
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
 

@@ -10,6 +10,16 @@ data class Mencion(val inicio: Duration) {
     /** Desde dónde suena la Grabación: [ANTES] antes del Segmento, y nunca antes del principio. */
     val inicioAudio: Duration get() = (inicio - ANTES).coerceAtLeast(Duration.ZERO)
 
+    /**
+     * Si el audio que suena en [posicion] es el de esta Mención: desde [inicioAudio] hasta que termina su Segmento.
+     * [sonando] es falso con el audio en pausa.
+     */
+    fun suenaEn(posicion: Duration, sonando: Boolean, segmentos: List<Segmento>): Boolean {
+        if (!sonando) return false
+        val fin = segmentos.firstOrNull { it.inicio == inicio }?.fin ?: inicio
+        return posicion >= inicioAudio && posicion < fin
+    }
+
     companion object {
         val ANTES: Duration = Duration.ofSeconds(3)
 
