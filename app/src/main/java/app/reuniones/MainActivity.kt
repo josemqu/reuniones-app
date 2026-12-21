@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import app.reuniones.reuniones.Tema
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.produceState
+import app.reuniones.reuniones.AvisoDeRehacer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -297,6 +299,10 @@ private fun AppReuniones(
             val nombresParaElegir by remember(abierta) { reuniones.nombresParaElegir(abierta) }.collectAsState(initial = emptyList())
             val estadisticas by remember(abierta) { reuniones.estadisticas(abierta) }.collectAsState(initial = Estadisticas())
             val avance by remember(abierta) { reuniones.avance(abierta) }.collectAsState(initial = null)
+            // Se vuelve a calcular cuando cambia lo que decide si se puede rehacer o qué se pierde.
+            val avisoDeRehacer by produceState<AvisoDeRehacer?>(null, abierta, reunion?.estado, resumen, transcripcion) {
+                value = reuniones.avisoDeRehacer(abierta)
+            }
             BackHandler { abierta = NINGUNA }
             reunion?.let {
                 ReunionScreen(
@@ -312,6 +318,8 @@ private fun AppReuniones(
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
+                    avisoDeRehacer = avisoDeRehacer,
+                    onRehacerResumen = { scope.launch { reuniones.rehacerResumen(it.id) } },
                     onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
                     reproduccion = reproduccion,
                     mencionInicial = mencionAlAbrir,

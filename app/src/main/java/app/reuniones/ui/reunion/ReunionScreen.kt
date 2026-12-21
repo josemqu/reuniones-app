@@ -69,6 +69,7 @@ import app.reuniones.ui.TituloDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import app.reuniones.ui.BorrarGrabacionDialog
+import app.reuniones.ui.RehacerResumenDialog
 import app.reuniones.ui.BorrarReunionDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -98,7 +99,9 @@ import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.Estadisticas
+import app.reuniones.reuniones.AvisoDeRehacer
 import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.rehaceElResumen
 import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
@@ -170,6 +173,9 @@ fun ReunionScreen(
     onNombrarHablante: (hablante: Int, nombre: String, todasSusVoces: Boolean) -> Unit = { _, _, _ -> },
     onAjustes: () -> Unit = {},
     onReintentar: () -> Unit = {},
+    /** Qué se pierde al rehacer el Resumen. Vacío si no se puede rehacer ahora. */
+    avisoDeRehacer: AvisoDeRehacer? = null,
+    onRehacerResumen: () -> Unit = {},
     onBorrarGrabacion: () -> Unit = {},
     onBorrarReunion: () -> Unit = {},
     onMarcarTarea: (indice: Int, tarea: Tarea, hecha: Boolean) -> Unit,
@@ -180,6 +186,7 @@ fun ReunionScreen(
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
     var confirmar by remember { mutableStateOf<Borrado?>(null) }
+    var rehaciendo by remember { mutableStateOf(false) }
     var editandoTitulo by remember { mutableStateOf(false) }
     var nombrando by remember { mutableStateOf<Int?>(null) }
     // La persona elegida en el filtro de la Transcripción (su Hablante representante). Null: todos.
@@ -326,6 +333,15 @@ fun ReunionScreen(
                                     editandoTitulo = true
                                 },
                             )
+                            if (avisoDeRehacer != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.rehacer_resumen)) },
+                                    onClick = {
+                                        menuAbierto = false
+                                        rehaciendo = true
+                                    },
+                                )
+                            }
                             if (puedeBorrarGrabacion) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.borrar_grabacion)) },
@@ -401,8 +417,20 @@ fun ReunionScreen(
             }
             val error = reunion.error
             if (!enPaginaTranscripcion) when {
-                reunion.estado == EstadoReunion.CON_ERROR && error != null -> item {
-                    ConError(reunion, error, transcripcion, onAjustes, onReintentar)
+                reunion.estado == EstadoReunion.CON_ERROR && error != null -> {
+                    item { ConError(reunion, error, transcripcion, onAjustes, onReintentar) }
+                    // Si falló un Resumen nuevo, el viejo sigue ahí.
+                    if (resumen != null) item {
+                        Spacer(Modifier.height(20.dp))
+                        PartesDelResumen(resumen, nombres, onMarcarTarea)
+                    }
+                }
+                reunion.rehaceElResumen(resumen) -> {
+                    item {
+                        Aviso(R.drawable.ic_info, stringResource(R.string.rehaciendo_resumen))
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    item { PartesDelResumen(checkNotNull(resumen), nombres, onMarcarTarea) }
                 }
                 reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
@@ -487,6 +515,15 @@ fun ReunionScreen(
             onCancelar = { nombrando = null },
         )
     }
+
+    if (rehaciendo && avisoDeRehacer != null) RehacerResumenDialog(
+        aviso = avisoDeRehacer,
+        onRehacer = {
+            rehaciendo = false
+            onRehacerResumen()
+        },
+        onCancelar = { rehaciendo = false },
+    )
 
     when (confirmar) {
         Borrado.GRABACION -> BorrarGrabacionDialog(

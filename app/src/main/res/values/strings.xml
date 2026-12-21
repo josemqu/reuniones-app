@@ -99,6 +99,14 @@
 
     <!-- Borrar -->
     <string name="mas_opciones">Más opciones</string>
+    <string name="rehacer_resumen">Rehacer Resumen</string>
+    <string name="rehacer_resumen_titulo">¿Rehacer el Resumen?</string>
+    <string name="rehacer_resumen_texto">Claude escribe un Resumen nuevo con la Transcripción. El actual queda hasta que llegue el nuevo.</string>
+    <string name="rehacer_resumen_perdes">Vas a perder las %1$d Tareas que marcaste como hechas.</string>
+    <string name="rehacer_resumen_perdes_una">Vas a perder la Tarea que marcaste como hecha.</string>
+    <string name="rehacer_resumen_costo">Cuesta unos %1$s.</string>
+    <string name="rehacer_resumen_boton">Rehacer</string>
+    <string name="rehaciendo_resumen">Rehaciendo el Resumen…</string>
     <string name="borrar_grabacion">Borrar Grabación</string>
     <string name="borrar_reunion">Borrar Reunión</string>
     <string name="borrar_grabacion_titulo">¿Borrás la Grabación?</string>
