@@ -7,6 +7,17 @@ import org.junit.Test
 
 private val RENUEVA = Instant.parse("2027-01-04T00:00:00Z")
 
+private class AlmacenDeLecturaFalso(var guardada: LecturaDeSaldo? = null) : AlmacenDeLecturaDeSaldo {
+    override fun leer() = guardada
+    override fun guardar(lectura: LecturaDeSaldo) { guardada = lectura }
+    override fun descartar() { guardada = null }
+}
+
+private val AHORA = Instant.parse("2026-12-20T21:40:00Z")
+
+private fun consulta(lector: LectorDeSaldo, almacen: AlmacenDeLecturaDeSaldo = AlmacenDeLecturaFalso()) =
+    ConsultaDeSaldo(lector, almacen, RelojFalso(AHORA))
+
 private class LectorDeSaldoFalso(private val respuesta: () -> Saldo) : LectorDeSaldo {
     var lecturas = 0
     override suspend fun leer(): Saldo { lecturas++; return respuesta() }
@@ -44,24 +55,55 @@ class SaldoTest {
     @Test
     fun consultarDevuelveElSaldoLeido() = runTest {
         val saldo = Saldo.de(10_000, 3_660, RENUEVA)
-        assertEquals(EstadoDeSaldo.Disponible(saldo), ConsultaDeSaldo(LectorDeSaldoFalso { saldo }).consultar())
+        assertEquals(EstadoDeSaldo.Disponible(saldo), consulta(LectorDeSaldoFalso { saldo }).consultar())
     }
 
     @Test
     fun consultarSinPermisoLoDice() = runTest {
         val lector = LectorDeSaldoFalso { throw FalloDeServicio(TipoFallo.SIN_PERMISO, "sin permiso") }
-        assertEquals(EstadoDeSaldo.SinPermiso, ConsultaDeSaldo(lector).consultar())
+        assertEquals(EstadoDeSaldo.SinPermiso, consulta(lector).consultar())
     }
 
     @Test
     fun consultarSinConexionLoDice() = runTest {
         val lector = LectorDeSaldoFalso { throw FalloDeServicio(TipoFallo.SIN_CONEXION, "sin red") }
-        assertEquals(EstadoDeSaldo.SinConexion, ConsultaDeSaldo(lector).consultar())
+        assertEquals(EstadoDeSaldo.SinConexion(null), consulta(lector).consultar())
     }
 
     @Test
     fun otroFalloQuedaComoNoDisponible() = runTest {
         val lector = LectorDeSaldoFalso { throw FalloDeServicio(TipoFallo.SERVIDOR, "500") }
-        assertEquals(EstadoDeSaldo.NoDisponible, ConsultaDeSaldo(lector).consultar())
+        assertEquals(EstadoDeSaldo.NoDisponible, consulta(lector).consultar())
+    }
+
+    @Test
+    fun cadaLecturaCorrectaSeGuardaConSuHora() = runTest {
+        val saldo = Saldo.de(10_000, 3_660, RENUEVA)
+        val almacen = AlmacenDeLecturaFalso()
+        consulta(LectorDeSaldoFalso { saldo }, almacen).consultar()
+        assertEquals(LecturaDeSaldo(saldo, AHORA), almacen.guardada)
+    }
+
+    @Test
+    fun sinConexionYConLecturaGuardadaMuestraElDatoViejo() = runTest {
+        val vieja = LecturaDeSaldo(Saldo.de(10_000, 3_660, RENUEVA), Instant.parse("2026-12-19T21:40:00Z"))
+        val lector = LectorDeSaldoFalso { throw FalloDeServicio(TipoFallo.SIN_CONEXION, "sin red") }
+        assertEquals(EstadoDeSaldo.SinConexion(vieja), consulta(lector, AlmacenDeLecturaFalso(vieja)).consultar())
+    }
+
+    @Test
+    fun sinPermisoNoMuestraElDatoViejo() = runTest {
+        val vieja = LecturaDeSaldo(Saldo.de(10_000, 3_660, RENUEVA), AHORA)
+        val lector = LectorDeSaldoFalso { throw FalloDeServicio(TipoFallo.SIN_PERMISO, "sin permiso") }
+        assertEquals(EstadoDeSaldo.SinPermiso, consulta(lector, AlmacenDeLecturaFalso(vieja)).consultar())
+    }
+
+    @Test
+    fun alCambiarLaClaveSeDescartaLaLecturaGuardada() = runTest {
+        val vieja = LecturaDeSaldo(Saldo.de(10_000, 3_660, RENUEVA), AHORA)
+        val almacen = AlmacenDeLecturaFalso(vieja)
+        val consulta = consulta(LectorDeSaldoFalso { throw FalloDeServicio(TipoFallo.SIN_CONEXION, "sin red") }, almacen)
+        consulta.descartar()
+        assertEquals(EstadoDeSaldo.SinConexion(null), consulta.consultar())
     }
 }

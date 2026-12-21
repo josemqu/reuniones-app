@@ -1,6 +1,7 @@
 package app.reuniones.ui.ajustes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
@@ -28,20 +30,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.EstadoDeSaldo
+import app.reuniones.reuniones.Saldo
+import app.reuniones.ui.formatoCuandoSeLeyo
 import app.reuniones.ui.formatoEntero
 import app.reuniones.ui.formatoHorasDeAudio
 import app.reuniones.ui.formatoRenovacion
 import app.reuniones.ui.theme.Pizarra
+import java.time.Instant
 
 /**
  * El Saldo de ElevenLabs debajo de la clave: horas de audio grandes, barra de lo que queda del tope,
  * créditos chicos y fecha de renovación. Mientras carga, esqueletos en lugar del número y del detalle.
  */
 @Composable
-fun BloqueSaldo(estado: EstadoDeSaldo) {
+fun BloqueSaldo(estado: EstadoDeSaldo, ahora: Instant = Instant.now(), onAbrirClaves: () -> Unit = {}) {
     val colores = Pizarra.colores
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         HorizontalDivider(color = colores.divisor, thickness = 1.dp)
@@ -56,28 +62,25 @@ fun BloqueSaldo(estado: EstadoDeSaldo) {
                 Spacer(Modifier.height(8.dp))
                 Esqueleto(Modifier.fillMaxWidth(0.7f).height(12.dp))
             }
-            is EstadoDeSaldo.Disponible -> {
-                val saldo = estado.saldo
-                Rotulo(stringResource(R.string.saldo_rotulo), stringResource(R.string.saldo_renueva, formatoRenovacion(saldo.renovacion)))
-                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)) {
-                    Text(formatoHorasDeAudio(saldo.minutosDeAudio), style = MaterialTheme.typography.titleLarge, color = colores.tinta)
-                    Text(
-                        " " + stringResource(R.string.saldo_de_audio),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colores.tinta2,
-                        modifier = Modifier.padding(bottom = 2.dp),
-                    )
-                }
-                Barra(saldo.fraccionDelTope)
-                Text(
-                    stringResource(R.string.saldo_quedan, formatoEntero(saldo.creditos), formatoEntero(saldo.tope)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colores.tinta2,
-                    modifier = Modifier.padding(top = 6.dp),
+            is EstadoDeSaldo.Disponible ->
+                Lectura(estado.saldo, stringResource(R.string.saldo_renueva, formatoRenovacion(estado.saldo.renovacion)))
+            is EstadoDeSaldo.SinConexion -> {
+                val ultima = estado.ultima
+                if (ultima == null) Mensaje(R.string.saldo_sin_conexion)
+                else Lectura(
+                    ultima.saldo,
+                    stringResource(R.string.saldo_sin_conexion_dato, formatoCuandoSeLeyo(ultima.leidaEn, ahora)),
                 )
             }
-            EstadoDeSaldo.SinPermiso -> Mensaje(R.string.saldo_sin_permiso)
-            EstadoDeSaldo.SinConexion -> Mensaje(R.string.saldo_sin_conexion)
+            EstadoDeSaldo.SinPermiso -> {
+                Mensaje(R.string.saldo_sin_permiso)
+                Box(
+                    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onAbrirClaves),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(stringResource(R.string.saldo_abrir_claves), style = MaterialTheme.typography.labelLarge, color = colores.tareas)
+                }
+            }
             EstadoDeSaldo.NoDisponible -> Mensaje(R.string.saldo_no_disponible)
         }
     }
@@ -113,6 +116,29 @@ fun BloqueSaldoAnthropic(sinSaldo: Boolean) {
             Text(stringResource(R.string.saldo_anthropic_enlace), style = MaterialTheme.typography.labelMedium, color = colores.tinta)
         }
     }
+}
+
+/** El Saldo leído: horas de audio, barra, créditos y [derecha] (la renovación, o de cuándo es el dato). */
+@Composable
+private fun Lectura(saldo: Saldo, derecha: String) {
+    val colores = Pizarra.colores
+    Rotulo(stringResource(R.string.saldo_rotulo), derecha)
+    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)) {
+        Text(formatoHorasDeAudio(saldo.minutosDeAudio), style = MaterialTheme.typography.titleLarge, color = colores.tinta)
+        Text(
+            " " + stringResource(R.string.saldo_de_audio),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colores.tinta2,
+            modifier = Modifier.padding(bottom = 2.dp),
+        )
+    }
+    Barra(saldo.fraccionDelTope)
+    Text(
+        stringResource(R.string.saldo_quedan, formatoEntero(saldo.creditos), formatoEntero(saldo.tope)),
+        style = MaterialTheme.typography.bodyMedium,
+        color = colores.tinta2,
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
 @Composable

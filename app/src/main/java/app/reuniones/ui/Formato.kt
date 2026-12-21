@@ -57,5 +57,17 @@ private val DIA_Y_MES = DateTimeFormatter.ofPattern("d MMM", ESPANOL)
 fun formatoRenovacion(instante: Instant): String =
     DIA_Y_MES.format(instante.atZone(ZoneId.systemDefault())).replace(".", "")
 
+/** "hoy, 10:05", "ayer, 18:40" o "4 ene, 18:40": cuándo se leyó un dato, visto desde [ahora]. */
+fun formatoCuandoSeLeyo(leida: Instant, ahora: Instant, zona: ZoneId = ZoneId.systemDefault()): String {
+    val dia = leida.atZone(zona).toLocalDate()
+    val hoy = ahora.atZone(zona).toLocalDate()
+    val hora = HORA.format(leida.atZone(zona))
+    return when (dia) {
+        hoy -> "hoy, $hora"
+        hoy.minusDays(1) -> "ayer, $hora"
+        else -> DIA_Y_MES.format(leida.atZone(zona)).replace(".", "") + ", $hora"
+    }
+}
+
 /** "10:05". */
 fun formatoHora(instante: Instant): String = HORA.format(instante.atZone(ZoneId.systemDefault()))

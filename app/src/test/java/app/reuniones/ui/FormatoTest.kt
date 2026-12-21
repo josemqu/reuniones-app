@@ -28,6 +28,15 @@ class FormatoTest {
     }
 
     @Test
+    fun cuandoSeLeyoDiceHoyAyerOLaFecha() {
+        val utc = java.time.ZoneOffset.UTC
+        val ahora = java.time.Instant.parse("2026-12-21T12:00:00Z")
+        assertEquals("hoy, 09:15", formatoCuandoSeLeyo(java.time.Instant.parse("2026-12-21T09:15:00Z"), ahora, utc))
+        assertEquals("ayer, 18:40", formatoCuandoSeLeyo(java.time.Instant.parse("2026-12-20T18:40:00Z"), ahora, utc))
+        assertEquals("4 dic, 18:40", formatoCuandoSeLeyo(java.time.Instant.parse("2026-12-04T18:40:00Z"), ahora, utc))
+    }
+
+    @Test
     fun losMinutosLlevanPuntoDeMilesYComaDecimal() {
         assertEquals("30", formatoMinutos(30.0))
         assertEquals("1,5", formatoMinutos(1.5))

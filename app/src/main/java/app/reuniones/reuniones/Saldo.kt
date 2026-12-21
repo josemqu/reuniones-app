@@ -32,23 +32,43 @@ interface LectorDeSaldo {
     suspend fun leer(): Saldo
 }
 
+/** Un [Saldo] y cuándo se leyó. */
+data class LecturaDeSaldo(val saldo: Saldo, val leidaEn: Instant)
+
+/** Guarda la última [LecturaDeSaldo] para mostrarla sin conexión. En la app son preferencias; en los tests, un doble. */
+interface AlmacenDeLecturaDeSaldo {
+    fun leer(): LecturaDeSaldo?
+    fun guardar(lectura: LecturaDeSaldo)
+    fun descartar()
+}
+
 /** Lo que Ajustes puede mostrar del Saldo. */
 sealed interface EstadoDeSaldo {
     data object Cargando : EstadoDeSaldo
     data class Disponible(val saldo: Saldo) : EstadoDeSaldo
     data object SinPermiso : EstadoDeSaldo
-    data object SinConexion : EstadoDeSaldo
+    /** [ultima] es la última lectura guardada, o null si nunca se pudo leer. */
+    data class SinConexion(val ultima: LecturaDeSaldo?) : EstadoDeSaldo
     data object NoDisponible : EstadoDeSaldo
 }
 
-/** Pide el Saldo y lo convierte en un [EstadoDeSaldo]. Nunca tira un error. */
-class ConsultaDeSaldo(private val lector: LectorDeSaldo) {
+/** Pide el Saldo, guarda cada lectura correcta y lo convierte en un [EstadoDeSaldo]. Nunca tira un error. */
+class ConsultaDeSaldo(
+    private val lector: LectorDeSaldo,
+    private val almacen: AlmacenDeLecturaDeSaldo,
+    private val reloj: Reloj,
+) {
+    /** Olvida la lectura guardada: se usa cuando cambia la clave, porque era de otra cuenta. */
+    fun descartar() = almacen.descartar()
+
     suspend fun consultar(): EstadoDeSaldo = try {
-        EstadoDeSaldo.Disponible(lector.leer())
+        val saldo = lector.leer()
+        almacen.guardar(LecturaDeSaldo(saldo, reloj.ahora()))
+        EstadoDeSaldo.Disponible(saldo)
     } catch (e: FalloDeServicio) {
         when (e.tipo) {
             TipoFallo.SIN_PERMISO -> EstadoDeSaldo.SinPermiso
-            TipoFallo.SIN_CONEXION -> EstadoDeSaldo.SinConexion
+            TipoFallo.SIN_CONEXION -> EstadoDeSaldo.SinConexion(almacen.leer())
             else -> EstadoDeSaldo.NoDisponible
         }
     }
