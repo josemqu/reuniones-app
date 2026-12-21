@@ -40,5 +40,22 @@ fun formatoMinutos(minutos: Double): String = numeroEspanol("#,##0.#").format(mi
 fun formatoDolares(dolares: Double): String =
     if (dolares > 0 && dolares < 0.005) "menos de US$ 0,01" else "US$ %.2f".format(ESPANOL, dolares)
 
+/** "6 h 20 min", "1 h" o "25 min". */
+fun formatoHorasDeAudio(minutos: Long): String {
+    val h = minutos / 60
+    val m = minutos % 60
+    return when {
+        h == 0L -> "$m min"
+        m == 0L -> "$h h"
+        else -> "$h h $m min"
+    }
+}
+
+private val DIA_Y_MES = DateTimeFormatter.ofPattern("d MMM", ESPANOL)
+
+/** "4 ene". */
+fun formatoRenovacion(instante: Instant): String =
+    DIA_Y_MES.format(instante.atZone(ZoneId.systemDefault())).replace(".", "")
+
 /** "10:05". */
 fun formatoHora(instante: Instant): String = HORA.format(instante.atZone(ZoneId.systemDefault()))

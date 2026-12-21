@@ -37,6 +37,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.reuniones.claves.ProbadorDeClaves
+import app.reuniones.reuniones.ConsultaDeSaldo
+import app.reuniones.reuniones.EstadoDeSaldo
+import app.reuniones.saldo.LectorDeSaldoElevenLabs
+import androidx.compose.runtime.LaunchedEffect
 import app.reuniones.claves.PruebaDeClave
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
@@ -85,7 +89,20 @@ fun AjustesScreen(
     onVolver: () -> Unit,
     onCambio: () -> Unit,
     probador: ProbadorDeClaves = remember { ProbadorDeClaves() },
+    consultaDeSaldo: ConsultaDeSaldo = remember {
+        ConsultaDeSaldo(LectorDeSaldoElevenLabs(clave = { ajustes.clave(Proveedor.ELEVENLABS) }))
+    },
 ) {
+    // El Saldo se pide al abrir Ajustes y cada vez que cambia una clave. Sin clave de ElevenLabs no hay bloque.
+    var cambios by remember { mutableStateOf(0) }
+    var saldo by remember { mutableStateOf<EstadoDeSaldo?>(null) }
+    LaunchedEffect(cambios) {
+        saldo = if (ajustes.clave(Proveedor.ELEVENLABS) == null) null else {
+            saldo = EstadoDeSaldo.Cargando
+            consultaDeSaldo.consultar()
+        }
+    }
+    val alCambiar = { cambios++; onCambio() }
     val colores = Pizarra.colores
     val snackbar = remember { SnackbarHostState() }
     BackHandler(onBack = onVolver)
@@ -124,7 +141,8 @@ fun AjustesScreen(
                 ajustes = ajustes,
                 probador = probador,
                 snackbar = snackbar,
-                onCambio = onCambio,
+                onCambio = alCambiar,
+                debajo = { saldo?.let { BloqueSaldo(it) } },
             )
             Spacer(Modifier.height(20.dp))
             CampoClave(
@@ -133,7 +151,7 @@ fun AjustesScreen(
                 ajustes = ajustes,
                 probador = probador,
                 snackbar = snackbar,
-                onCambio = onCambio,
+                onCambio = alCambiar,
             )
             Spacer(Modifier.height(32.dp))
             SeccionEstadisticasGlobales(estadisticas)
@@ -252,6 +270,7 @@ private fun CampoClave(
     probador: ProbadorDeClaves,
     snackbar: SnackbarHostState,
     onCambio: () -> Unit,
+    debajo: @Composable () -> Unit = {},
 ) {
     val colores = Pizarra.colores
     val scope = rememberCoroutineScope()
@@ -349,6 +368,7 @@ private fun CampoClave(
             Linea(ok = false, texto = stringResource(if (proveedor == Proveedor.ELEVENLABS) R.string.clave_falta_transcripcion else R.string.clave_falta_resumen), color = colores.pendientes)
         }
     }
+    debajo()
 }
 
 /** Una línea de estado con ícono: tilde si está bien, advertencia (en rojo) si pide atención. */

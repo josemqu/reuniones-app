@@ -36,6 +36,13 @@
     <string name="clave_guardada_aviso">Clave guardada</string>
     <string name="clave_no_se_guardo">No se pudo guardar la clave. Probá de nuevo.</string>
     <string name="clave_probando">Probando la clave…</string>
+    <string name="saldo_rotulo">Saldo</string>
+    <string name="saldo_renueva">Se renueva el %1$s</string>
+    <string name="saldo_de_audio">de audio</string>
+    <string name="saldo_quedan">Quedan %1$s de %2$s créditos</string>
+    <string name="saldo_sin_permiso">La clave no puede leer el Saldo.</string>
+    <string name="saldo_sin_conexion">Sin conexión. No se pudo leer el Saldo.</string>
+    <string name="saldo_no_disponible">No se pudo leer el Saldo.</string>
     <string name="clave_funciona">La clave funciona</string>
     <string name="clave_no_es_valida">La clave no es válida</string>
     <string name="clave_sin_conexion">Sin conexión</string>
