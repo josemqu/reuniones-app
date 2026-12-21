@@ -102,7 +102,7 @@ class Reuniones(
         reunion
     }
 
-    /** Termina la Grabación en curso. La Reunión queda esperando su procesamiento. */
+    /** Termina la Grabación en curso. La Reunión queda Sin transcribir y se pregunta si transcribirla. */
     suspend fun terminar(): Unit = mutex.withLock {
         val actual = enCurso.value ?: return
         val duracion = tiempoGrabado()
@@ -119,12 +119,11 @@ class Reuniones(
         _pausadaPorLlamada.value = false
         val terminada = actual.copy(
             duracion = duracion,
-            estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+            estado = EstadoReunion.SIN_TRANSCRIBIR,
             rutaGrabacion = ruta,
         )
         repositorio.guardar(terminada)
-        // Una Grabación corta espera a que el usuario diga si la conserva: no se manda a nadie antes.
-        if (terminada.duracion < DURACION_MINIMA) _porConfirmarDescarte.value = terminada else cola.programar(terminada.id)
+        preguntar(terminada)
     }
 
     /** Pausa la Grabación en curso. El tiempo en pausa no cuenta en la duración. */
@@ -176,7 +175,7 @@ class Reuniones(
         _enCurso.value = grabando
     }
 
-    /** Borra una Grabación corta que el usuario no quiere. */
+    /** Borra una Grabación corta que el usuario no quiere. Cierra la pregunta. */
     suspend fun descartar(id: Long) = borrar(id)
 
     /** Borra la Reunión entera: sus datos y todos sus archivos. La que se está grabando no se borra. */
@@ -201,7 +200,7 @@ class Reuniones(
     }
 
     /**
-     * Crea una Reunión con un audio que ya estaba en el teléfono y la manda a procesar, como una grabada.
+     * Crea una Reunión con un audio que ya estaba en el teléfono. Queda Sin transcribir y se pregunta si transcribirla.
      * El título es el nombre del archivo sin la extensión; la fecha, la del archivo (o la de ahora).
      * @throws java.io.IOException si el audio no se puede leer o copiar. Entonces no queda nada.
      */
@@ -211,7 +210,7 @@ class Reuniones(
             titulo = audio.nombre.substringBeforeLast('.').trim().ifEmpty { null },
             inicio = audio.fecha ?: reloj.ahora(),
             duracion = Duration.ZERO,
-            estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+            estado = EstadoReunion.SIN_TRANSCRIBIR,
             cargada = true,
         )
         val bytes = audio.bytes
@@ -230,15 +229,24 @@ class Reuniones(
         }
         val reunion = nueva.copy(id = id, rutaGrabacion = grabacion.ruta, duracion = grabacion.duracion)
         mutex.withLock { repositorio.guardar(reunion) }
-        cola.programar(id)
+        preguntar(reunion)
         return reunion
     }
 
-    /** El usuario quiere quedarse con una Grabación corta. */
-    fun conservar(id: Long) {
+    /**
+     * El usuario pide transcribir una Reunión Sin transcribir: va a la cola. Es el único camino
+     * por el que una Reunión nueva se manda a un servicio. En cualquier otro estado no hace nada.
+     */
+    suspend fun transcribir(id: Long): Unit = mutex.withLock {
         olvidarPregunta(id)
+        val reunion = repositorio.buscar(id) ?: return
+        if (reunion.estado != EstadoReunion.SIN_TRANSCRIBIR) return
+        repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO))
         cola.programar(id)
     }
+
+    /** «Ahora no»: cierra la pregunta. La Reunión queda Sin transcribir, con su Grabación. */
+    fun dejarSinTranscribir(id: Long) = olvidarPregunta(id)
 
     /** Cambia el título de la Reunión. Un título en blanco la deja sin título. */
     suspend fun cambiarTitulo(id: Long, titulo: String) {
@@ -627,28 +635,37 @@ class Reuniones(
         ),
     )
 
-    private fun olvidarPregunta(id: Long) {
-        _porConfirmarDescarte.update { if (it?.id == id) null else it }
+    private fun preguntar(reunion: Reunion) {
+        _porConfirmarTranscripcion.value = PreguntaDeTranscripcion(
+            reunion = reunion,
+            dolares = Precios.dolaresDeTranscribir(reunion.duracion),
+            sePuedeDescartar = reunion.duracion < DURACION_MINIMA,
+        )
     }
 
-    private val _porConfirmarDescarte = MutableStateFlow<Reunion?>(null)
+    private fun olvidarPregunta(id: Long) {
+        _porConfirmarTranscripcion.update { if (it?.reunion?.id == id) null else it }
+    }
 
-    /** Una Reunión que se grabó tan poco que hay que preguntar si se descarta. */
-    val porConfirmarDescarte: StateFlow<Reunion?> = _porConfirmarDescarte.asStateFlow()
+    private val _porConfirmarTranscripcion = MutableStateFlow<PreguntaDeTranscripcion?>(null)
+
+    /**
+     * La Reunión recién grabada o cargada por la que hay que preguntar si se transcribe.
+     * Vive en memoria: si la app se cierra sin respuesta, la Reunión queda Sin transcribir.
+     */
+    val porConfirmarTranscripcion: StateFlow<PreguntaDeTranscripcion?> = _porConfirmarTranscripcion.asStateFlow()
 
     /**
      * Para llamar al abrir la app. Una Reunión que quedó grabando o en pausa sin Grabación
      * en curso se cortó de golpe (sin batería, o Android cerró la app): se cierra con lo que
-     * quedó en disco y se manda a procesar. Si no quedó audio, se descarta.
+     * quedó en disco y queda Sin transcribir, sin preguntar: nadie vio el cierre. Si no quedó audio, se descarta.
      *
-     * Una Grabación corta recuperada se procesa sin preguntar: nadie vio el cierre.
-     * También se manda a procesar lo que esperaba procesamiento sin estar en la cola,
-     * como una Grabación corta cuya pregunta de descarte quedó sin contestar al cerrar la app.
+     * Lo que ya tenía permiso (esperaba o estaba procesándose) vuelve a la cola.
+     * Lo que quedó Sin transcribir no se toca: la app nunca transcribe sin que el usuario lo pida.
      */
     suspend fun recuperarInterrumpidas(): Unit = mutex.withLock {
-        val enEstaApp = setOfNotNull(enCurso.value?.id, porConfirmarDescarte.value?.id)
         for (reunion in repositorio.observarTodas().first()) {
-            if (reunion.id in enEstaApp) continue
+            if (reunion.id == enCurso.value?.id) continue
             when (reunion.estado) {
                 EstadoReunion.GRABANDO, EstadoReunion.PAUSADA -> rescatar(reunion)
                 in PROCESABLES -> cola.programar(reunion.id)
@@ -659,7 +676,7 @@ class Reuniones(
 
     /**
      * Cierra una Reunión cuya Grabación se cortó sin terminar bien, con el audio sano que quedó
-     * en disco, y la manda a procesar. Si no quedó audio, la borra.
+     * en disco. Queda Sin transcribir. Si no quedó audio, la borra.
      */
     private suspend fun rescatar(reunion: Reunion) {
         val grabada = grabador.recuperar(reunion.id)
@@ -670,11 +687,10 @@ class Reuniones(
         repositorio.guardar(
             reunion.copy(
                 duracion = grabada.duracion,
-                estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+                estado = EstadoReunion.SIN_TRANSCRIBIR,
                 rutaGrabacion = grabada.ruta,
             ),
         )
-        cola.programar(reunion.id)
     }
 
     /** La Grabación en curso ya lleva [AVISO_GRABACION_LARGA]: hay que avisar que sigue grabando. */

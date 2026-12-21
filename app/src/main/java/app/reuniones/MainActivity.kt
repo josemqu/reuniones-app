@@ -40,7 +40,7 @@ import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.EstadisticasGlobales
 import app.reuniones.reuniones.Reuniones
-import app.reuniones.ui.DescartarDialog
+import app.reuniones.ui.TranscribirDialog
 import app.reuniones.ui.ajustes.AjustesScreen
 import app.reuniones.ui.permisos.AntesDeGrabarScreen
 import app.reuniones.reuniones.AccionDePermiso
@@ -161,7 +161,7 @@ private fun AppReuniones(
     val tareasAbiertas by remember { reuniones.tareasAbiertas() }.collectAsState(initial = emptyList())
     val avisosDeSaldo by remember { reuniones.avisosDeSaldo() }.collectAsState(initial = emptyList())
     val enCurso by reuniones.enCurso.collectAsState()
-    val porConfirmar by reuniones.porConfirmarDescarte.collectAsState()
+    val porConfirmar by reuniones.porConfirmarTranscripcion.collectAsState()
     val pausadaPorLlamada by reuniones.pausadaPorLlamada.collectAsState()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -326,6 +326,7 @@ private fun AppReuniones(
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
+                    onTranscribir = { scope.launch { reuniones.transcribir(it.id) } },
                     avisoDeRehacer = avisoDeRehacer,
                     onRehacerResumen = { scope.launch { reuniones.rehacerResumen(it.id) } },
                     onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
@@ -380,13 +381,16 @@ private fun AppReuniones(
         )
     }
 
-    porConfirmar?.let { corta ->
-        DescartarDialog(
+    porConfirmar?.let { pregunta ->
+        val id = pregunta.reunion.id
+        TranscribirDialog(
+            pregunta = pregunta,
+            onTranscribir = { scope.launch { reuniones.transcribir(id) } },
+            onAhoraNo = { reuniones.dejarSinTranscribir(id) },
             onDescartar = {
-                if (abierta == corta.id) abierta = NINGUNA
-                scope.launch { reuniones.descartar(corta.id) }
+                if (abierta == id) abierta = NINGUNA
+                scope.launch { reuniones.descartar(id) }
             },
-            onConservar = { reuniones.conservar(corta.id) },
         )
     }
 }

@@ -50,27 +50,38 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.AvisoDeRehacer
+import app.reuniones.reuniones.PreguntaDeTranscripcion
 import app.reuniones.ui.theme.Pizarra
 
-/** Pregunta si se descarta una Grabación de menos de 30 segundos. */
+/**
+ * Pregunta si se transcribe una Reunión recién grabada o cargada. Cerrarlo sin elegir es «Ahora no».
+ * Una Grabación de menos de 30 segundos también se puede descartar.
+ */
 @Composable
-fun DescartarDialog(onDescartar: () -> Unit, onConservar: () -> Unit) {
+fun TranscribirDialog(pregunta: PreguntaDeTranscripcion, onTranscribir: () -> Unit, onAhoraNo: () -> Unit, onDescartar: () -> Unit) {
     val colores = Pizarra.colores
+    val texto = listOfNotNull(
+        stringResource(R.string.transcribir_texto, formatoDuracion(pregunta.reunion.duracion), formatoDolares(pregunta.dolares)),
+        if (pregunta.sePuedeDescartar) stringResource(R.string.transcribir_texto_corta) else null,
+    ).joinToString("\n\n")
     AlertDialog(
-        onDismissRequest = onConservar,
+        onDismissRequest = onAhoraNo,
         containerColor = colores.fondo,
         shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(stringResource(R.string.descartar_titulo), style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Text(stringResource(R.string.descartar_texto), style = MaterialTheme.typography.bodyLarge, color = colores.tinta2)
-        },
+        title = { Text(stringResource(R.string.transcribir_titulo), style = MaterialTheme.typography.headlineSmall) },
+        text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
         confirmButton = {
-            TextButton(onClick = onDescartar) {
-                Text(stringResource(R.string.descartar), style = MaterialTheme.typography.labelLarge, color = colores.pendientes)
-            }
+            TextButton(onClick = onTranscribir) { Text(stringResource(R.string.transcribir), style = MaterialTheme.typography.labelLarge) }
         },
         dismissButton = {
-            TextButton(onClick = onConservar) { Text(stringResource(R.string.conservar), style = MaterialTheme.typography.labelLarge) }
+            Row {
+                if (pregunta.sePuedeDescartar) {
+                    TextButton(onClick = onDescartar) {
+                        Text(stringResource(R.string.descartar), style = MaterialTheme.typography.labelLarge, color = colores.pendientes)
+                    }
+                }
+                TextButton(onClick = onAhoraNo) { Text(stringResource(R.string.ahora_no), style = MaterialTheme.typography.labelLarge) }
+            }
         },
     )
 }

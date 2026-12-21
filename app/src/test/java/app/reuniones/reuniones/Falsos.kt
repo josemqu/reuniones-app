@@ -3,6 +3,16 @@ package app.reuniones.reuniones
 import java.time.Duration
 import java.time.Instant
 
+/** Termina la Grabación y contesta «Transcribir» a la pregunta, como el usuario que quiere procesarla ya. */
+suspend fun Reuniones.terminarYTranscribir() {
+    terminar()
+    porConfirmarTranscripcion.value?.let { transcribir(it.reunion.id) }
+}
+
+/** Carga un audio y contesta «Transcribir» a la pregunta. */
+suspend fun Reuniones.cargarYTranscribir(audio: AudioACargar): Reunion =
+    cargar(audio).also { transcribir(it.id) }
+
 /** Reloj que avanza solo cuando el test lo pide. */
 class RelojFalso(private var instante: Instant) : Reloj {
     private var transcurrido = Duration.ZERO

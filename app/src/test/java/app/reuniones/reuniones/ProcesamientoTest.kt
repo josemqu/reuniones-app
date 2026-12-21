@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Lo que pasa con una Reunión después de terminar la Grabación: Transcripción, errores y reintentos. */
+/** Lo que pasa con una Reunión después de que el usuario pide transcribirla: Transcripción, errores y reintentos. */
 class ProcesamientoTest {
 
     private val reloj = RelojFalso(Instant.parse("2026-12-18T10:05:00Z"))
@@ -22,37 +22,11 @@ class ProcesamientoTest {
         val reunion = reuniones.iniciar()
         reloj.avanzar(duracion)
         reuniones.terminar()
+        reuniones.transcribir(reunion.id)
         return reunion
     }
 
     private suspend fun estado(id: Long) = reuniones.reunion(id).first()?.estado
-
-    @Test
-    fun alTerminarLaGrabacionSeMandaAProcesar() = runTest {
-        val reunion = grabada()
-
-        assertEquals(listOf(reunion.id), cola.programadas)
-        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, estado(reunion.id))
-    }
-
-    @Test
-    fun unaGrabacionCortaNoSeProcesaHastaQueSeConserva() = runTest {
-        val corta = grabada(Duration.ofSeconds(10))
-        assertTrue(cola.programadas.isEmpty())
-
-        reuniones.conservar(corta.id)
-
-        assertEquals(listOf(corta.id), cola.programadas)
-    }
-
-    @Test
-    fun unaGrabacionCortaDescartadaNoSeProcesa() = runTest {
-        val corta = grabada(Duration.ofSeconds(10))
-
-        reuniones.descartar(corta.id)
-
-        assertTrue(cola.programadas.isEmpty())
-    }
 
     @Test
     fun procesarTranscribeLaGrabacionYDejaLaReunionLista() = runTest {

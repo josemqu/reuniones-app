@@ -21,7 +21,7 @@ class ReintentosTest {
     private suspend fun grabada(): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         return reunion
     }
 

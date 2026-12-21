@@ -19,7 +19,7 @@ class TareasTest {
         resumidor.resumen = resumidor.resumen.copy(tareas = tareas.toList())
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         reuniones.procesar(reunion.id)
         return reuniones.reunion(reunion.id).first()!!
     }

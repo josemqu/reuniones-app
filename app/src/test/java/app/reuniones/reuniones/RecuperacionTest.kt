@@ -40,7 +40,7 @@ class RecuperacionTest {
     private suspend fun reunion(id: Long) = despues.reunion(id).first()
 
     @Test
-    fun unaReunionCortadaDeGolpeQuedaConLoGrabadoYSeMandaAProcesar() = runTest {
+    fun unaReunionCortadaDeGolpeQuedaConLoGrabadoSinTranscribir() = runTest {
         val cortada = cortadaDeGolpe(Duration.ofMinutes(12))
         // El último pedazo quedó a medio escribir: en disco quedan 10 de los 12 minutos.
         grabador.enDisco[cortada.id] = Duration.ofMinutes(10)
@@ -48,10 +48,12 @@ class RecuperacionTest {
         despues.recuperarInterrumpidas()
 
         val recuperada = reunion(cortada.id)!!
-        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, recuperada.estado)
+        assertEquals(EstadoReunion.SIN_TRANSCRIBIR, recuperada.estado)
         assertEquals(Duration.ofMinutes(10), recuperada.duracion)
         assertEquals("grabaciones/${cortada.id}/grabacion.m4a", recuperada.rutaGrabacion)
-        assertEquals(listOf(cortada.id), cola.programadas)
+        // Nadie dio permiso: no se transcribe sola, y tampoco hay pregunta.
+        assertTrue(cola.programadas.isEmpty())
+        assertNull(despues.porConfirmarTranscripcion.value)
     }
 
     @Test
@@ -61,16 +63,17 @@ class RecuperacionTest {
 
         despues.recuperarInterrumpidas()
 
-        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion(cortada.id)?.estado)
-        assertEquals(listOf(cortada.id), cola.programadas)
+        assertEquals(EstadoReunion.SIN_TRANSCRIBIR, reunion(cortada.id)?.estado)
+        assertTrue(cola.programadas.isEmpty())
     }
 
     @Test
-    fun laReunionRecuperadaSeTranscribeConLosPedazosUnidos() = runTest {
+    fun laReunionRecuperadaSeTranscribeConLosPedazosUnidosCuandoElUsuarioLoPide() = runTest {
         val cortada = cortadaDeGolpe(Duration.ofMinutes(12))
         grabador.enDisco[cortada.id] = Duration.ofMinutes(10)
         despues.recuperarInterrumpidas()
 
+        despues.transcribir(cortada.id)
         despues.procesar(cortada.id)
 
         val ruta = "grabaciones/${cortada.id}/grabacion.m4a"
@@ -91,42 +94,45 @@ class RecuperacionTest {
     }
 
     @Test
-    fun unaReunionCortaRecuperadaSeProcesaSinPreguntar() = runTest {
-        // Nadie estaba mirando cuando se cortó: se conserva y se procesa, sin pregunta de descarte.
-        val cortada = cortadaDeGolpe(Duration.ofSeconds(25))
-        grabador.enDisco[cortada.id] = Duration.ofSeconds(20)
-
-        despues.recuperarInterrumpidas()
-
-        assertEquals(listOf(cortada.id), cola.programadas)
-        assertNull(despues.porConfirmarDescarte.value)
-    }
-
-    @Test
-    fun unaReunionCortaConLaPreguntaAbiertaAlCerrarSeProcesaAlVolver() = runTest {
-        val corta = antes.iniciar()
-        reloj.avanzar(Duration.ofSeconds(10))
+    fun unaReunionConLaPreguntaAbiertaAlCerrarQuedaSinTranscribir() = runTest {
+        val grabada = antes.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
         antes.terminar()
-        assertEquals(corta.id, antes.porConfirmarDescarte.value?.id)
+        assertEquals(grabada.id, antes.porConfirmarTranscripcion.value?.reunion?.id)
         // La app se cierra con la pregunta abierta, sin que el usuario conteste.
 
         despues.recuperarInterrumpidas()
 
-        assertEquals(listOf(corta.id), cola.programadas)
-        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion(corta.id)?.estado)
+        assertTrue(cola.programadas.isEmpty())
+        assertEquals(EstadoReunion.SIN_TRANSCRIBIR, reunion(grabada.id)?.estado)
+    }
+
+    @Test
+    fun unaReunionQueYaTeniaPermisoVuelveALaColaAlAbrirLaApp() = runTest {
+        val pedida = antes.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        antes.terminar()
+        antes.transcribir(pedida.id)
+        cola.programadas.clear()
+        // La app se cierra antes de procesarla.
+
+        despues.recuperarInterrumpidas()
+
+        assertEquals(listOf(pedida.id), cola.programadas)
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion(pedida.id)?.estado)
     }
 
     @Test
     fun laPreguntaAbiertaEnLaMismaAppNoSeContestaSola() = runTest {
         // Por ejemplo, la pantalla se recrea al girar el teléfono: la pregunta sigue en pie.
-        val corta = despues.iniciar()
+        val grabada = despues.iniciar()
         reloj.avanzar(Duration.ofSeconds(10))
         despues.terminar()
 
         despues.recuperarInterrumpidas()
 
         assertTrue(cola.programadas.isEmpty())
-        assertEquals(corta.id, despues.porConfirmarDescarte.value?.id)
+        assertEquals(grabada.id, despues.porConfirmarTranscripcion.value?.reunion?.id)
     }
 
     @Test

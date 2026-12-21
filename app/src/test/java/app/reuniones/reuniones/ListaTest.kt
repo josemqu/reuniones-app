@@ -26,7 +26,7 @@ class ListaTest {
     private suspend fun procesada(titulo: String? = null): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         reuniones.procesar(reunion.id)
         titulo?.let { reuniones.cambiarTitulo(reunion.id, it) }
         return reuniones.reunion(reunion.id).first()!!

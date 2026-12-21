@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Cargar un audio que ya estaba en el teléfono y procesarlo como una Reunión grabada. */
+/** Cargar un audio que ya estaba en el teléfono. Se procesa como una Reunión grabada cuando el usuario lo pide. */
 class CargarTest {
 
     private val reloj = RelojFalso(Instant.parse("2026-12-18T10:05:00Z"))
@@ -19,7 +19,7 @@ class CargarTest {
     private val reuniones = Reuniones(RepositorioEnMemoria(), grabador, reloj, transcriptor, resumidor, cola)
 
     @Test
-    fun cargarCreaUnaReunionConElNombreYLaFechaDelArchivoYLaMandaAProcesar() = runTest {
+    fun cargarCreaUnaReunionConElNombreYLaFechaDelArchivoSinTranscribir() = runTest {
         val audio = AudioFalso("Obra calle Paz.mp3", fecha = Instant.parse("2026-12-10T15:30:00Z"), duracion = Duration.ofMinutes(42))
 
         val reunion = reuniones.cargar(audio)
@@ -28,14 +28,14 @@ class CargarTest {
         assertEquals("Obra calle Paz", guardada.titulo)
         assertEquals(Instant.parse("2026-12-10T15:30:00Z"), guardada.inicio)
         assertEquals(Duration.ofMinutes(42), guardada.duracion)
-        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, guardada.estado)
+        assertEquals(EstadoReunion.SIN_TRANSCRIBIR, guardada.estado)
         assertEquals(true, guardada.cargada)
-        assertEquals(listOf(reunion.id), cola.programadas)
+        assertEquals(emptyList<Long>(), cola.programadas)
     }
 
     @Test
     fun unaReunionCargadaSeProcesaSinUnirPedazos() = runTest {
-        val reunion = reuniones.cargar(AudioFalso("reunion.m4a"))
+        val reunion = reuniones.cargarYTranscribir(AudioFalso("reunion.m4a"))
 
         reuniones.procesar(reunion.id)
 

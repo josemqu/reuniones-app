@@ -29,7 +29,7 @@ class RehacerResumenTest {
         resumidor.resumen = resumidor.resumen.copy(titulo = "Título de Claude", tareas = viejas)
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         reuniones.procesar(reunion.id)
         // Lo próximo que devuelva Claude es el Resumen nuevo.
         resumidor.resumen = resumidor.resumen.copy(titulo = "Otro título de Claude", tareas = nuevas)
@@ -90,7 +90,7 @@ class RehacerResumenTest {
         resumidor.falla = TipoFallo.RECHAZADO
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         reuniones.procesar(reunion.id)
         assertEquals(EstadoReunion.CON_ERROR, reunion(reunion.id).estado)
         assertNull(resumen(reunion.id))
@@ -121,7 +121,7 @@ class RehacerResumenTest {
     fun noSeOfreceSinTranscripcionNiSinResumen() = runTest {
         val sinProcesar = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         assertNull(reuniones.avisoDeRehacer(sinProcesar.id))
 
         reuniones.rehacerResumen(sinProcesar.id)

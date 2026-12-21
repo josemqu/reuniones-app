@@ -18,7 +18,7 @@ class EstadisticasGlobalesTest {
     private suspend fun procesada(segundosAudio: Double?, tokensEntrada: Long?, tokensSalida: Long?): Reunion {
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(30))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         transcriptor.segundosAudio = segundosAudio
         resumidor.tokensEntrada = tokensEntrada
         resumidor.tokensSalida = tokensSalida
@@ -59,7 +59,7 @@ class EstadisticasGlobalesTest {
         val reuniones = Reuniones(RepositorioEnMemoria(listOf(vieja)), GrabadorFalso(), reloj, transcriptor, resumidor, ColaFalsa())
         val nueva = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(30))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         transcriptor.segundosAudio = 1800.0
         resumidor.tokensEntrada = null
         resumidor.tokensSalida = null

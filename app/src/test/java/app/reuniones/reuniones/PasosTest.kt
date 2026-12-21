@@ -114,7 +114,7 @@ class PasosTest {
         val reuniones = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, transcriptor, ResumidorFalso(), cola)
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         reuniones.procesar(reunion.id)
         assertEquals(EstadoReunion.CON_ERROR, reuniones.reunion(reunion.id).first()?.estado)
         val reprogramadasAntes = cola.reprogramadas.size
@@ -134,7 +134,7 @@ class PasosTest {
         val reuniones = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, transcriptor, ResumidorFalso(), cola)
         val reunion = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
-        reuniones.terminar()
+        reuniones.terminarYTranscribir()
         reuniones.procesar(reunion.id)
 
         reuniones.reintentarSiFaltabaLaClave(reunion.id)

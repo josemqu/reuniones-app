@@ -56,32 +56,10 @@ class ReunionesTest {
 
         val reunion = reuniones.lista().first().single()
         assertEquals(iniciada.id, reunion.id)
-        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion.estado)
+        assertEquals(EstadoReunion.SIN_TRANSCRIBIR, reunion.estado)
         assertEquals(Duration.ofMinutes(47).plusSeconds(12), reunion.duracion)
         assertEquals("grabaciones/${iniciada.id}/grabacion.m4a", reunion.rutaGrabacion)
         assertEquals(null, grabador.grabandoReunion)
-    }
-
-    @Test
-    fun unaGrabacionDeMenosDe30SegundosPreguntaSiSeDescarta() = runTest {
-        val reuniones = reuniones()
-        val iniciada = reuniones.iniciar()
-        reloj.avanzar(Duration.ofSeconds(29))
-
-        reuniones.terminar()
-
-        assertEquals(iniciada.id, reuniones.porConfirmarDescarte.value?.id)
-    }
-
-    @Test
-    fun unaGrabacionDe30SegundosOMasNoPregunta() = runTest {
-        val reuniones = reuniones()
-        reuniones.iniciar()
-        reloj.avanzar(Duration.ofSeconds(30))
-
-        reuniones.terminar()
-
-        assertEquals(null, reuniones.porConfirmarDescarte.value)
     }
 
     @Test
@@ -95,21 +73,6 @@ class ReunionesTest {
 
         assertTrue(reuniones.lista().first().isEmpty())
         assertEquals(listOf(iniciada.id), grabador.carpetasBorradas)
-        assertEquals(null, reuniones.porConfirmarDescarte.value)
-    }
-
-    @Test
-    fun conservarUnaGrabacionCortaLaDejaEnLaLista() = runTest {
-        val reuniones = reuniones()
-        val iniciada = reuniones.iniciar()
-        reloj.avanzar(Duration.ofSeconds(10))
-        reuniones.terminar()
-
-        reuniones.conservar(iniciada.id)
-
-        assertEquals(listOf(iniciada.id), reuniones.lista().first().map { it.id })
-        assertTrue(grabador.carpetasBorradas.isEmpty())
-        assertEquals(null, reuniones.porConfirmarDescarte.value)
     }
 
     @Test
@@ -163,7 +126,7 @@ class ReunionesTest {
     }
 
     @Test
-    fun siElMicrofonoFallaAlTerminarSeProcesaLoQueQuedoEnDisco() = runTest {
+    fun siElMicrofonoFallaAlTerminarQuedaLoQueQuedoEnDiscoSinTranscribir() = runTest {
         val reuniones = reuniones()
         val iniciada = reuniones.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
@@ -174,9 +137,9 @@ class ReunionesTest {
 
         assertEquals(null, reuniones.enCurso.value)
         val terminada = reuniones.reunion(iniciada.id).first()
-        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, terminada?.estado)
+        assertEquals(EstadoReunion.SIN_TRANSCRIBIR, terminada?.estado)
         assertEquals(Duration.ofMinutes(9), terminada?.duracion)
-        assertEquals(listOf(iniciada.id), cola.programadas)
+        assertTrue(cola.programadas.isEmpty())
     }
 
     @Test
@@ -238,7 +201,7 @@ class ReunionesTest {
         reuniones.terminar()
 
         val reunion = reuniones.reunion(iniciada.id).first()
-        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion?.estado)
+        assertEquals(EstadoReunion.SIN_TRANSCRIBIR, reunion?.estado)
         assertEquals(Duration.ofMinutes(10), reunion?.duracion)
     }
 
