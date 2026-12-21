@@ -20,9 +20,9 @@ fun Resumen.conNombres(nombres: Map<Int, String>): Resumen {
     return copy(
         titulo = titulo.n(),
         temas = temas.map { it.n() },
-        decisiones = decisiones.map { it.n() },
+        decisiones = decisiones.map { it.copy(texto = it.texto.n()) },
         tareas = tareas.map { it.copy(descripcion = it.descripcion.n(), responsable = it.responsable?.n(), fecha = it.fecha?.n()) },
-        pendientes = pendientes.map { it.n() },
+        pendientes = pendientes.map { it.copy(texto = it.texto.n()) },
     )
 }
 

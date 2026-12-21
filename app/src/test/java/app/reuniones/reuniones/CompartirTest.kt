@@ -33,9 +33,9 @@ class CompartirTest {
         val resumen = Resumen(
             titulo = "Obra con Hablante 1",
             temas = listOf("Lo que propuso Hablante 2"),
-            decisiones = listOf("Hablante 1 contrata al plomero"),
+            decisiones = listOf(Punto("Hablante 1 contrata al plomero")),
             tareas = listOf(Tarea("Pedir presupuesto", "Hablante 2", "el viernes"), Tarea("Comprar membrana", null, null)),
-            pendientes = listOf("¿Quién paga la membrana?"),
+            pendientes = listOf(Punto("¿Quién paga la membrana?")),
         )
 
         val texto = textoParaCompartir(reunion("Obra de Hablante 1"), resumen, textos, mapOf(1 to "Carlos", 2 to "Ana"), zona)

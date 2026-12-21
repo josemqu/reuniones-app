@@ -108,9 +108,9 @@ class NombresTest {
         val resumen = Resumen(
             titulo = "Hablante 1 presenta la obra",
             temas = listOf("Lo que propuso Hablante 2"),
-            decisiones = listOf("Hablante 1 contrata al plomero"),
+            decisiones = listOf(Punto("Hablante 1 contrata al plomero")),
             tareas = listOf(Tarea("Pedir presupuesto", "Hablante 2", "el viernes"), Tarea("Comprar membrana", null, null)),
-            pendientes = listOf("¿Hablante 12 viene el lunes?"),
+            pendientes = listOf(Punto("¿Hablante 12 viene el lunes?")),
         )
 
         val conNombres = resumen.conNombres(mapOf(1 to "Carlos", 2 to "Ana"))
@@ -119,9 +119,9 @@ class NombresTest {
             Resumen(
                 titulo = "Carlos presenta la obra",
                 temas = listOf("Lo que propuso Ana"),
-                decisiones = listOf("Carlos contrata al plomero"),
+                decisiones = listOf(Punto("Carlos contrata al plomero")),
                 tareas = listOf(Tarea("Pedir presupuesto", "Ana", "el viernes"), Tarea("Comprar membrana", null, null)),
-                pendientes = listOf("¿Hablante 12 viene el lunes?"),
+                pendientes = listOf(Punto("¿Hablante 12 viene el lunes?")),
             ),
             conNombres,
         )

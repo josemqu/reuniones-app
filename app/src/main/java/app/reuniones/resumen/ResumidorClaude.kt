@@ -2,9 +2,12 @@ package app.reuniones.resumen
 
 import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.FalloDeServicio
+import app.reuniones.reuniones.Mencion
+import app.reuniones.reuniones.Punto
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Resumida
 import app.reuniones.reuniones.Resumidor
+import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -93,9 +96,9 @@ class ResumidorClaude(
             resumen = Resumen(
                 titulo = resumen["titulo"]!!.jsonPrimitive.content,
                 temas = textos(resumen["temas"]),
-                decisiones = textos(resumen["decisiones"]),
-                tareas = tareasDesdeJson(resumen["tareas"]),
-                pendientes = textos(resumen["pendientes"]),
+                decisiones = puntos(resumen["decisiones"]),
+                tareas = tareas(resumen["tareas"]),
+                pendientes = puntos(resumen["pendientes"]),
             ),
             tokensEntrada = uso?.tokensEntrada,
             tokensSalida = uso?.tokensSalida,
@@ -124,6 +127,22 @@ class ResumidorClaude(
 
     private fun textos(lista: JsonElement?): List<String> =
         (lista as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+
+    /** Las Tareas, con la hora de su línea de la Transcripción como Mención. */
+    private fun tareas(lista: JsonElement?): List<Tarea> =
+        tareasDesdeJson(lista).zip((lista as? JsonArray).orEmpty()).map { (tarea, json) ->
+            tarea.copy(mencion = Mencion.desdeHora((json.jsonObject["mencion"] as? JsonPrimitive)?.contentOrNull))
+        }
+
+    /** Decisiones o Pendientes: objetos con texto y la hora de su línea de la Transcripción. */
+    private fun puntos(lista: JsonElement?): List<Punto> =
+        (lista as? JsonArray).orEmpty().map {
+            val punto = it.jsonObject
+            Punto(
+                texto = punto["texto"]!!.jsonPrimitive.content,
+                mencion = Mencion.desdeHora((punto["mencion"] as? JsonPrimitive)?.contentOrNull),
+            )
+        }
 
     private companion object {
         const val SERVICIO = "Anthropic"

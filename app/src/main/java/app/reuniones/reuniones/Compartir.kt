@@ -40,9 +40,9 @@ fun textoParaCompartir(
     }
     val partes = listOf(
         parte(textos.temas, r.temas, textos),
-        parte(textos.decisiones, r.decisiones, textos),
+        parte(textos.decisiones, r.decisiones.map { it.texto }, textos),
         parte(textos.tareas, tareas, textos),
-        parte(textos.pendientes, r.pendientes, textos),
+        parte(textos.pendientes, r.pendientes.map { it.texto }, textos),
     )
     return (listOf("$titulo\n$fecha") + partes).joinToString("\n\n")
 }

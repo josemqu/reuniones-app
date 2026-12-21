@@ -559,7 +559,7 @@ private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>, onMar
             resumen.temas.forEach { Punto(it) }
         }
         Parte(stringResource(R.string.resumen_decisiones), colores.decisiones, resumen.decisiones.size) {
-            resumen.decisiones.forEach { Punto(it) }
+            resumen.decisiones.forEach { Punto(it.texto) }
         }
         Parte(stringResource(R.string.resumen_tareas), colores.tareas, resumen.tareas.size) {
             // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
@@ -568,7 +568,7 @@ private fun PartesDelResumen(guardado: Resumen, nombres: Map<Int, String>, onMar
             }
         }
         Parte(stringResource(R.string.resumen_pendientes), colores.pendientes, resumen.pendientes.size) {
-            resumen.pendientes.forEach { Punto(it) }
+            resumen.pendientes.forEach { Punto(it.texto) }
         }
     }
 }

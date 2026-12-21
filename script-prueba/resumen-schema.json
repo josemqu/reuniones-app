@@ -14,7 +14,24 @@
     "decisiones": {
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string"
+          },
+          "mencion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "La hora de la línea de la Transcripción donde se dijo, tal cual está entre corchetes (por ejemplo \"[0:12:05]\"). null si no se encuentra."
+          }
+        },
+        "required": [
+          "texto",
+          "mencion"
+        ],
+        "additionalProperties": false
       }
     },
     "tareas": {
@@ -36,12 +53,20 @@
               "string",
               "null"
             ]
+          },
+          "mencion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "La hora de la línea de la Transcripción donde se dijo, tal cual está entre corchetes (por ejemplo \"[0:12:05]\"). null si no se encuentra."
           }
         },
         "required": [
           "descripcion",
           "responsable",
-          "fecha"
+          "fecha",
+          "mencion"
         ],
         "additionalProperties": false
       }
@@ -49,7 +74,24 @@
     "pendientes": {
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string"
+          },
+          "mencion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "La hora de la línea de la Transcripción donde se dijo, tal cual está entre corchetes (por ejemplo \"[0:12:05]\"). null si no se encuentra."
+          }
+        },
+        "required": [
+          "texto",
+          "mencion"
+        ],
+        "additionalProperties": false
       }
     }
   },

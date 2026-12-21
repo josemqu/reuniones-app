@@ -61,9 +61,9 @@ internal fun filaDeLista(
         conNombres?.let {
             add(it.titulo)
             addAll(it.temas)
-            addAll(it.decisiones)
+            addAll(it.decisiones.map { d -> d.texto })
             it.tareas.forEach { t -> add(t.descripcion); t.responsable?.let(::add); t.fecha?.let(::add) }
-            addAll(it.pendientes)
+            addAll(it.pendientes.map { p -> p.texto })
         }
     }.joinToString("\n")
     return FilaDeLista(

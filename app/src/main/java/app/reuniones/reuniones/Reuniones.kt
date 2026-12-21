@@ -504,7 +504,7 @@ class Reuniones(
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
                 val resumida = resumidor.resumir(textoTranscripcion(segmentos))
-                val resumen = resumida.resumen
+                val resumen = resumida.resumen.conMencionesEn(segmentos)
                 mutex.withLock {
                     // Si la borraron mientras se resumía, no queda un Resumen suelto.
                     val actual = repositorio.buscar(reunion.id) ?: return@withLock
