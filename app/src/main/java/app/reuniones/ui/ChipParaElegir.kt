@@ -2,6 +2,11 @@ package app.reuniones.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,16 +40,21 @@ fun ChipParaElegir(
 ) {
     val colores = Pizarra.colores
     val marcado = elegido == true
+    // El área táctil es de 48 dp, pero la onda del toque queda dentro del chip, no en el recuadro de 48.
+    val fuente = remember { MutableInteractionSource() }
+    val forma = RoundedCornerShape(8.dp)
     val toque = if (elegido == null) {
-        Modifier.clickable(role = Role.Button, onClick = onClick)
+        Modifier.clickable(fuente, null, role = Role.Button, onClick = onClick)
     } else {
-        Modifier.selectable(selected = elegido, role = Role.RadioButton, onClick = onClick)
+        Modifier.selectable(selected = elegido, interactionSource = fuente, indication = null, role = Role.RadioButton, onClick = onClick)
     }
     Box(modifier.heightIn(min = 48.dp).then(toque), contentAlignment = Alignment.Center) {
         Row(
             Modifier
                 .height(32.dp)
-                .background(if (marcado) colores.tinta else colores.chip, RoundedCornerShape(8.dp))
+                .clip(forma)
+                .background(if (marcado) colores.tinta else colores.chip)
+                .indication(fuente, ripple())
                 .padding(start = if (adelante != null) 6.dp else 12.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -1,5 +1,7 @@
 package app.reuniones.ui.lista
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,7 +98,7 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
         if (abierta.tarea.responsable != null) {
             ImanDeResponsable(abierta.tarea.responsable, tarea.responsable.orEmpty(), Modifier.padding(end = 10.dp))
         }
-        Column(Modifier.weight(1f).clickable(onClick = onAbrir).padding(vertical = 6.dp)) {
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onAbrir).padding(vertical = 6.dp, horizontal = 4.dp)) {
             TextoConMencion(
                 tarea.descripcion, abierta.tarea.mencion, colores.tareas,
                 abierta.tarea.mencion?.let { mencion ->

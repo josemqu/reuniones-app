@@ -2,6 +2,11 @@ package app.reuniones.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -102,16 +107,19 @@ fun ChipHora(mencion: Mencion, tinta: Color, suena: Boolean, conAudio: Boolean, 
         },
         hora,
     )
+    val fuente = remember { MutableInteractionSource() }
     Box(
         Modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .clickable(role = Role.Button, onClickLabel = accion) { onClick() },
+            .clickable(fuente, null, role = Role.Button, onClickLabel = accion) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier
                 .height(24.dp)
-                .background(if (suena) tinta else colores.chip, RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (suena) tinta else colores.chip)
+                .indication(fuente, ripple())
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
