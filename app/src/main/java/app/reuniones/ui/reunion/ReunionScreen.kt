@@ -174,6 +174,8 @@ fun ReunionScreen(
     onBorrarReunion: () -> Unit = {},
     onMarcarTarea: (indice: Int, tarea: Tarea, hecha: Boolean) -> Unit,
     reproduccion: Reproduccion,
+    mencionInicial: Mencion? = null,
+    onMencionAtendida: () -> Unit = {},
 ) {
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
@@ -226,6 +228,34 @@ fun ReunionScreen(
     // Con filtro, la lista va al último Segmento visible que ya sonó.
     // Sin filtro (una Mención lo quita), los Segmentos empiezan después del aviso y la cabecera.
     val primerSegmentoSinFiltro = if (avisoGrabacionBorrada) 2 else 1
+    // Tocar una Mención: con Grabación, suena desde ahí; sin ella, lleva a su frase en la Transcripción, resaltada.
+    val tocarMencion: (Mencion) -> Unit = { m ->
+        if (reunion.rutaGrabacion != null) {
+            if (m.suenaEn(Duration.ofMillis(posicionMs.toLong()), sonando, transcripcion.orEmpty())) {
+                reproduccion.alternar()
+            } else {
+                reproduccion.sonarDesde(m.inicioAudio.toMillis().toInt())
+            }
+        } else {
+            m.indiceEn(transcripcion.orEmpty())?.let { i ->
+                filtro = null
+                mencionada = i
+                siguiendo = false
+                alcance.launch {
+                    paginas.animateScrollToPage(PESTANA_TRANSCRIPCION)
+                    listaTranscripcion.scrollToItem(primerSegmentoSinFiltro + i)
+                }
+            }
+        }
+    }
+    // Si se abrió desde una Mención, se la atiende apenas la Reunión está lista (Transcripción y, si hay, reproductor).
+    val lista = transcripcion != null && (reunion.rutaGrabacion == null || reproduccion.reproductor != null)
+    LaunchedEffect(mencionInicial, lista) {
+        if (mencionInicial != null && lista) {
+            if (reunion.rutaGrabacion != null) reproduccion.sonarDesde(mencionInicial.inicioAudio.toMillis().toInt()) else tocarMencion(mencionInicial)
+            onMencionAtendida()
+        }
+    }
     val filaSonando = segmentoSonando?.let { s -> visibles.indexOfLast { it.index <= s }.takeIf { it >= 0 } }
     LaunchedEffect(filaSonando, siguiendo, enTranscripcion) {
         if (enTranscripcion && siguiendo && filaSonando != null) listaTranscripcion.animateScrollToItem(primerSegmento + filaSonando)
@@ -381,29 +411,13 @@ fun ReunionScreen(
                     val escucha = if (reunion.rutaGrabacion != null && reproduccion.reproductor != null) {
                         EscuchaDeMenciones(
                             suena = { m -> m.suenaEn(Duration.ofMillis(posicionMs.toLong()), sonando, transcripcion) },
-                            onTocar = { m ->
-                                if (m.suenaEn(Duration.ofMillis(posicionMs.toLong()), sonando, transcripcion)) {
-                                    reproduccion.alternar()
-                                } else {
-                                    reproduccion.sonarDesde(m.inicioAudio.toMillis().toInt())
-                                }
-                            },
+                            onTocar = tocarMencion,
                         )
                     } else if (reunion.rutaGrabacion == null) {
                         // Sin Grabación, la Mención lleva a esa frase en la Transcripción, resaltada.
                         EscuchaDeMenciones(
                             suena = { false },
-                            onTocar = { m ->
-                                m.indiceEn(transcripcion)?.let { i ->
-                                    filtro = null
-                                    mencionada = i
-                                    siguiendo = false
-                                    alcance.launch {
-                                        paginas.animateScrollToPage(PESTANA_TRANSCRIPCION)
-                                        listaTranscripcion.scrollToItem(primerSegmentoSinFiltro + i)
-                                    }
-                                }
-                            },
+                            onTocar = tocarMencion,
                             conAudio = false,
                         )
                     } else null
@@ -664,12 +678,17 @@ private fun Punto(texto: String, mencion: Mencion? = null, tinta: Color = Color.
  */
 @Composable
 private fun ChipMencion(mencion: Mencion, tinta: Color, escucha: EscuchaDeMenciones) {
+    ChipHora(mencion, tinta, escucha.suena(mencion), escucha.conAudio) { escucha.onTocar(mencion) }
+}
+
+/** El chip de una Mención, sin saber de dónde suena: lo usan el Resumen y «Tareas abiertas». [conAudio] es falso sin Grabación. */
+@Composable
+internal fun ChipHora(mencion: Mencion, tinta: Color, suena: Boolean, conAudio: Boolean, onClick: () -> Unit) {
     val colores = Pizarra.colores
-    val suena = escucha.suena(mencion)
     val hora = formatoDuracion(mencion.inicio)
     val accion = stringResource(
         when {
-            !escucha.conAudio -> R.string.mencion_ver_transcripcion
+            !conAudio -> R.string.mencion_ver_transcripcion
             suena -> R.string.pausar
             else -> R.string.mencion_escuchar
         },
@@ -678,7 +697,7 @@ private fun ChipMencion(mencion: Mencion, tinta: Color, escucha: EscuchaDeMencio
     Box(
         Modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .clickable(role = Role.Button, onClickLabel = accion) { escucha.onTocar(mencion) },
+            .clickable(role = Role.Button, onClickLabel = accion) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -691,7 +710,7 @@ private fun ChipMencion(mencion: Mencion, tinta: Color, escucha: EscuchaDeMencio
             Icon(
                 painterResource(
                     when {
-                        !escucha.conAudio -> R.drawable.ic_description
+                        !conAudio -> R.drawable.ic_description
                         suena -> R.drawable.ic_pause
                         else -> R.drawable.ic_play
                     },

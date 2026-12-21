@@ -30,11 +30,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reuniones.R
+import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.TareaAbierta
 import app.reuniones.reuniones.hablanteDeResponsable
 import app.reuniones.ui.Trazo
 import app.reuniones.ui.colorDeHablante
+import app.reuniones.ui.reunion.ChipHora
 import app.reuniones.ui.theme.Pizarra
 
 /** Cuántas Tareas abiertas se ven antes de «Ver las N Tareas». */
@@ -48,6 +50,7 @@ internal fun TareasAbiertasBloque(
     onVerTodas: () -> Unit,
     onMarcar: (TareaAbierta) -> Unit,
     onAbrir: (Reunion) -> Unit,
+    onAbrirMencion: (Reunion, Mencion) -> Unit = { reunion, _ -> onAbrir(reunion) },
 ) {
     val colores = Pizarra.colores
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -62,7 +65,7 @@ internal fun TareasAbiertasBloque(
         val visibles = if (verTodas) tareas else tareas.take(TAREAS_VISIBLES)
         visibles.forEach { abierta ->
             key(abierta.reunion.id, abierta.indice) {
-                FilaTareaAbierta(abierta, onMarcar = { onMarcar(abierta) }, onAbrir = { onAbrir(abierta.reunion) })
+                FilaTareaAbierta(abierta, onMarcar = { onMarcar(abierta) }, onAbrir = { onAbrir(abierta.reunion) }, onAbrirMencion = { onAbrirMencion(abierta.reunion, it) })
             }
         }
         if (tareas.size > TAREAS_VISIBLES) {
@@ -78,7 +81,7 @@ internal fun TareasAbiertasBloque(
 }
 
 @Composable
-private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbrir: () -> Unit) {
+private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbrir: () -> Unit, onAbrirMencion: (Mencion) -> Unit) {
     val colores = Pizarra.colores
     val tarea = abierta.conNombres
     val marcarHecha = stringResource(R.string.tarea_marcar_hecha, tarea.descripcion)
@@ -93,7 +96,7 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
             ImanDeResponsable(abierta.tarea.responsable, tarea.responsable.orEmpty(), Modifier.padding(end = 10.dp))
         }
         Column(Modifier.weight(1f).clickable(onClick = onAbrir).padding(vertical = 6.dp)) {
-            Text(tarea.descripcion, style = MaterialTheme.typography.bodyLarge, color = colores.tinta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(tarea.descripcion, style = MaterialTheme.typography.bodyLarge, color = colores.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val reunion = abierta.reunion.titulo ?: stringResource(R.string.reunion_sin_titulo)
             Text(
                 listOfNotNull(tarea.responsable, tarea.fecha, reunion).joinToString(" · "),
@@ -102,6 +105,9 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        abierta.tarea.mencion?.let { mencion ->
+            ChipHora(mencion, colores.tareas, suena = false, conAudio = abierta.reunion.rutaGrabacion != null) { onAbrirMencion(mencion) }
         }
     }
 }

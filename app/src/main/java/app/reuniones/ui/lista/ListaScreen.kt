@@ -58,6 +58,7 @@ import app.reuniones.R
 import app.reuniones.reuniones.FilaDeLista
 import app.reuniones.reuniones.GrupoDeFecha
 import app.reuniones.reuniones.Reunion
+import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.TareaAbierta
 import app.reuniones.reuniones.agruparPorFecha
 import app.reuniones.reuniones.buscar
@@ -78,6 +79,7 @@ fun ListaScreen(
     onGrabar: () -> Unit = {},
     onCargarAudio: () -> Unit = {},
     onAbrir: (Reunion) -> Unit = {},
+    onAbrirMencion: (Reunion, Mencion) -> Unit = { reunion, _ -> onAbrir(reunion) },
     onReintentar: (Reunion) -> Unit = {},
     onMarcarTarea: (TareaAbierta) -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
@@ -151,6 +153,7 @@ fun ListaScreen(
                             onVerTodas = { verTodasLasTareas = !verTodasLasTareas },
                             onMarcar = onMarcarTarea,
                             onAbrir = onAbrir,
+                            onAbrirMencion = onAbrirMencion,
                         )
                     }
                 }

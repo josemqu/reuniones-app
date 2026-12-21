@@ -34,6 +34,7 @@ import app.reuniones.grabacion.AudioDeUri
 import app.reuniones.grabacion.ServicioGrabacion
 import app.reuniones.reuniones.EstadoPermiso
 import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.EstadisticasGlobales
 import app.reuniones.reuniones.Reuniones
@@ -164,6 +165,8 @@ private fun AppReuniones(
 
     var verGrabando by rememberSaveable { mutableStateOf(false) }
     var abierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
+    // La Mención tocada en «Tareas abiertas»: la Reunión abierta la atiende y la suelta.
+    var mencionAlAbrir by remember { mutableStateOf<Mencion?>(null) }
     var verPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
     // El audio de una Reunión sigue al ir a Ajustes y volver; al salir de la Reunión, se corta.
@@ -311,6 +314,8 @@ private fun AppReuniones(
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
                     onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
                     reproduccion = reproduccion,
+                    mencionInicial = mencionAlAbrir,
+                    onMencionAtendida = { mencionAlAbrir = null },
                     onBorrarGrabacion = { scope.launch { reuniones.borrarGrabacion(it.id) } },
                     onBorrarReunion = {
                         abierta = NINGUNA
@@ -343,6 +348,12 @@ private fun AppReuniones(
                 if (enCurso?.id == reunion.id) {
                     verGrabando = true
                 } else if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
+                    abierta = reunion.id
+                }
+            },
+            onAbrirMencion = { reunion, mencion ->
+                if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
+                    mencionAlAbrir = mencion
                     abierta = reunion.id
                 }
             },
