@@ -23,6 +23,12 @@ class FormatoTest {
     }
 
     @Test
+    fun elAvisoDeSaldoBajoDiceCuantoAudioAlcanza() {
+        assertEquals("Saldo bajo en ElevenLabs: alcanza para 25 min de audio", textoDeAvisoDeSaldoBajo(25))
+        assertEquals("Saldo bajo en ElevenLabs: alcanza para 0 min de audio", textoDeAvisoDeSaldoBajo(0))
+    }
+
+    @Test
     fun laRenovacionEsDiaYMesCortos() {
         assertEquals("4 ene", formatoRenovacion(java.time.Instant.parse("2027-01-04T12:00:00Z")))
     }

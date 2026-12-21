@@ -51,6 +51,10 @@ fun formatoHorasDeAudio(minutos: Long): String {
     }
 }
 
+/** La línea de la Lista cuando el Saldo de ElevenLabs es bajo. */
+fun textoDeAvisoDeSaldoBajo(minutos: Long): String =
+    "Saldo bajo en ElevenLabs: alcanza para ${formatoHorasDeAudio(minutos)} de audio"
+
 private val DIA_Y_MES = DateTimeFormatter.ofPattern("d MMM", ESPANOL)
 
 /** "4 ene". */

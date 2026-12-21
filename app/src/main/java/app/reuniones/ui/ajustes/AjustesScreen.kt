@@ -97,13 +97,7 @@ fun AjustesScreen(
     anthropicSinSaldo: Boolean = false,
     probador: ProbadorDeClaves = remember { ProbadorDeClaves() },
     contexto: Context = LocalContext.current,
-    consultaDeSaldo: ConsultaDeSaldo = remember {
-        ConsultaDeSaldo(
-            lector = LectorDeSaldoElevenLabs(clave = { ajustes.clave(Proveedor.ELEVENLABS) }),
-            almacen = AlmacenDeLecturaDeSaldoPreferencias(contexto),
-            reloj = RelojDelSistema,
-        )
-    },
+    consultaDeSaldo: ConsultaDeSaldo = (contexto.applicationContext as app.reuniones.ReunionesApp).consultaDeSaldo,
 ) {
     // El Saldo se pide al abrir Ajustes y cada vez que cambia una clave. Sin clave de ElevenLabs no hay bloque.
     var cambios by remember { mutableStateOf(0) }

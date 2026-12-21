@@ -122,9 +122,22 @@ fun BloqueSaldoAnthropic(sinSaldo: Boolean) {
 @Composable
 private fun Lectura(saldo: Saldo, derecha: String) {
     val colores = Pizarra.colores
-    Rotulo(stringResource(R.string.saldo_rotulo), derecha)
+    // Saldo bajo: rótulo, número y barra en la tinta roja, con ícono de advertencia (el rojo nunca va solo).
+    val numero = if (saldo.esBajo) colores.pendientes else colores.tinta
+    if (saldo.esBajo) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = colores.pendientes, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.saldo_rotulo_bajo), style = MaterialTheme.typography.bodyMedium, color = colores.pendientes)
+            }
+            Text(derecha, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        }
+    } else {
+        Rotulo(stringResource(R.string.saldo_rotulo), derecha)
+    }
     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)) {
-        Text(formatoHorasDeAudio(saldo.minutosDeAudio), style = MaterialTheme.typography.titleLarge, color = colores.tinta)
+        Text(formatoHorasDeAudio(saldo.minutosDeAudio), style = MaterialTheme.typography.titleLarge, color = numero)
         Text(
             " " + stringResource(R.string.saldo_de_audio),
             style = MaterialTheme.typography.bodyMedium,
@@ -132,7 +145,7 @@ private fun Lectura(saldo: Saldo, derecha: String) {
             modifier = Modifier.padding(bottom = 2.dp),
         )
     }
-    Barra(saldo.fraccionDelTope)
+    Barra(saldo.fraccionDelTope, if (saldo.esBajo) colores.pendientes else colores.tinta)
     Text(
         stringResource(R.string.saldo_quedan, formatoEntero(saldo.creditos), formatoEntero(saldo.tope)),
         style = MaterialTheme.typography.bodyMedium,
@@ -163,9 +176,9 @@ private fun Esqueleto(modifier: Modifier) {
 
 /** La barra de 4 dp: lo que queda del tope. */
 @Composable
-private fun Barra(fraccion: Float) {
+private fun Barra(fraccion: Float, tinta: androidx.compose.ui.graphics.Color = Pizarra.colores.tinta) {
     val colores = Pizarra.colores
     Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(colores.riel)) {
-        Box(Modifier.fillMaxWidth(fraccion).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(colores.tinta))
+        Box(Modifier.fillMaxWidth(fraccion).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(tinta))
     }
 }

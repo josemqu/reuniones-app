@@ -1,6 +1,9 @@
 package app.reuniones.reuniones
 
 import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * El [Saldo](GLOSSARY.md) de ElevenLabs: los créditos que le quedan a la cuenta hasta su tope, y cuándo se renueva.
@@ -15,6 +18,9 @@ data class Saldo(
 ) {
     /** Los minutos de audio que alcanzan con [creditos], según [Precios.ELEVENLABS_CREDITOS_POR_HORA]. */
     val minutosDeAudio: Long get() = creditos * 60 / Precios.ELEVENLABS_CREDITOS_POR_HORA
+
+    /** Saldo bajo: alcanza para menos de 1 hora de audio. 999 créditos es bajo, 1000 no. */
+    val esBajo: Boolean get() = creditos < Precios.ELEVENLABS_CREDITOS_POR_HORA
 
     /** Lo que queda del tope, de 0 a 1. Para la barra. */
     val fraccionDelTope: Float get() = if (tope <= 0) 0f else (creditos.toFloat() / tope).coerceIn(0f, 1f)
@@ -58,12 +64,22 @@ class ConsultaDeSaldo(
     private val almacen: AlmacenDeLecturaDeSaldo,
     private val reloj: Reloj,
 ) {
+    private val _lectura = MutableStateFlow(almacen.leer())
+
+    /** La última lectura guardada. Se ve sin conexión y cambia con cada lectura nueva. */
+    val lectura: StateFlow<LecturaDeSaldo?> = _lectura.asStateFlow()
+
     /** Olvida la lectura guardada: se usa cuando cambia la clave, porque era de otra cuenta. */
-    fun descartar() = almacen.descartar()
+    fun descartar() {
+        almacen.descartar()
+        _lectura.value = null
+    }
 
     suspend fun consultar(): EstadoDeSaldo = try {
         val saldo = lector.leer()
-        almacen.guardar(LecturaDeSaldo(saldo, reloj.ahora()))
+        val lectura = LecturaDeSaldo(saldo, reloj.ahora())
+        almacen.guardar(lectura)
+        _lectura.value = lectura
         EstadoDeSaldo.Disponible(saldo)
     } catch (e: FalloDeServicio) {
         when (e.tipo) {
