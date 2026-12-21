@@ -10,6 +10,7 @@ import app.reuniones.grabacion.RelojDelSistema
 import app.reuniones.procesamiento.ColaWorkManager
 import app.reuniones.datos.AlmacenDeLecturaDeSaldoPreferencias
 import app.reuniones.datos.AlmacenDeSinSaldoPreferencias
+import app.reuniones.datos.ClavesDeSaldo
 import app.reuniones.reuniones.ConsultaDeSaldo
 import app.reuniones.saldo.LectorDeSaldoElevenLabs
 import app.reuniones.datos.AlmacenDeTemaPreferencias
@@ -32,7 +33,7 @@ class ReunionesApp : Application() {
             lector = LectorDeSaldoElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }),
             almacen = AlmacenDeLecturaDeSaldoPreferencias(this),
             reloj = RelojDelSistema,
-            sinSaldo = AlmacenDeSinSaldoPreferencias(this, clave = "elevenlabs_sin_saldo"),
+            sinSaldo = AlmacenDeSinSaldoPreferencias(this, clave = ClavesDeSaldo.ELEVENLABS_SIN_SALDO),
         )
     }
 
