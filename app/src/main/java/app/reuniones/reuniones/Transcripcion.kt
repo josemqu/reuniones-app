@@ -20,7 +20,7 @@ fun Segmento.inicioEnMs(): Int = inicio.toMillis().coerceIn(0, Int.MAX_VALUE.toL
 fun List<Segmento>.indiceSonandoEn(instante: Duration): Int? =
     indexOfLast { it.inicio <= instante }.takeIf { it >= 0 }
 
-/** La línea sobre la Transcripción: de cuándo a cuándo hablan y quiénes, en orden de aparición. */
+/** La línea sobre la Transcripción: de cuándo a cuándo hablan y quiénes, en orden de aparición. Los Hablantes con el mismo nombre van una vez. */
 data class CabeceraTranscripcion(val desde: Duration, val hasta: Duration, val hablantes: List<String>)
 
 /** Null si no hay Segmentos. */
@@ -29,7 +29,7 @@ fun cabeceraTranscripcion(segmentos: List<Segmento>, nombres: Map<Int, String>):
     return CabeceraTranscripcion(
         desde = segmentos.first().inicio,
         hasta = segmentos.maxOf { it.fin },
-        hablantes = segmentos.map { it.hablante }.distinct().map { nombreHablante(it, nombres) },
+        hablantes = personasDe(segmentos, nombres).map { it.nombre },
     )
 }
 

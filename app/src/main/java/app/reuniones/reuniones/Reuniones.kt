@@ -212,10 +212,30 @@ class Reuniones(
     /**
      * Le pone nombre a un Hablante de la Reunión. Un nombre en blanco lo vuelve a "Hablante N".
      * La Transcripción y el Resumen guardados no cambian: los nombres se aplican al mostrar.
+     *
+     * Si otro Hablante de la Reunión ya tiene ese nombre (sin contar mayúsculas ni espacios), los dos pasan a ser
+     * la misma persona y se escribe igual que el que ya estaba. Con [todasSusVoces], el nombre cambia también en
+     * los demás Hablantes de la misma persona ([vocesDe]); si no, solo en [hablante].
      */
-    suspend fun nombrarHablante(id: Long, hablante: Int, nombre: String): Unit = mutex.withLock {
+    suspend fun nombrarHablante(id: Long, hablante: Int, nombre: String, todasSusVoces: Boolean = false): Unit = mutex.withLock {
         if (repositorio.buscar(id) == null) return
-        repositorio.guardarNombreHablante(id, hablante, nombre.trim().ifEmpty { null })
+        val nombres = repositorio.observarNombresHablantes(id).first()
+        val voces = if (todasSusVoces) vocesDe(hablante, nombres) else listOf(hablante)
+        val limpio = nombre.trim().ifEmpty { null }
+        val escrito = limpio?.let { n ->
+            nombres.entries.firstOrNull { it.key !in voces && claveDeNombre(it.value) == claveDeNombre(n) }?.value ?: n
+        }
+        voces.forEach { repositorio.guardarNombreHablante(id, it, escrito) }
+    }
+
+    /**
+     * Los nombres para elegir al nombrar un Hablante de la Reunión [id]: primero los de esa Reunión,
+     * después los de las demás, de la más nueva a la más vieja. Sin repetir.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun nombresParaElegir(id: Long): Flow<List<String>> = lista().flatMapLatest { todas ->
+        val orden = listOf(id) + todas.map { it.id }.filter { it != id }
+        combine(orden.map { repositorio.observarNombresHablantes(it) }) { porReunion -> nombresParaElegir(porReunion.toList()) }
     }
 
     /** Los nombres de los Hablantes de una Reunión, por número de Hablante. Los que no tienen nombre no están. */

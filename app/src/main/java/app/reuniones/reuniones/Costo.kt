@@ -104,10 +104,10 @@ data class CostoClaude(val tokensEntrada: Long, val tokensSalida: Long, val dola
 /** Lo que habló un Hablante: su nombre (el que le puso el usuario) y el porcentaje del tiempo hablado, de 0 a 100. */
 data class TiempoHablante(val nombre: String, val porcentaje: Double)
 
-/** La duración de los Segmentos de cada Hablante sobre el total. Se calcula, no se guarda. */
+/** La duración de los Segmentos de cada persona sobre el total: los Hablantes con el mismo nombre suman juntos. Se calcula, no se guarda. */
 private fun tiempoPorHablante(transcripcion: List<Segmento>?, nombres: Map<Int, String>): List<TiempoHablante> {
     val segundos = transcripcion.orEmpty()
-        .groupBy { it.hablante }
+        .groupBy { personaDe(it.hablante, nombres) }
         .mapValues { (_, segmentos) -> segmentos.sumOf { (it.fin - it.inicio).toMillis() } / 1000.0 }
     val total = segundos.values.sum()
     if (total <= 0.0) return emptyList()

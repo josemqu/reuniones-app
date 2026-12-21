@@ -69,7 +69,7 @@ internal fun filaDeLista(
     return FilaDeLista(
         reunion = reunion,
         cuentas = resumen?.let { CuentasDelResumen(it.temas.size, it.decisiones.size, it.tareas.size, it.pendientes.size) },
-        hablantes = transcripcion.orEmpty().map { it.hablante }.distinct().sorted()
+        hablantes = transcripcion.orEmpty().map { personaDe(it.hablante, nombres) }.distinct().sorted()
             .map { HablanteDeFila(it, nombreHablante(it, nombres)) },
         costoDolares = Estadisticas.de(costo).totalDolares,
         sinVoz = reunion.estado == EstadoReunion.LISTA && resumen == null,
