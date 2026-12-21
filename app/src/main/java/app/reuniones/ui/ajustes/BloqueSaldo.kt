@@ -1,0 +1,105 @@
+package app.reuniones.ui.ajustes
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.reuniones.R
+import app.reuniones.reuniones.EstadoDeSaldo
+import app.reuniones.ui.formatoEntero
+import app.reuniones.ui.formatoHorasDeAudio
+import app.reuniones.ui.formatoRenovacion
+import app.reuniones.ui.theme.Pizarra
+
+/**
+ * El Saldo de ElevenLabs debajo de la clave: horas de audio grandes, barra de lo que queda del tope,
+ * créditos chicos y fecha de renovación. Mientras carga, esqueletos en lugar del número y del detalle.
+ */
+@Composable
+fun BloqueSaldo(estado: EstadoDeSaldo) {
+    val colores = Pizarra.colores
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        HorizontalDivider(color = colores.divisor, thickness = 1.dp)
+        Spacer(Modifier.height(10.dp))
+        when (estado) {
+            EstadoDeSaldo.Cargando -> {
+                Rotulo(stringResource(R.string.saldo_rotulo), null)
+                Spacer(Modifier.height(6.dp))
+                Esqueleto(Modifier.fillMaxWidth(0.46f).height(22.dp))
+                Spacer(Modifier.height(10.dp))
+                Barra(0f)
+                Spacer(Modifier.height(8.dp))
+                Esqueleto(Modifier.fillMaxWidth(0.7f).height(12.dp))
+            }
+            is EstadoDeSaldo.Disponible -> {
+                val saldo = estado.saldo
+                Rotulo(stringResource(R.string.saldo_rotulo), stringResource(R.string.saldo_renueva, formatoRenovacion(saldo.renovacion)))
+                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)) {
+                    Text(formatoHorasDeAudio(saldo.minutosDeAudio), style = MaterialTheme.typography.titleLarge, color = colores.tinta)
+                    Text(
+                        " " + stringResource(R.string.saldo_de_audio),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colores.tinta2,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
+                }
+                Barra(saldo.fraccionDelTope)
+                Text(
+                    stringResource(R.string.saldo_quedan, formatoEntero(saldo.creditos), formatoEntero(saldo.tope)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.tinta2,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            EstadoDeSaldo.SinPermiso -> Mensaje(R.string.saldo_sin_permiso)
+            EstadoDeSaldo.SinConexion -> Mensaje(R.string.saldo_sin_conexion)
+            EstadoDeSaldo.NoDisponible -> Mensaje(R.string.saldo_no_disponible)
+        }
+    }
+}
+
+@Composable
+private fun Rotulo(izquierda: String, derecha: String?) {
+    val colores = Pizarra.colores
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(izquierda, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        if (derecha != null) Text(derecha, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+    }
+}
+
+@Composable
+private fun Mensaje(texto: Int) {
+    Rotulo(stringResource(R.string.saldo_rotulo), null)
+    Text(stringResource(texto), style = MaterialTheme.typography.bodyMedium, color = Pizarra.colores.tinta, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun Esqueleto(modifier: Modifier) {
+    Box(modifier.clip(RoundedCornerShape(6.dp)).background(Pizarra.colores.riel))
+}
+
+/** La barra de 4 dp: lo que queda del tope. */
+@Composable
+private fun Barra(fraccion: Float) {
+    val colores = Pizarra.colores
+    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(colores.riel)) {
+        Box(Modifier.fillMaxWidth(fraccion).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(colores.tinta))
+    }
+}
