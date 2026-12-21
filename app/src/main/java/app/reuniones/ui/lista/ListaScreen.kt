@@ -89,7 +89,7 @@ fun ListaScreen(
     val encontradas = remember(filas, busqueda) { filas.buscar(busqueda) }
     val grupos = remember(encontradas) { encontradas.agruparPorFecha(Instant.now(), ZoneId.systemDefault()) }
     // Lo que el usuario abrió o plegó a mano. Sin tocar, solo está abierto el grupo más reciente con Reuniones.
-    var plegado by rememberSaveable(stateSaver = GruposTocados) { mutableStateOf(emptyMap<GrupoDeFecha, Boolean>()) }
+    var plegado by rememberSaveable(stateSaver = GruposTocados) { mutableStateOf(emptyMap<String, Boolean>()) }
     val masReciente = grupos.firstOrNull()?.grupo
 
     Scaffold(
@@ -166,13 +166,13 @@ fun ListaScreen(
                 }
                 grupos.forEach { grupo ->
                     // Mientras se busca, todos abiertos: si no, un resultado podría quedar escondido.
-                    val abierto = buscando || !(plegado[grupo.grupo] ?: (grupo.grupo != masReciente))
-                    item(key = "grupo-${grupo.grupo}") {
+                    val abierto = buscando || !(plegado[grupo.grupo.clave] ?: (grupo.grupo != masReciente))
+                    item(key = "grupo-${grupo.grupo.clave}") {
                         EtiquetaDeGrupo(
                             grupo.grupo,
                             abierto = abierto,
                             cantidad = grupo.filas.size,
-                            onTocar = if (buscando) null else ({ plegado = plegado + (grupo.grupo to abierto) }),
+                            onTocar = if (buscando) null else ({ plegado = plegado + (grupo.grupo.clave to abierto) }),
                         )
                     }
                     if (abierto) items(grupo.filas, key = { it.reunion.id }) { fila ->
@@ -193,13 +193,13 @@ fun ListaScreen(
 
 
 /** Guarda qué grupos tocó el usuario (plegado o no), para que sobreviva a girar la pantalla. */
-private val GruposTocados = Saver<Map<GrupoDeFecha, Boolean>, ArrayList<String>>(
-    save = { tocados -> ArrayList(tocados.map { (grupo, plegado) -> "${grupo.name}=$plegado" }) },
-    restore = { guardado -> guardado.associate { GrupoDeFecha.valueOf(it.substringBefore('=')) to it.substringAfter('=').toBoolean() } },
+private val GruposTocados = Saver<Map<String, Boolean>, ArrayList<String>>(
+    save = { tocados -> ArrayList(tocados.map { (clave, plegado) -> "$clave=$plegado" }) },
+    restore = { guardado -> guardado.associate { it.substringBefore('=') to it.substringAfter('=').toBoolean() } },
 )
 
 /**
- * La etiqueta de un grupo (Hoy, Esta semana, Antes). Tocarla abre o pliega el grupo; plegado, dice cuántas
+ * La etiqueta de un grupo (Hoy, Esta semana, Este mes, Noviembre…). Tocarla abre o pliega el grupo; plegado, dice cuántas
  * Reuniones tiene. Sin [onTocar] (mientras se busca) no se puede plegar y no muestra la flecha.
  */
 @Composable
@@ -223,13 +223,7 @@ private fun EtiquetaDeGrupo(grupo: GrupoDeFecha, abierto: Boolean, cantidad: Int
     ) {
         Trazo(colores.tinta, ancho = 20.dp, alto = 6.dp)
         Text(
-            stringResource(
-                when (grupo) {
-                    GrupoDeFecha.HOY -> R.string.grupo_hoy
-                    GrupoDeFecha.ESTA_SEMANA -> R.string.grupo_esta_semana
-                    GrupoDeFecha.ANTES -> R.string.grupo_antes
-                },
-            ).uppercase() + if (abierto) "" else " · " + pluralStringResource(R.plurals.grupo_cantidad, cantidad, cantidad),
+            grupo.nombre.uppercase() + if (abierto) "" else " · " + pluralStringResource(R.plurals.grupo_cantidad, cantidad, cantidad),
             style = MaterialTheme.typography.labelMedium,
             color = colores.tinta2,
             modifier = Modifier.weight(1f),

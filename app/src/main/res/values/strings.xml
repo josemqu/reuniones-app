@@ -203,9 +203,6 @@
     <string name="tareas_ver_todas">Ver las %1$d Tareas</string>
     <string name="tareas_ver_menos">Ver menos</string>
     <string name="tarea_marcar_hecha">Marcar como hecha: %1$s</string>
-    <string name="grupo_hoy">Hoy</string>
-    <string name="grupo_esta_semana">Esta semana</string>
-    <string name="grupo_antes">Antes</string>
     <string name="lista_meta_cargada">%1$s · %2$s · cargada</string>
     <string name="lista_meta_grabada">%1$s · %2$s · grabada</string>
     <string name="lista_sin_voz">Sin Resumen: no se detectó voz.</string>
