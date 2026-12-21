@@ -36,7 +36,8 @@ import app.reuniones.reuniones.TareaAbierta
 import app.reuniones.reuniones.hablanteDeResponsable
 import app.reuniones.ui.Trazo
 import app.reuniones.ui.colorDeHablante
-import app.reuniones.ui.reunion.ChipHora
+import app.reuniones.ui.EscuchaDeMenciones
+import app.reuniones.ui.TextoConMencion
 import app.reuniones.ui.theme.Pizarra
 
 /** Cuántas Tareas abiertas se ven antes de «Ver las N Tareas». */
@@ -96,7 +97,20 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
             ImanDeResponsable(abierta.tarea.responsable, tarea.responsable.orEmpty(), Modifier.padding(end = 10.dp))
         }
         Column(Modifier.weight(1f).clickable(onClick = onAbrir).padding(vertical = 6.dp)) {
-            Text(tarea.descripcion, style = MaterialTheme.typography.bodyLarge, color = colores.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            TextoConMencion(
+                tarea.descripcion, abierta.tarea.mencion, colores.tareas,
+                abierta.tarea.mencion?.let { mencion ->
+                    EscuchaDeMenciones(
+                        suena = { false },
+                        onTocar = { onAbrirMencion(mencion) },
+                        conAudio = abierta.reunion.rutaGrabacion != null,
+                    )
+                },
+                estilo = MaterialTheme.typography.bodyLarge,
+                color = colores.tinta,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
             val reunion = abierta.reunion.titulo ?: stringResource(R.string.reunion_sin_titulo)
             Text(
                 listOfNotNull(tarea.responsable, tarea.fecha, reunion).joinToString(" · "),
@@ -105,9 +119,6 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-        abierta.tarea.mencion?.let { mencion ->
-            ChipHora(mencion, colores.tareas, suena = false, conAudio = abierta.reunion.rutaGrabacion != null) { onAbrirMencion(mencion) }
         }
     }
 }

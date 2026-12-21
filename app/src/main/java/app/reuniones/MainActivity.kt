@@ -168,11 +168,17 @@ private fun AppReuniones(
     var verGrabando by rememberSaveable { mutableStateOf(false) }
     var abierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
     // La Mención tocada en «Tareas abiertas»: la Reunión abierta la atiende y la suelta.
-    var mencionAlAbrir by remember { mutableStateOf<Mencion?>(null) }
+    // Se guarda en milisegundos, como el resto del estado de la pantalla, y se suelta al salir de la Reunión.
+    var mencionAlAbrirMs by rememberSaveable { mutableLongStateOf(NINGUNA) }
     var verPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
     // El audio de una Reunión sigue al ir a Ajustes y volver; al salir de la Reunión, se corta.
-    LaunchedEffect(abierta) { if (abierta == NINGUNA) reproduccion.soltar() }
+    LaunchedEffect(abierta) {
+        if (abierta == NINGUNA) {
+            reproduccion.soltar()
+            mencionAlAbrirMs = NINGUNA
+        }
+    }
     // La fila Claves de «Antes de grabar»: se vuelve a leer cada vez que se guarda una clave en Ajustes.
     var clavesListas by remember { mutableStateOf(ajustes.faltantes().isEmpty()) }
     // El tiempo del chip rojo de la Lista, mientras haya una Grabación en curso.
@@ -322,8 +328,8 @@ private fun AppReuniones(
                     onRehacerResumen = { scope.launch { reuniones.rehacerResumen(it.id) } },
                     onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
                     reproduccion = reproduccion,
-                    mencionInicial = mencionAlAbrir,
-                    onMencionAtendida = { mencionAlAbrir = null },
+                    mencionInicial = if (mencionAlAbrirMs == NINGUNA) null else Mencion(Duration.ofMillis(mencionAlAbrirMs)),
+                    onMencionAtendida = { mencionAlAbrirMs = NINGUNA },
                     onBorrarGrabacion = { scope.launch { reuniones.borrarGrabacion(it.id) } },
                     onBorrarReunion = {
                         abierta = NINGUNA
@@ -356,12 +362,13 @@ private fun AppReuniones(
                 if (enCurso?.id == reunion.id) {
                     verGrabando = true
                 } else if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
+                    mencionAlAbrirMs = NINGUNA
                     abierta = reunion.id
                 }
             },
             onAbrirMencion = { reunion, mencion ->
                 if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
-                    mencionAlAbrir = mencion
+                    mencionAlAbrirMs = mencion.inicio.toMillis()
                     abierta = reunion.id
                 }
             },

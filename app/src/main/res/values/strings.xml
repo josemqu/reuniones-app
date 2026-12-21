@@ -101,7 +101,7 @@
     <string name="mas_opciones">Más opciones</string>
     <string name="rehacer_resumen">Rehacer Resumen</string>
     <string name="rehacer_resumen_titulo">¿Rehacer el Resumen?</string>
-    <string name="rehacer_resumen_texto">Claude escribe un Resumen nuevo con la Transcripción. El actual queda hasta que llegue el nuevo.</string>
+    <string name="rehacer_resumen_texto">Claude lo vuelve a escribir y agrega dónde se dijo cada Tarea, Decisión y Pendiente.</string>
     <string name="rehacer_resumen_perdes">Vas a perder las %1$d Tareas que marcaste como hechas.</string>
     <string name="rehacer_resumen_perdes_una">Vas a perder la Tarea que marcaste como hecha.</string>
     <string name="rehacer_resumen_costo">Cuesta unos %1$s.</string>
