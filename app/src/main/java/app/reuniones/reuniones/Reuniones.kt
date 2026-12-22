@@ -249,7 +249,7 @@ class Reuniones(
         if (reunion.estado != EstadoReunion.SIN_TRANSCRIBIR) return
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, forma = forma))
         almacenDeForma.guardar(forma)
-        cola.programar(id)
+        cola.programar(id, necesitaInternet = forma != FormaDeTranscripcion.EN_EL_TELEFONO)
     }
 
     /**
@@ -539,7 +539,7 @@ class Reuniones(
         // Un audio demasiado grande va a fallar igual: no se reintenta.
         if (reunion.error?.tipo == TipoFallo.AUDIO_MUY_GRANDE) return
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
-        cola.programar(id, deNuevo = true)
+        cola.programar(id, deNuevo = true, necesitaInternet = reunion.necesitaInternet())
     }
 
     /**
@@ -710,7 +710,7 @@ class Reuniones(
             if (reunion.id == enCurso.value?.id) continue
             when (reunion.estado) {
                 EstadoReunion.GRABANDO, EstadoReunion.PAUSADA -> rescatar(reunion)
-                in PROCESABLES -> cola.programar(reunion.id)
+                in PROCESABLES -> cola.programar(reunion.id, necesitaInternet = reunion.necesitaInternet())
                 else -> Unit
             }
         }

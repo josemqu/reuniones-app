@@ -120,8 +120,12 @@ class ColaFalsa : ColaDeProcesamiento {
     val programadas = mutableListOf<Long>()
     val reprogramadas = mutableListOf<Long>()
 
-    override fun programar(reunionId: Long, deNuevo: Boolean) {
+    /** Las Reuniones que se pidieron sin exigir internet. */
+    val sinInternet = mutableListOf<Long>()
+
+    override fun programar(reunionId: Long, deNuevo: Boolean, necesitaInternet: Boolean) {
         if (deNuevo) reprogramadas += reunionId else programadas += reunionId
+        if (!necesitaInternet) sinInternet += reunionId
     }
 
     val canceladas = mutableListOf<Long>()
