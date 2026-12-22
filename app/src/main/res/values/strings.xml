@@ -14,6 +14,24 @@
     <string name="ajustes_claves_texto">Las claves quedan cifradas en este teléfono. No se mandan a ningún otro lado.</string>
     <string name="ajustes_claves">Claves</string>
     <string name="ajustes_apariencia">Apariencia</string>
+    <string name="ajustes_modelo">Transcripción en el teléfono</string>
+    <string name="modelo_texto">La Transcripción en el teléfono usa un modelo que se baja una vez. No gasta Saldo de ElevenLabs.</string>
+    <string name="modelo_falta">El modelo no está en el teléfono. Pesa %1$s y se baja solo con wifi.</string>
+    <string name="modelo_descargar">Descargar el modelo</string>
+    <string name="modelo_descargando">Descargando el modelo</string>
+    <string name="modelo_esperando_wifi">Esperando wifi para seguir</string>
+    <string name="modelo_avance">%1$d %%</string>
+    <string name="modelo_listo">Modelo listo · ocupa %1$s</string>
+    <string name="modelo_borrar">Borrar modelo</string>
+    <string name="modelo_borrar_titulo">¿Borrar el modelo?</string>
+    <string name="modelo_borrar_texto">Se libera el espacio. Para transcribir en el teléfono hay que bajarlo de nuevo.</string>
+    <plurals name="modelo_borrar_reuniones">
+        <item quantity="one">%1$d Reunión lo está esperando o usando: vuelve a Sin transcribir.</item>
+        <item quantity="other">%1$d Reuniones lo están esperando o usando: vuelven a Sin transcribir.</item>
+    </plurals>
+    <string name="paso_descargando_modelo">Descargando el modelo</string>
+    <string name="paso_descargando_modelo_texto">La Transcripción empieza sola al terminar</string>
+    <string name="paso_descargando_modelo_wifi">Sigue sola cuando haya wifi</string>
     <string name="ajustes_acerca">Acerca de</string>
     <string name="grupo_abierto">Abierto</string>
     <string name="grupo_plegado">Plegado</string>
@@ -161,6 +179,8 @@
     <string name="error_rechazado">%1$s no pudo leer la Grabación.</string>
     <string name="error_falta_el_modelo">Falta descargar el modelo para transcribir en el teléfono.</string>
     <string name="error_fallo_en_el_telefono">El teléfono no pudo transcribir la Grabación.</string>
+    <string name="canal_descarga_modelo">Descarga del modelo</string>
+    <string name="notificacion_descargando_modelo">Descargando el modelo de transcripción</string>
     <string name="error_fallo_la_descarga">No se pudo descargar el modelo.</string>
     <string name="error_fallo_la_descarga_con_causa">No se pudo descargar el modelo. %1$s</string>
     <string name="error_sin_grabacion">La Reunión no tiene Grabación.</string>

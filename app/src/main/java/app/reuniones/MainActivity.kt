@@ -307,6 +307,7 @@ private fun AppReuniones(
             val nombresParaElegir by remember(abierta) { reuniones.nombresParaElegir(abierta) }.collectAsState(initial = emptyList())
             val estadisticas by remember(abierta) { reuniones.estadisticas(abierta) }.collectAsState(initial = Estadisticas())
             val avance by remember(abierta) { reuniones.avance(abierta) }.collectAsState(initial = null)
+            val descargaDelModelo by remember(abierta) { reuniones.descargaQueEspera(abierta) }.collectAsState(initial = null)
             // Se vuelve a calcular cuando cambia lo que decide si se puede rehacer o qué se pierde.
             val avisoDeRehacer by produceState<AvisoDeRehacer?>(null, abierta, reunion?.estado, resumen, transcripcion) {
                 value = reuniones.avisoDeRehacer(abierta)
@@ -321,6 +322,7 @@ private fun AppReuniones(
                     nombresParaElegir = nombresParaElegir,
                     estadisticas = estadisticas,
                     avance = avance,
+                    descargaDelModelo = descargaDelModelo,
                     onCambiarTitulo = { titulo -> scope.launch { reuniones.cambiarTitulo(it.id, titulo) } },
                     onNombrarHablante = { hablante, nombre, todasSusVoces -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre, todasSusVoces) } },
                     onVolver = { abierta = NINGUNA },

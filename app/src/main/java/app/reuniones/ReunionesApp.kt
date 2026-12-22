@@ -11,8 +11,13 @@ import app.reuniones.procesamiento.ColaWorkManager
 import app.reuniones.datos.AlmacenDeLecturaDeSaldoPreferencias
 import app.reuniones.datos.AlmacenDeFormaPreferencias
 import app.reuniones.datos.AlmacenDeSinSaldoPreferencias
-import app.reuniones.reuniones.SinModelo
+import app.reuniones.modelo.AlmacenDelModeloEnDisco
+import app.reuniones.modelo.DescargadorWorkManager
 import app.reuniones.reuniones.SinTranscriptorEnElTelefono
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import app.reuniones.datos.ClavesDeSaldo
 import app.reuniones.reuniones.ConsultaDeSaldo
 import app.reuniones.saldo.LectorDeSaldoElevenLabs
@@ -51,10 +56,14 @@ class ReunionesApp : Application() {
             cola = ColaWorkManager(this),
             sinSaldo = AlmacenDeSinSaldoPreferencias(this),
             consultaDeSaldo = consultaDeSaldo,
-            // Adaptadores mínimos: «no hay modelo». Los reales (descarga y sherpa-onnx) llegan en otros tickets.
+            // El transcriptor real (sherpa-onnx) llega en otro ticket: hasta entonces dice que falta el modelo.
             transcriptorEnElTelefono = SinTranscriptorEnElTelefono,
-            almacenDelModelo = SinModelo,
+            almacenDelModelo = AlmacenDelModeloEnDisco(this),
             almacenDeForma = AlmacenDeFormaPreferencias(this),
-        )
+            descargador = DescargadorWorkManager(this),
+        ).also { reuniones ->
+            // Al terminar o fallar la descarga, las Reuniones que esperaban el modelo vuelven a la cola.
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { reuniones.vigilarLaDescarga() }
+        }
     }
 }
