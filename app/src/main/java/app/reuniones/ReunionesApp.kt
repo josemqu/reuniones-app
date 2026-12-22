@@ -12,7 +12,8 @@ import app.reuniones.datos.AlmacenDeLecturaDeSaldoPreferencias
 import app.reuniones.datos.AlmacenDeFormaPreferencias
 import app.reuniones.datos.AlmacenDeSinSaldoPreferencias
 import app.reuniones.reuniones.SinModelo
-import app.reuniones.reuniones.SinTranscriptorEnElTelefono
+import app.reuniones.reuniones.AlmacenDelModelo
+import app.reuniones.transcripcion.TranscriptorSherpa
 import app.reuniones.datos.ClavesDeSaldo
 import app.reuniones.reuniones.ConsultaDeSaldo
 import app.reuniones.saldo.LectorDeSaldoElevenLabs
@@ -40,6 +41,9 @@ class ReunionesApp : Application() {
         )
     }
 
+    /** Los archivos del modelo de la Transcripción en el teléfono. Hasta que exista la descarga, dice que falta. */
+    private val almacenDelModelo: AlmacenDelModelo = SinModelo
+
     val reuniones: Reuniones by lazy {
         val base = BaseDeDatos.abrir(this)
         Reuniones(
@@ -51,9 +55,8 @@ class ReunionesApp : Application() {
             cola = ColaWorkManager(this),
             sinSaldo = AlmacenDeSinSaldoPreferencias(this),
             consultaDeSaldo = consultaDeSaldo,
-            // Adaptadores mínimos: «no hay modelo». Los reales (descarga y sherpa-onnx) llegan en otros tickets.
-            transcriptorEnElTelefono = SinTranscriptorEnElTelefono,
-            almacenDelModelo = SinModelo,
+            transcriptorEnElTelefono = TranscriptorSherpa(this, almacenDelModelo),
+            almacenDelModelo = almacenDelModelo,
             almacenDeForma = AlmacenDeFormaPreferencias(this),
         )
     }

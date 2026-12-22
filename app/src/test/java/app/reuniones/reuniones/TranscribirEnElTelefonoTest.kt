@@ -198,4 +198,29 @@ class TranscribirEnElTelefonoTest {
 
         assertNull(reuniones.porConfirmarTranscripcion.value)
     }
+
+    @Test
+    fun laTranscripcionEnElTelefonoVaALaColaSinPedirInternet() = runTest {
+        val enElTelefono = grabada()
+        val enLaNube = grabada()
+
+        reuniones.transcribir(enElTelefono.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        reuniones.transcribir(enLaNube.id, FormaDeTranscripcion.EN_LA_NUBE)
+
+        assertEquals(listOf(enElTelefono.id), cola.sinInternet)
+    }
+
+    @Test
+    fun reintentarUnaReunionDelTelefonoTampocoPideInternet() = runTest {
+        modelo.listo = true
+        telefono.falla = TipoFallo.FALLO_EN_EL_TELEFONO
+        val reunion = grabada()
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        repeat(Reuniones.INTENTOS_AUTOMATICOS + 1) { reuniones.procesar(reunion.id) }
+        cola.sinInternet.clear()
+
+        reuniones.reintentar(reunion.id)
+
+        assertEquals(listOf(reunion.id), cola.sinInternet)
+    }
 }

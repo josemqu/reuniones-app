@@ -35,6 +35,7 @@ Para instalar en el teléfono: mandar `app-debug.apk` por Blip y abrirlo. Emulad
 - Antes de tocar la UI, leé `DESIGN.md`: colores por parte del Resumen (`Pizarra.colores`), sin sombras, sin Dynamic Color, áreas táctiles de 48 dp.
 - La letra Roboto Flex está en `app/src/main/assets/fonts/` y se arma con `Typeface.Builder` en `ui/theme/Type.kt`. Desde `res/font` Android ignoraba el eje de ancho (`wdth`), y los títulos salían anchos.
 - `local.properties` (ruta del SDK) no se commitea; Android Studio o `echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties` lo crean.
+- La librería de sherpa-onnx (Transcripción en el teléfono) no está en el repo: va en `app/libs/sherpa-onnx-2.0.4.aar` (ignorada por git). Si falta, `assembleDebug` la baja de la release oficial de `k2-fsa/sherpa-onnx` y comprueba su SHA-256. Solo se empaqueta `arm64-v8a`.
 - Las decisiones de arquitectura van en `docs/adr/` y los términos del dominio en `GLOSSARY.md` (se crean cuando hacen falta).
 
 ## Agent skills

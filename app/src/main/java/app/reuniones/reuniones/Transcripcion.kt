@@ -114,6 +114,9 @@ class AlmacenDeFormaEnMemoria(private var forma: FormaDeTranscripcion? = null) :
     }
 }
 
+/** Una Reunión que se transcribe en el teléfono se procesa sin internet; el paso del Resumen espera la conexión por su cuenta. */
+internal fun Reunion.necesitaInternet(): Boolean = forma != FormaDeTranscripcion.EN_EL_TELEFONO
+
 /** Cuánto tarda la Transcripción en el teléfono: unos 15 minutos por hora de audio, con la pantalla apagada (medido en el S23 Ultra). */
 fun tiempoDeTranscribirEnElTelefono(duracion: Duration): Duration = duracion.dividedBy(4)
 
