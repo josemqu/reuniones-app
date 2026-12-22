@@ -24,6 +24,9 @@ interface RepositorioReuniones {
     /** Guarda la Transcripción, aunque esté vacía: así se sabe que ese paso ya se hizo. */
     suspend fun guardarTranscripcion(reunionId: Long, segmentos: List<Segmento>)
 
+    /** Borra la Transcripción: vuelve a ser "todavía no se transcribió". El Resumen no se toca. */
+    suspend fun borrarTranscripcion(reunionId: Long)
+
     /** El Resumen de una Reunión. Vacío (null) si todavía no se resumió. */
     fun observarResumen(reunionId: Long): Flow<Resumen?>
 

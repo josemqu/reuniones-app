@@ -564,13 +564,15 @@ class Reuniones(
     /**
      * Sin internet, la Reunión espera y se reintenta sin límite: no cuenta como intento.
      * Un fallo pasajero del servicio cuenta; al llegar a [INTENTOS_AUTOMATICOS], queda con error.
+     * Una falla del teléfono se reintenta una sola vez ([INTENTOS_EN_EL_TELEFONO]): si se repite, el usuario decide.
      */
     private suspend fun trasFallo(id: Long, paso: PasoProcesamiento, tipo: TipoFallo, detalle: String?): ResultadoProcesamiento {
         var resultado = ResultadoProcesamiento.TERMINADO
         actualizar(id) {
             val espera = tipo == TipoFallo.SIN_CONEXION || tipo == TipoFallo.FALTA_EL_MODELO
             val fallos = if (espera) fallosSeguidos else fallosSeguidos + 1
-            if (tipo.reintentable && fallos < INTENTOS_AUTOMATICOS) {
+            val limite = if (tipo == TipoFallo.FALLO_EN_EL_TELEFONO) INTENTOS_EN_EL_TELEFONO else INTENTOS_AUTOMATICOS
+            if (tipo.reintentable && fallos < limite) {
                 resultado = ResultadoProcesamiento.REINTENTAR_MAS_TARDE
                 copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, fallosSeguidos = fallos)
             } else {
@@ -611,6 +613,44 @@ class Reuniones(
         if (reunion.estado != EstadoReunion.LISTA && reunion.estado != EstadoReunion.CON_ERROR) return false
         return !repositorio.transcripcion(id).isNullOrEmpty()
     }
+
+    /**
+     * Qué perdería y cuánto gastaría el usuario al rehacer en la nube una Reunión transcrita en el teléfono.
+     * Vacío si no se puede: solo una Reunión hecha en el teléfono, lista o con error, y con su Grabación.
+     * Al revés (rehacer en el teléfono una Reunión hecha en la nube) no existe.
+     */
+    suspend fun avisoDeTranscribirEnLaNube(id: Long): AvisoDeTranscribirEnLaNube? {
+        val reunion = repositorio.buscar(id)?.takeIf { sePuedeTranscribirEnLaNube(it) } ?: return null
+        return AvisoDeTranscribirEnLaNube(
+            tareasHechas = repositorio.resumen(id)?.tareas?.count { it.hecha } ?: 0,
+            dolares = Precios.dolaresDeTranscribir(reunion.duracion) +
+                (Estadisticas.dolaresDelUltimoResumen(repositorio.costo(id)) ?: 0.0),
+        )
+    }
+
+    /**
+     * Rehace en la nube (ElevenLabs) una Reunión transcrita en el teléfono, sea porque falló o para tener los Hablantes.
+     * Reemplaza la Transcripción y el Resumen: el Resumen viejo queda hasta que llegue el nuevo.
+     * Solo la pide el usuario; la app nunca pasa sola a la nube. Si no se puede, no hace nada.
+     */
+    suspend fun transcribirEnLaNube(id: Long): Unit = mutex.withLock {
+        val reunion = repositorio.buscar(id)?.takeIf { sePuedeTranscribirEnLaNube(it) } ?: return
+        repositorio.borrarTranscripcion(id)
+        repositorio.guardar(
+            reunion.copy(
+                estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
+                error = null,
+                fallosSeguidos = 0,
+                forma = FormaDeTranscripcion.EN_LA_NUBE,
+            ),
+        )
+        cola.programar(id, deNuevo = true)
+    }
+
+    private fun sePuedeTranscribirEnLaNube(reunion: Reunion): Boolean =
+        reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO &&
+            (reunion.estado == EstadoReunion.LISTA || reunion.estado == EstadoReunion.CON_ERROR) &&
+            reunion.rutaGrabacion != null
 
     /** El botón Reintentar: borra el error y vuelve a procesar desde el paso que falló. */
     suspend fun reintentar(id: Long): Unit = mutex.withLock {
@@ -682,7 +722,7 @@ class Reuniones(
     }
 
     /** Transcribe con ElevenLabs. Gasta Saldo: suma el uso al Costo y marca si se quedó sin Saldo. */
-    private suspend fun transcribirEnLaNube(reunion: Reunion, ruta: String) {
+    private suspend fun transcribirConElevenLabs(reunion: Reunion, ruta: String) {
         val transcrita = try {
             transcriptor.transcribir(ruta) { subido(reunion.id, it) }
         } catch (e: FalloDeServicio) {
@@ -720,7 +760,7 @@ class Reuniones(
             hacer = { reunion ->
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
-                if (reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO) transcribirEnElTelefono(reunion, ruta) else transcribirEnLaNube(reunion, ruta)
+                if (reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO) transcribirEnElTelefono(reunion, ruta) else transcribirConElevenLabs(reunion, ruta)
             },
         ),
         Paso(
@@ -873,6 +913,9 @@ class Reuniones(
          * La falta de internet no cuenta.
          */
         const val INTENTOS_AUTOMATICOS = 5
+
+        /** Cuántas veces seguidas puede fallar la Transcripción en el teléfono antes de mostrar el error: la falla y un reintento. */
+        const val INTENTOS_EN_EL_TELEFONO = 2
 
         /** Lo más que pesa un audio que acepta ElevenLabs para transcribir: 3 GB. */
         const val LIMITE_AUDIO_BYTES = 3_000_000_000L

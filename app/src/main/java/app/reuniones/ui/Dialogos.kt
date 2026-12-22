@@ -54,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.AvisoDeRehacer
+import app.reuniones.reuniones.AvisoDeTranscribirEnLaNube
 import app.reuniones.reuniones.PreguntaDeTranscripcion
 import app.reuniones.ui.theme.Pizarra
 
@@ -180,6 +181,35 @@ fun RehacerResumenDialog(aviso: AvisoDeRehacer, onRehacer: () -> Unit, onCancela
         text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
         confirmButton = {
             TextButton(onClick = onRehacer) { Text(stringResource(R.string.rehacer_resumen_boton), style = MaterialTheme.typography.labelLarge) }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
+        },
+    )
+}
+
+/** Avisa que transcribir en la nube reemplaza la Transcripción y el Resumen, y cuánto cuesta, antes de pedirlo. */
+@Composable
+fun TranscribirEnLaNubeDialog(aviso: AvisoDeTranscribirEnLaNube, onTranscribir: () -> Unit, onCancelar: () -> Unit) {
+    val colores = Pizarra.colores
+    val perdes = when (aviso.tareasHechas) {
+        0 -> null
+        1 -> stringResource(R.string.rehacer_resumen_perdes_una)
+        else -> stringResource(R.string.rehacer_resumen_perdes, aviso.tareasHechas)
+    }
+    val texto = listOfNotNull(
+        stringResource(R.string.transcribir_en_la_nube_texto),
+        perdes,
+        stringResource(R.string.rehacer_resumen_costo, formatoDolares(aviso.dolares)),
+    ).joinToString(" ")
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        containerColor = colores.fondo,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(stringResource(R.string.transcribir_en_la_nube_titulo), style = MaterialTheme.typography.headlineSmall) },
+        text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
+        confirmButton = {
+            TextButton(onClick = onTranscribir) { Text(stringResource(R.string.transcribir_en_la_nube_boton), style = MaterialTheme.typography.labelLarge) }
         },
         dismissButton = {
             TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }

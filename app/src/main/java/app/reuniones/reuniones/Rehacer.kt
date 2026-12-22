@@ -8,6 +8,13 @@ package app.reuniones.reuniones
 data class AvisoDeRehacer(val tareasHechas: Int, val dolares: Double?)
 
 /**
+ * Lo que el usuario tiene que saber antes de rehacer en la nube una Reunión transcrita en el teléfono.
+ * [tareasHechas]: las Tareas marcadas como hechas que se pierden con el Resumen nuevo.
+ * [dolares]: lo que se estima que cuesta, la Transcripción en ElevenLabs más el Resumen en Claude.
+ */
+data class AvisoDeTranscribirEnLaNube(val tareasHechas: Int, val dolares: Double)
+
+/**
  * Si Claude está escribiendo un Resumen nuevo (o espera para hacerlo) mientras la Reunión sigue con el [resumen] viejo.
  * Un Resumen guardado solo convive con un procesamiento sin terminar en ese caso.
  */

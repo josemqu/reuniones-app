@@ -56,6 +56,8 @@ class RepositorioRoom(
     override suspend fun transcripcion(reunionId: Long): List<Segmento>? =
         transcripciones.buscar(reunionId)?.aSegmentos()
 
+    override suspend fun borrarTranscripcion(reunionId: Long) = transcripciones.borrar(reunionId)
+
     override suspend fun guardarTranscripcion(reunionId: Long, segmentos: List<Segmento>) {
         transcripciones.guardar(
             reunionId,

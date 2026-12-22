@@ -2,6 +2,7 @@ package app.reuniones.transcripcion
 
 import android.content.Context
 import android.os.PowerManager
+import app.reuniones.modelo.ArchivosParaBajar
 import app.reuniones.reuniones.AlmacenDelModelo
 import app.reuniones.reuniones.FalloDeServicio
 import app.reuniones.reuniones.Segmento
@@ -22,15 +23,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-
-/** Los nombres de los archivos del modelo dentro de [AlmacenDelModelo.rutaDeArchivos]. */
-object ArchivosDelModelo {
-    const val ENCODER = "encoder.int8.onnx"
-    const val DECODER = "decoder.int8.onnx"
-    const val JOINER = "joiner.int8.onnx"
-    const val TOKENS = "tokens.txt"
-    const val VAD = "silero_vad.onnx"
-}
 
 /**
  * Transcribe en el teléfono con sherpa-onnx: Parakeet TDT 0.6B v3 int8 y Silero VAD.
@@ -86,11 +78,11 @@ class TranscriptorSherpa(
                 featConfig = FeatureConfig(sampleRate = 16000, featureDim = 80),
                 modelConfig = OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(
-                        encoder = m(ArchivosDelModelo.ENCODER),
-                        decoder = m(ArchivosDelModelo.DECODER),
-                        joiner = m(ArchivosDelModelo.JOINER),
+                        encoder = m(ArchivosParaBajar.ENCODER),
+                        decoder = m(ArchivosParaBajar.DECODER),
+                        joiner = m(ArchivosParaBajar.JOINER),
                     ),
-                    tokens = m(ArchivosDelModelo.TOKENS),
+                    tokens = m(ArchivosParaBajar.TOKENS),
                     numThreads = hilos,
                     provider = "cpu",
                     modelType = "nemo_transducer",
@@ -101,7 +93,7 @@ class TranscriptorSherpa(
             null,
             VadModelConfig(
                 sileroVadModelConfig = SileroVadModelConfig(
-                    model = m(ArchivosDelModelo.VAD),
+                    model = m(ArchivosParaBajar.VAD),
                     threshold = 0.5f,
                     minSilenceDuration = 0.25f,
                     minSpeechDuration = 0.25f,

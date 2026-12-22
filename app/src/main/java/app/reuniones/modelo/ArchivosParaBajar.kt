@@ -12,12 +12,19 @@ object ArchivosParaBajar {
     private const val PARAKEET = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/"
     private const val SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 
+    /** Los nombres de los archivos dentro de [AlmacenDelModelo.rutaDeArchivos]: los que baja la descarga y los que lee el transcriptor. */
+    const val ENCODER = "encoder.int8.onnx"
+    const val DECODER = "decoder.int8.onnx"
+    const val JOINER = "joiner.int8.onnx"
+    const val TOKENS = "tokens.txt"
+    const val VAD = "silero_vad.onnx"
+
     val lista = listOf(
-        ArchivoParaBajar("encoder.int8.onnx", PARAKEET + "encoder.int8.onnx", 653_312_901),
-        ArchivoParaBajar("decoder.int8.onnx", PARAKEET + "decoder.int8.onnx", 11_845_274),
-        ArchivoParaBajar("joiner.int8.onnx", PARAKEET + "joiner.int8.onnx", 6_355_277),
-        ArchivoParaBajar("tokens.txt", PARAKEET + "tokens.txt", 93_939),
-        ArchivoParaBajar("silero_vad.onnx", SHERPA + "asr-models/silero_vad.onnx", 643_854),
+        ArchivoParaBajar(ENCODER, PARAKEET + ENCODER, 653_312_901),
+        ArchivoParaBajar(DECODER, PARAKEET + DECODER, 11_845_274),
+        ArchivoParaBajar(JOINER, PARAKEET + JOINER, 6_355_277),
+        ArchivoParaBajar(TOKENS, PARAKEET + TOKENS, 93_939),
+        ArchivoParaBajar(VAD, SHERPA + "asr-models/" + VAD, 643_854),
     )
 
     val totalEnBytes: Long = lista.sumOf { it.bytes }
