@@ -444,6 +444,14 @@ class Reuniones(
         }
     }
 
+    /** El transcriptor del teléfono avisa cuánto lleva de la Transcripción (de 0 a 1). */
+    private fun avanzado(id: Long, fraccion: Float) {
+        pasosEnCurso.update { todos ->
+            val enCurso = todos[id] ?: return@update todos
+            todos + (id to enCurso.copy(real = fraccion.coerceIn(0f, 1f)))
+        }
+    }
+
     private fun dejarDeMedir(id: Long) {
         pasosEnCurso.update { it - id }
     }
@@ -714,7 +722,7 @@ class Reuniones(
 
     private suspend fun transcribirEnElTelefono(reunion: Reunion, ruta: String) {
         if (!almacenDelModelo.estaListo()) esperarElModelo()
-        val segmentos = transcriptorEnElTelefono.transcribir(ruta)
+        val segmentos = transcriptorEnElTelefono.transcribir(ruta) { avanzado(reunion.id, it) }
         // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
         mutex.withLock {
             if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)

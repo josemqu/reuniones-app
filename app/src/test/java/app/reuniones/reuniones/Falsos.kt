@@ -68,8 +68,18 @@ class TranscriptorEnElTelefonoFalso : TranscriptorEnElTelefono {
     var falla: TipoFallo? = null
     val transcritas = mutableListOf<String>()
 
+    /** Se llama mientras "transcribe", para mirar cómo se ve la Reunión en ese momento. */
+    var durante: suspend () -> Unit = {}
+
+    private var alAvanzar: (Float) -> Unit = {}
+
+    /** Avisa, como el transcriptor real, cuánto de la Transcripción va. Solo sirve dentro de [durante]. */
+    fun avanzar(fraccion: Float) = alAvanzar(fraccion)
+
     override suspend fun transcribir(rutaGrabacion: String, alAvanzar: (Float) -> Unit): List<Segmento> {
+        this.alAvanzar = alAvanzar
         transcritas += rutaGrabacion
+        durante()
         falla?.let { throw FalloDeServicio(it, "falla de prueba en el teléfono") }
         return segmentos
     }
