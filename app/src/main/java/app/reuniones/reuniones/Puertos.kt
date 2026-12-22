@@ -57,7 +57,8 @@ interface ColaDeProcesamiento {
     /**
      * Pide procesar la Reunión. [deNuevo] reemplaza un procesamiento anterior (reintento a mano).
      * [necesitaInternet] es false para una Transcripción en el teléfono: corre sin conexión.
-     * El Resumen sí necesita internet; si falta, ese paso espera y reintenta.
+     * El Resumen sí necesita internet; si falta, [Reuniones] vuelve a pedir la Reunión con [necesitaInternet] en true.
+     * Quien corre el trabajo le pasa ese mismo valor a [Reuniones.procesar].
      */
     fun programar(reunionId: Long, deNuevo: Boolean = false, necesitaInternet: Boolean = true)
 

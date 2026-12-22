@@ -167,6 +167,17 @@ class ModeloDelTelefonoTest {
     }
 
     @Test
+    fun unaReunionQueEncuentraLaDescargaFallidaNoBorraLaCausaDeAjustes() = runTest {
+        val reunion = grabada()
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        descargador.estado.value = EstadoDeLaDescarga.Fallida("Falta espacio")
+
+        reuniones.procesar(reunion.id)
+
+        assertEquals(EstadoDelModelo.Falta(modelo.peso, motivo = "Falta espacio"), reuniones.estadoDelModelo().first())
+    }
+
+    @Test
     fun reintentarTrasUnaDescargaFallidaPideLaDescargaDeNuevo() = runTest {
         val reunion = grabada()
         reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)

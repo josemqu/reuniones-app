@@ -24,7 +24,12 @@ class ColaWorkManager(context: Context) : ColaDeProcesamiento {
         val pedido = OneTimeWorkRequestBuilder<ProcesarReunionTrabajo>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(red).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, ESPERA_INICIAL_SEGUNDOS, TimeUnit.SECONDS)
-            .setInputData(workDataOf(ProcesarReunionTrabajo.REUNION to reunionId))
+            .setInputData(
+                workDataOf(
+                    ProcesarReunionTrabajo.REUNION to reunionId,
+                    ProcesarReunionTrabajo.EXIGE_INTERNET to necesitaInternet,
+                ),
+            )
             .apply {
                 // La Transcripción en el teléfono dura mucho y necesita el servicio en primer plano. Un trabajo acelerado
                 // puede arrancarlo aunque la app esté en segundo plano. Sin cuota, corre como uno común.

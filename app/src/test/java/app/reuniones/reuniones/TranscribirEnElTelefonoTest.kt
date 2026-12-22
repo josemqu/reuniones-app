@@ -20,9 +20,10 @@ class TranscribirEnElTelefonoTest {
     private val modelo = AlmacenDelModeloFalso()
     private val formas = AlmacenDeFormaEnMemoria()
     private val cola = ColaFalsa()
+    private val resumidor = ResumidorFalso()
     private val repositorio = RepositorioEnMemoria()
     private val reuniones = Reuniones(
-        repositorio, grabador, reloj, nube, ResumidorFalso(), cola,
+        repositorio, grabador, reloj, nube, resumidor, cola,
         transcriptorEnElTelefono = telefono, almacenDelModelo = modelo, almacenDeForma = formas,
     )
 
@@ -192,7 +193,7 @@ class TranscribirEnElTelefonoTest {
     @Test
     fun elBotonDeSinTranscribirNoPreguntaSiLaReunionYaSeProceso() = runTest {
         val reunion = grabada()
-        reuniones.transcribir(reunion.id)
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_LA_NUBE)
 
         reuniones.preguntarSiTranscribir(reunion.id)
 
@@ -208,6 +209,51 @@ class TranscribirEnElTelefonoTest {
         reuniones.transcribir(enLaNube.id, FormaDeTranscripcion.EN_LA_NUBE)
 
         assertEquals(listOf(enElTelefono.id), cola.sinInternet)
+    }
+
+    @Test
+    fun elResumenDeUnaReunionDelTelefonoVuelveALaColaAEsperarInternet() = runTest {
+        modelo.listo = true
+        resumidor.falla = TipoFallo.SIN_CONEXION
+        val reunion = grabada()
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        cola.sinInternet.clear()
+
+        val resultado = reuniones.procesar(reunion.id, exigiaInternet = false)
+
+        assertEquals(ResultadoProcesamiento.TERMINADO, resultado)
+        assertEquals(listOf(reunion.id), cola.reprogramadas)
+        assertTrue(cola.sinInternet.isEmpty())
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion(reunion.id).estado)
+    }
+
+    @Test
+    fun sinConexionConInternetExigidoReintentaConLaDemoraDeLaCola() = runTest {
+        modelo.listo = true
+        resumidor.falla = TipoFallo.SIN_CONEXION
+        val reunion = grabada()
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+
+        val resultado = reuniones.procesar(reunion.id, exigiaInternet = true)
+
+        assertEquals(ResultadoProcesamiento.REINTENTAR_MAS_TARDE, resultado)
+        assertTrue(cola.reprogramadas.isEmpty())
+    }
+
+    @Test
+    fun unaReunionDelTelefonoYaTranscritaVuelveALaColaPidiendoInternet() = runTest {
+        modelo.listo = true
+        resumidor.falla = TipoFallo.SIN_CONEXION
+        val reunion = grabada()
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        reuniones.procesar(reunion.id)
+        cola.sinInternet.clear()
+        cola.programadas.clear()
+
+        reuniones.recuperarInterrumpidas()
+
+        assertEquals(listOf(reunion.id), cola.programadas)
+        assertTrue(cola.sinInternet.isEmpty())
     }
 
     @Test

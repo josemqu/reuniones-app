@@ -22,7 +22,7 @@ class ProcesamientoTest {
         val reunion = reuniones.iniciar()
         reloj.avanzar(duracion)
         reuniones.terminar()
-        reuniones.transcribir(reunion.id)
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_LA_NUBE)
         return reunion
     }
 

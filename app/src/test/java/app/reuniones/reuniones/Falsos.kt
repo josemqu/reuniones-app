@@ -6,12 +6,12 @@ import java.time.Instant
 /** Termina la Grabación y contesta «Transcribir» a la pregunta, como el usuario que quiere procesarla ya. */
 suspend fun Reuniones.terminarYTranscribir() {
     terminar()
-    porConfirmarTranscripcion.value?.let { transcribir(it.reunion.id) }
+    porConfirmarTranscripcion.value?.let { transcribir(it.reunion.id, FormaDeTranscripcion.EN_LA_NUBE) }
 }
 
 /** Carga un audio y contesta «Transcribir» a la pregunta. */
 suspend fun Reuniones.cargarYTranscribir(audio: AudioACargar): Reunion =
-    cargar(audio).also { transcribir(it.id) }
+    cargar(audio).also { transcribir(it.id, FormaDeTranscripcion.EN_LA_NUBE) }
 
 /** Reloj que avanza solo cuando el test lo pide. */
 class RelojFalso(private var instante: Instant) : Reloj {

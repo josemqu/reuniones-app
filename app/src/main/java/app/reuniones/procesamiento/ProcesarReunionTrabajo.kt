@@ -37,7 +37,7 @@ class ProcesarReunionTrabajo(context: Context, params: WorkerParameters) : Corou
             Log.w(TAG, "Sin servicio en primer plano para procesar", e)
             if (!reuniones.sePuedeProcesarSinPrimerPlano(id)) return Result.retry()
         }
-        return when (reuniones.procesar(id)) {
+        return when (reuniones.procesar(id, exigiaInternet = inputData.getBoolean(EXIGE_INTERNET, true))) {
             ResultadoProcesamiento.TERMINADO -> Result.success()
             ResultadoProcesamiento.REINTENTAR_MAS_TARDE -> Result.retry()
         }
@@ -68,6 +68,9 @@ class ProcesarReunionTrabajo(context: Context, params: WorkerParameters) : Corou
 
     companion object {
         const val REUNION = "reunion"
+
+        /** Si la cola pidió este trabajo con internet. Un trabajo viejo, sin el dato, cuenta como que sí. */
+        const val EXIGE_INTERNET = "exige_internet"
         private const val TAG = "ProcesarReunion"
         private const val CANAL = "procesamiento"
         private const val ID_NOTIFICACION_BASE = 1000

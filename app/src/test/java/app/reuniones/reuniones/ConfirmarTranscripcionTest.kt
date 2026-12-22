@@ -57,7 +57,7 @@ class ConfirmarTranscripcionTest {
     fun transcribirMandaLaReunionAProcesarYCierraLaPregunta() = runTest {
         val reunion = grabada()
 
-        reuniones.transcribir(reunion.id)
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_LA_NUBE)
 
         assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, estado(reunion.id))
         assertEquals(listOf(reunion.id), cola.programadas)
@@ -83,7 +83,7 @@ class ConfirmarTranscripcionTest {
         val reunion = grabada()
         reuniones.dejarSinTranscribir(reunion.id)
 
-        reuniones.transcribir(reunion.id)
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_LA_NUBE)
         reuniones.procesar(reunion.id)
 
         assertEquals(EstadoReunion.LISTA, estado(reunion.id))
@@ -128,8 +128,8 @@ class ConfirmarTranscripcionTest {
     fun pedirTranscribirDosVecesProgramaUnaSola() = runTest {
         val reunion = grabada()
 
-        reuniones.transcribir(reunion.id)
-        reuniones.transcribir(reunion.id)
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_LA_NUBE)
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_LA_NUBE)
 
         assertEquals(listOf(reunion.id), cola.programadas)
     }

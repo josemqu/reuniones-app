@@ -118,9 +118,6 @@ class AlmacenDeFormaEnMemoria(private var forma: FormaDeTranscripcion? = null) :
     }
 }
 
-/** Una Reunión que se transcribe en el teléfono se procesa sin internet; el paso del Resumen espera la conexión por su cuenta. */
-internal fun Reunion.necesitaInternet(): Boolean = !enElTelefono
-
 /** Si la Reunión se transcribe en el teléfono. Es el único lugar donde se decide: el resto del código pregunta acá. */
 internal val Reunion.enElTelefono: Boolean get() = forma == FormaDeTranscripcion.EN_EL_TELEFONO
 
