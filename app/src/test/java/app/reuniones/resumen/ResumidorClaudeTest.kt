@@ -291,4 +291,19 @@ class ResumidorClaudeTest {
 
     /** El prompt y el esquema fijados en script-prueba/: la app tiene que mandar exactamente eso. */
     private fun scriptDePrueba(nombre: String): String = File("../script-prueba/$nombre").readText()
+
+    @Test
+    fun sinHablantesMandaElPromptSinHablantes() = runTest {
+        servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
+        val sinHablantes = "[0:00:00] Bueno, arranquemos.\n[0:00:06] Dale."
+
+        resumidor().resumir(sinHablantes, conHablantes = false)
+
+        val cuerpo = Json.parseToJsonElement(servidor.takeRequest().body.readUtf8()).jsonObject
+        val contenido = cuerpo["messages"]!!.jsonArray.single().jsonObject["content"]!!.jsonPrimitive.content
+        val esperado = File("src/main/resources/resumen/prompt-sin-hablantes.md").readText().replace("{{TRANSCRIPCION}}", sinHablantes)
+        assertEquals(esperado, contenido)
+        // No es el prompt con Hablantes: ese pide citar Hablantes que esta Transcripción no tiene.
+        assertFalse(contenido == File("src/main/resources/resumen/prompt.md").readText().replace("{{TRANSCRIPCION}}", sinHablantes))
+    }
 }
