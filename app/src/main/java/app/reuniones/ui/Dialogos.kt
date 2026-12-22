@@ -37,6 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -292,7 +296,7 @@ fun NombreHablanteHoja(
         containerColor = colores.fondo,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        LaunchedEffect(Unit) { foco.requestFocus() }
+        EnfocarYAbrirElTeclado(foco)
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text(
                 stringResource(if (actual.isEmpty()) R.string.ponerle_nombre else R.string.cambiar_nombre),
@@ -370,6 +374,21 @@ fun NombreHablanteHoja(
     }
 }
 
+/**
+ * Pone el cursor en el campo y abre el teclado. Va adentro del contenido de la ventana: espera a que esa ventana
+ * tenga el foco, porque si se pide antes Android marca el campo pero no abre el teclado.
+ */
+@Composable
+private fun EnfocarYAbrirElTeclado(foco: FocusRequester) {
+    val ventana = LocalWindowInfo.current
+    val teclado = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        snapshotFlow { ventana.isWindowFocused }.first { it }
+        foco.requestFocus()
+        teclado?.show()
+    }
+}
+
 @Composable
 private fun TextoDialog(
     titulo: String,
@@ -383,13 +402,13 @@ private fun TextoDialog(
     val colores = Pizarra.colores
     var valor by remember { mutableStateOf(TextFieldValue(actual, TextRange(0, actual.length))) }
     val foco = remember { FocusRequester() }
-    LaunchedEffect(Unit) { foco.requestFocus() }
     AlertDialog(
         onDismissRequest = onCancelar,
         containerColor = colores.fondo,
         shape = MaterialTheme.shapes.extraLarge,
         title = { Text(titulo, style = MaterialTheme.typography.headlineSmall) },
         text = {
+            EnfocarYAbrirElTeclado(foco)
             Column {
                 if (explicacion != null) {
                     Text(explicacion, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
