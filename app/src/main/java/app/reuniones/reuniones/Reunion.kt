@@ -24,6 +24,8 @@ data class Reunion(
     val tiempoTranscribir: Duration? = null,
     /** Cuánto tardó el último Resumir que salió bien. Vacío si no se midió (Reuniones viejas). */
     val tiempoResumir: Duration? = null,
+    /** De qué forma se pidió la Transcripción. Vacío si todavía no se pidió, o en Reuniones viejas (que fueron en la nube). */
+    val forma: FormaDeTranscripcion? = null,
 )
 
 private val DIA_DEL_TITULO = java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale.forLanguageTag("es-AR"))
@@ -33,11 +35,25 @@ fun tituloPropuesto(reunion: Reunion, zona: java.time.ZoneId = java.time.ZoneId.
     "Reunión del " + DIA_DEL_TITULO.format(reunion.inicio.atZone(zona))
 
 /**
- * La pregunta de si transcribir una Reunión recién grabada o cargada.
+ * La pregunta de si transcribir una Reunión, y de qué forma. Sale al terminar de grabar, al cargar un audio, o al tocar «Transcribir» en una Reunión Sin transcribir.
  * [dolares]: el Costo estimado de la Transcripción (sin el Resumen, que no se puede saber antes).
  * [sePuedeDescartar]: la Grabación es tan corta que también se ofrece descartarla.
  */
-data class PreguntaDeTranscripcion(val reunion: Reunion, val dolares: Double, val sePuedeDescartar: Boolean)
+data class PreguntaDeTranscripcion(
+    val reunion: Reunion,
+    val dolares: Double,
+    val sePuedeDescartar: Boolean,
+    /** La forma que viene elegida: la última que usó el usuario, o la nube la primera vez. */
+    val marcada: FormaDeTranscripcion = FormaDeTranscripcion.EN_LA_NUBE,
+    /** Cuánto se espera que tarde en la nube. */
+    val tiempoEnLaNube: Duration = Duration.ZERO,
+    /** Cuánto se espera que tarde en el teléfono: unos 15 minutos por hora de audio. */
+    val tiempoEnElTelefono: Duration = Duration.ZERO,
+    /** Si el modelo para transcribir en el teléfono ya está descargado. */
+    val modeloListo: Boolean = false,
+    /** Cuánto pesa el modelo, en bytes. */
+    val pesoDelModelo: Long = 0,
+)
 
 /** Los pasos del procesamiento, en orden. Cada uno guarda su resultado antes de seguir. */
 enum class PasoProcesamiento {

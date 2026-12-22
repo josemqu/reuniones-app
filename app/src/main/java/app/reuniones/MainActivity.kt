@@ -326,7 +326,7 @@ private fun AppReuniones(
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
-                    onTranscribir = { scope.launch { reuniones.transcribir(it.id) } },
+                    onTranscribir = { scope.launch { reuniones.preguntarSiTranscribir(it.id) } },
                     avisoDeRehacer = avisoDeRehacer,
                     onRehacerResumen = { scope.launch { reuniones.rehacerResumen(it.id) } },
                     onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
@@ -385,7 +385,7 @@ private fun AppReuniones(
         val id = pregunta.reunion.id
         TranscribirDialog(
             pregunta = pregunta,
-            onTranscribir = { scope.launch { reuniones.transcribir(id) } },
+            onTranscribir = { forma -> scope.launch { reuniones.transcribir(id, forma) } },
             onAhoraNo = { reuniones.dejarSinTranscribir(id) },
             onDescartar = {
                 if (abierta == id) abierta = NINGUNA

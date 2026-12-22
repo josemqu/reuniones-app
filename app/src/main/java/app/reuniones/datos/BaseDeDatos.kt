@@ -33,16 +33,17 @@ import kotlinx.coroutines.flow.Flow
  * Versión 9: cuánto tardaron Transcribir y Resumir en cada Reunión. Las de antes quedan sin datos.
  * Versión 10: el detalle del rechazo de un servicio.
  * Versión 11: tokens del último Resumen en el Costo. Las Reuniones de antes quedan sin ese dato.
+ * Versión 12: con qué forma se pidió la Transcripción (en el teléfono o en la nube). Las de antes quedan sin dato: fueron en la nube.
  */
 @Database(
     entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class, CostoEntidad::class],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
-        AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12),
     ],
 )
 abstract class BaseDeDatos : RoomDatabase() {
@@ -82,6 +83,8 @@ data class ReunionEntidad(
     val tiempoTranscribirMs: Long? = null,
     /** Cuánto tardó Resumir, en milisegundos. Vacío si no se midió. */
     val tiempoResumirMs: Long? = null,
+    /** Con qué forma se pidió la Transcripción: el nombre de FormaDeTranscripcion. Vacío si no se pidió o es de antes de la versión 12. */
+    val forma: String? = null,
 )
 
 /** Marca que la Reunión ya se transcribió, aunque la Transcripción haya salido vacía. */

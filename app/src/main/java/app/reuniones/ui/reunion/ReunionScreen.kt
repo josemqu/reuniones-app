@@ -646,7 +646,7 @@ private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance:
 private fun SinTranscribir(reunion: Reunion, onTranscribir: () -> Unit) {
     val colores = Pizarra.colores
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Aviso(R.drawable.ic_info, stringResource(R.string.sin_transcribir_texto, formatoDolares(Precios.dolaresDeTranscribir(reunion.duracion))))
+        Aviso(R.drawable.ic_info, stringResource(R.string.sin_transcribir_texto))
         Button(
             onClick = onTranscribir,
             modifier = Modifier.heightIn(min = 48.dp),

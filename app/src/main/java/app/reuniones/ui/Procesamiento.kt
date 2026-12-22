@@ -80,6 +80,8 @@ fun detalleError(error: ErrorProcesamiento): String {
         }
         TipoFallo.SIN_GRABACION -> stringResource(R.string.error_sin_grabacion)
         TipoFallo.AUDIO_MUY_GRANDE -> stringResource(R.string.error_audio_muy_grande, servicio)
+        TipoFallo.FALTA_EL_MODELO -> stringResource(R.string.error_falta_el_modelo)
+        TipoFallo.FALLO_EN_EL_TELEFONO -> stringResource(R.string.error_fallo_en_el_telefono)
     }
 }
 

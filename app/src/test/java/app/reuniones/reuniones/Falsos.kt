@@ -62,6 +62,29 @@ class TranscriptorFalso : Transcriptor {
     }
 }
 
+/** Transcriptor en el teléfono que no usa el modelo: devuelve lo que el test le pide, o falla. */
+class TranscriptorEnElTelefonoFalso : TranscriptorEnElTelefono {
+    var segmentos: List<Segmento> = listOf(Segmento(1, Duration.ZERO, Duration.ofSeconds(4), "Bueno, arranquemos."))
+    var falla: TipoFallo? = null
+    val transcritas = mutableListOf<String>()
+
+    override suspend fun transcribir(rutaGrabacion: String, alAvanzar: (Float) -> Unit): List<Segmento> {
+        transcritas += rutaGrabacion
+        falla?.let { throw FalloDeServicio(it, "falla de prueba en el teléfono") }
+        return segmentos
+    }
+}
+
+/** Almacén del modelo que dice lo que el test le pide. */
+class AlmacenDelModeloFalso : AlmacenDelModelo {
+    var listo = false
+    var peso = 672_000_000L
+
+    override fun estaListo() = listo
+    override fun pesoEnBytes() = peso
+    override fun rutaDeArchivos(): String? = if (listo) "/modelo" else null
+}
+
 /** Resumidor que no llama a Claude: devuelve lo que el test le pide, o falla. */
 class ResumidorFalso : Resumidor {
     var resumen = Resumen(

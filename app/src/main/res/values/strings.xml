@@ -91,12 +91,18 @@
 
     <!-- Descartar -->
     <string name="transcribir_titulo">¿Transcribís la Reunión?</string>
-    <string name="transcribir_texto">Dura %1$s. Transcribirla cuesta unos %2$s; el Resumen se cobra aparte.</string>
+    <string name="transcribir_texto">Dura %1$s. El Resumen lo escribe siempre Claude y se cobra aparte.</string>
+    <string name="forma_telefono">En el teléfono</string>
+    <string name="forma_telefono_detalle">Gratis · unos %1$s · Sin Hablantes</string>
+    <string name="forma_telefono_sin_modelo">Falta descargar el modelo (%1$s)</string>
+    <string name="forma_nube">En la nube</string>
+    <string name="forma_nube_detalle">Unos %1$s · unos %2$s · Con Hablantes</string>
+    <string name="descargar_y_transcribir">Descargar y transcribir</string>
     <string name="transcribir_texto_corta">Duró menos de 30 segundos. Si la descartás, la Reunión no queda en la lista.</string>
     <string name="transcribir">Transcribir</string>
     <string name="ahora_no">Ahora no</string>
     <string name="descartar">Descartar</string>
-    <string name="sin_transcribir_texto">Todavía no pediste transcribir esta Reunión. Transcribirla cuesta unos %1$s; el Resumen se cobra aparte.</string>
+    <string name="sin_transcribir_texto">Todavía no pediste transcribir esta Reunión. Podés hacerlo en el teléfono o en la nube.</string>
 
     <!-- Reunión -->
     <string name="reunion_meta">%1$s · %2$s · %3$s</string>
@@ -153,6 +159,8 @@
     <string name="error_servidor">%1$s no respondió.</string>
     <string name="error_sin_conexion">No se pudo conectar con %1$s.</string>
     <string name="error_rechazado">%1$s no pudo leer la Grabación.</string>
+    <string name="error_falta_el_modelo">Falta descargar el modelo para transcribir en el teléfono.</string>
+    <string name="error_fallo_en_el_telefono">El teléfono no pudo transcribir la Grabación.</string>
     <string name="error_sin_grabacion">La Reunión no tiene Grabación.</string>
     <string name="error_audio_muy_grande">El audio pesa más de 3 GB, lo máximo que acepta %1$s.</string>
     <string name="error_sin_creditos_elevenlabs">ElevenLabs dice que no alcanzan los créditos para este audio, o que la clave llegó a su límite de créditos. Revisá el límite de la clave en ElevenLabs.</string>

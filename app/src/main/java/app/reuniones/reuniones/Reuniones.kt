@@ -36,6 +36,12 @@ class Reuniones(
     private val sinSaldo: AlmacenDeSinSaldo = AlmacenDeSinSaldoEnMemoria(),
     private val consultaDeSaldo: ConsultaDeSaldo? = null,
     private val esperaAntesDeLeerElSaldo: Duration = ESPERA_ANTES_DE_LEER_EL_SALDO,
+    /** Transcribe Reuniones pedidas «En el teléfono». Sin modelo, la app usa uno que dice que falta. */
+    private val transcriptorEnElTelefono: TranscriptorEnElTelefono = SinTranscriptorEnElTelefono,
+    /** Dónde están los archivos del modelo de [transcriptorEnElTelefono]. */
+    private val almacenDelModelo: AlmacenDelModelo = SinModelo,
+    /** Con qué forma se transcribió la última vez, para marcarla la próxima. */
+    private val almacenDeForma: AlmacenDeFormaDeTranscripcion = AlmacenDeFormaEnMemoria(),
 ) {
 
     /**
@@ -237,12 +243,23 @@ class Reuniones(
      * El usuario pide transcribir una Reunión Sin transcribir: va a la cola. Es el único camino
      * por el que una Reunión nueva se manda a un servicio. En cualquier otro estado no hace nada.
      */
-    suspend fun transcribir(id: Long): Unit = mutex.withLock {
+    suspend fun transcribir(id: Long, forma: FormaDeTranscripcion = FormaDeTranscripcion.EN_LA_NUBE): Unit = mutex.withLock {
         olvidarPregunta(id)
         val reunion = repositorio.buscar(id) ?: return
         if (reunion.estado != EstadoReunion.SIN_TRANSCRIBIR) return
-        repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO))
+        repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, forma = forma))
+        almacenDeForma.guardar(forma)
         cola.programar(id)
+    }
+
+    /**
+     * El usuario toca «Transcribir» en una Reunión Sin transcribir: se abre la misma pregunta que al terminar de grabar.
+     * No hace nada si la Reunión ya no está Sin transcribir.
+     */
+    suspend fun preguntarSiTranscribir(id: Long): Unit = mutex.withLock {
+        val reunion = repositorio.buscar(id) ?: return
+        if (reunion.estado != EstadoReunion.SIN_TRANSCRIBIR) return
+        preguntar(reunion)
     }
 
     /** «Ahora no»: cierra la pregunta. La Reunión queda Sin transcribir, con su Grabación. */
@@ -330,7 +347,7 @@ class Reuniones(
     private suspend fun empezarAMedir(reunion: Reunion, paso: PasoProcesamiento): Duration {
         val inicio = reloj.marca()
         val anteriores = repositorio.observarTodas().first().filter { it.id != reunion.id }
-        pasosEnCurso.update { it + (reunion.id to PasoEnCurso(paso, inicio, tiempoEsperado(paso, reunion.duracion, anteriores))) }
+        pasosEnCurso.update { it + (reunion.id to PasoEnCurso(paso, inicio, tiempoEsperado(paso, reunion.duracion, anteriores, reunion.forma ?: FormaDeTranscripcion.EN_LA_NUBE))) }
         return inicio
     }
 
@@ -450,7 +467,7 @@ class Reuniones(
             }
             if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo, fallo.detalle)
             // Cada paso que sale bien empieza la cuenta de intentos de nuevo y guarda cuánto tardó.
-            if (paso.nombre == PasoProcesamiento.TRANSCRIBIR) alTranscribir()
+            if (paso.nombre == PasoProcesamiento.TRANSCRIBIR && actual.forma != FormaDeTranscripcion.EN_EL_TELEFONO) alTranscribir()
             val tardo = inicio?.let { reloj.marca() - it }
             actualizar(id) {
                 when (paso.nombre) {
@@ -471,7 +488,8 @@ class Reuniones(
     private suspend fun trasFallo(id: Long, paso: PasoProcesamiento, tipo: TipoFallo, detalle: String?): ResultadoProcesamiento {
         var resultado = ResultadoProcesamiento.TERMINADO
         actualizar(id) {
-            val fallos = if (tipo == TipoFallo.SIN_CONEXION) fallosSeguidos else fallosSeguidos + 1
+            val espera = tipo == TipoFallo.SIN_CONEXION || tipo == TipoFallo.FALTA_EL_MODELO
+            val fallos = if (espera) fallosSeguidos else fallosSeguidos + 1
             if (tipo.reintentable && fallos < INTENTOS_AUTOMATICOS) {
                 resultado = ResultadoProcesamiento.REINTENTAR_MAS_TARDE
                 copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, fallosSeguidos = fallos)
@@ -559,6 +577,35 @@ class Reuniones(
         val hacer: suspend (Reunion) -> Unit,
     )
 
+    /**
+     * Transcribe en el teléfono. Sin el modelo no llama a nadie: la Reunión espera ([TipoFallo.FALTA_EL_MODELO])
+     * y sigue sola cuando el modelo esté. No gasta Saldo ni suma Costo, y nunca prueba con ElevenLabs.
+     */
+    private suspend fun transcribirEnElTelefono(reunion: Reunion, ruta: String) {
+        if (!almacenDelModelo.estaListo()) throw FalloDeServicio(TipoFallo.FALTA_EL_MODELO, "Falta descargar el modelo")
+        val segmentos = transcriptorEnElTelefono.transcribir(ruta)
+        // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
+        mutex.withLock {
+            if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)
+        }
+    }
+
+    /** Transcribe con ElevenLabs. Gasta Saldo: suma el uso al Costo y marca si se quedó sin Saldo. */
+    private suspend fun transcribirEnLaNube(reunion: Reunion, ruta: String) {
+        val transcrita = try {
+            transcriptor.transcribir(ruta) { subido(reunion.id, it) }
+        } catch (e: FalloDeServicio) {
+            if (e.tipo == TipoFallo.SIN_CREDITOS) consultaDeSaldo?.marcarSinSaldo(true)
+            throw e
+        }
+        consultaDeSaldo?.marcarSinSaldo(false)
+        // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
+        mutex.withLock {
+            sumarCosto(reunion.id, Costo(segundosAudio = transcrita.segundosAudio))
+            if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, transcrita.segmentos)
+        }
+    }
+
     private val pasos = listOf(
         Paso(
             nombre = PasoProcesamiento.UNIR_PEDAZOS,
@@ -582,18 +629,7 @@ class Reuniones(
             hacer = { reunion ->
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
-                val transcrita = try {
-                    transcriptor.transcribir(ruta) { subido(reunion.id, it) }
-                } catch (e: FalloDeServicio) {
-                    if (e.tipo == TipoFallo.SIN_CREDITOS) consultaDeSaldo?.marcarSinSaldo(true)
-                    throw e
-                }
-                consultaDeSaldo?.marcarSinSaldo(false)
-                // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
-                mutex.withLock {
-                    sumarCosto(reunion.id, Costo(segundosAudio = transcrita.segundosAudio))
-                    if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, transcrita.segmentos)
-                }
+                if (reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO) transcribirEnElTelefono(reunion, ruta) else transcribirEnLaNube(reunion, ruta)
             },
         ),
         Paso(
@@ -635,11 +671,17 @@ class Reuniones(
         ),
     )
 
-    private fun preguntar(reunion: Reunion) {
+    private suspend fun preguntar(reunion: Reunion) {
+        val anteriores = repositorio.observarTodas().first().filter { it.id != reunion.id }
         _porConfirmarTranscripcion.value = PreguntaDeTranscripcion(
             reunion = reunion,
             dolares = Precios.dolaresDeTranscribir(reunion.duracion),
             sePuedeDescartar = reunion.duracion < DURACION_MINIMA,
+            marcada = almacenDeForma.ultima() ?: FormaDeTranscripcion.EN_LA_NUBE,
+            tiempoEnLaNube = tiempoEsperado(PasoProcesamiento.TRANSCRIBIR, reunion.duracion, anteriores, FormaDeTranscripcion.EN_LA_NUBE),
+            tiempoEnElTelefono = tiempoDeTranscribirEnElTelefono(reunion.duracion),
+            modeloListo = almacenDelModelo.estaListo(),
+            pesoDelModelo = almacenDelModelo.pesoEnBytes(),
         )
     }
 
