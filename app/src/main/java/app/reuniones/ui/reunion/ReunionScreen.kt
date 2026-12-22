@@ -102,6 +102,7 @@ import app.reuniones.R
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.AvisoDeRehacer
+import app.reuniones.reuniones.EstadoDelModelo
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.rehaceElResumen
 import app.reuniones.reuniones.PasoProcesamiento
@@ -174,6 +175,8 @@ fun ReunionScreen(
     estadisticas: Estadisticas = Estadisticas(),
     /** Cuánto avanzó el paso que se está haciendo. Vacío si no se está haciendo ninguno. */
     avance: AvanceDePaso? = null,
+    /** Cuánto lleva la descarga del modelo, si la Reunión espera que termine para transcribirse en el teléfono. */
+    descargaDelModelo: EstadoDelModelo.Descargando? = null,
     onVolver: () -> Unit,
     onCambiarTitulo: (String) -> Unit = {},
     onNombrarHablante: (hablante: Int, nombre: String, todasSusVoces: Boolean) -> Unit = { _, _, _ -> },
@@ -443,7 +446,7 @@ fun ReunionScreen(
                     item { PartesDelResumen(checkNotNull(resumen), nombres, onMarcarTarea) }
                 }
                 reunion.estado == EstadoReunion.SIN_TRANSCRIBIR -> item { SinTranscribir(reunion, onTranscribir) }
-                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance) }
+                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance, descargaDelModelo) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
                 transcripcion.isEmpty() -> item { Aviso(R.drawable.ic_mic_off, stringResource(R.string.transcripcion_vacia)) }
                 resumen != null -> item {
@@ -568,7 +571,7 @@ private fun TextoSuelto(texto: String) {
 
 /** Los tres pasos del procesamiento: hechos con círculo relleno, el que corre con anillo, pendientes vacíos. */
 @Composable
-private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso? = null) {
+private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso? = null, descarga: EstadoDelModelo.Descargando? = null) {
     val error = reunion.error.takeIf { reunion.estado == EstadoReunion.CON_ERROR }
     val pasos = pasosDeProcesamiento(reunion.estado, error, transcrita = transcripcion != null)
     val esperando = reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO
@@ -587,6 +590,8 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: Avan
                     p.estado == EstadoPaso.HECHO -> stringResource(R.string.paso_transcripcion_lista) to
                         if (reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO) "" else textoHablantes(transcripcion?.let(::cantidadHablantes) ?: 0)
                     p.estado == EstadoPaso.FALLO && error != null -> tituloError(error) to detalleError(error)
+                    esperaAqui && descarga != null -> stringResource(R.string.paso_descargando_modelo) to
+                        stringResource(if (descarga.esperandoWifi) R.string.paso_descargando_modelo_wifi else R.string.paso_descargando_modelo_texto)
                     esperaAqui -> stringResource(R.string.paso_esperando_internet) to
                         stringResource(R.string.paso_esperando_internet_texto)
                     else -> stringResource(R.string.paso_transcribiendo) to stringResource(R.string.paso_transcribiendo_texto)
@@ -607,7 +612,7 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: Avan
                     PasoVisible.RESUMEN -> it.paso == PasoProcesamiento.RESUMIR
                     PasoVisible.GRABACION -> false
                 }
-            }?.fraccion
+            }?.fraccion ?: descarga?.fraccion?.takeIf { esperaAqui && p.paso == PasoVisible.TRANSCRIPCION }
             val rotativos = if (p.estado == EstadoPaso.EN_CURSO && !esperaAqui) {
                 when (p.paso) {
                     PasoVisible.TRANSCRIPCION -> faseDeEstado(PasoProcesamiento.TRANSCRIBIR, avance)
@@ -617,7 +622,8 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: Avan
             } else {
                 null
             }
-            Paso(p.estado, titulo, texto, fraccion, rotativos)
+            val bajandoElModelo = esperaAqui && descarga != null && p.paso == PasoVisible.TRANSCRIPCION
+            Paso(if (bajandoElModelo) EstadoPaso.EN_CURSO else p.estado, titulo, texto, fraccion, rotativos)
         }
     }
 }
@@ -632,10 +638,10 @@ private fun textoHablantes(cantidad: Int): String = when (cantidad) {
 
 /** Pasos y la nota con ícono. [transcrita]: ya hay Transcripción guardada. */
 @Composable
-private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso?) {
+private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso?, descarga: EstadoDelModelo.Descargando? = null) {
     val colores = Pizarra.colores
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Pasos(reunion, transcripcion, avance)
+        Pasos(reunion, transcripcion, avance, descarga)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
             Text(stringResource(R.string.procesando_aviso), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
