@@ -21,6 +21,7 @@ object Estado {
     fun carpeta(ctx: Context) = File(ctx.filesDir, "informes").apply { mkdirs() }
     fun archivoRegistro(ctx: Context) = File(carpeta(ctx), "registro.txt")
     fun archivoTranscripcion(ctx: Context) = File(carpeta(ctx), "transcripcion.txt")
+    fun archivoHablantes(ctx: Context) = File(carpeta(ctx), "hablantes.txt")
 
     @Synchronized
     fun iniciar(ctx: Context) {

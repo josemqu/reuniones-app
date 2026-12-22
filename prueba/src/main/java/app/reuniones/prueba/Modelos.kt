@@ -26,6 +26,12 @@ object Modelos {
             5992913,
         ),
         Archivo("titanet_small.onnx", GH + "speaker-recongition-models/nemo_en_titanet_small.onnx", 40257283),
+        Archivo("titanet_large.onnx", GH + "speaker-recongition-models/nemo_en_titanet_large.onnx", 101405493),
+        Archivo(
+            "campplus.onnx",
+            GH + "speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+            28281165,
+        ),
     )
 
     val total = lista.sumOf { it.bytes }

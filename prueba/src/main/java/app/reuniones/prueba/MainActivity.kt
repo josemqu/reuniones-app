@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -28,9 +27,11 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,7 +56,6 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Estado.iniciar(this)
         // Para probar en el emulador: adb shell am start ... --es audio /ruta/al/audio
         val inicial = intent.getStringExtra("audio")?.let { Uri.fromFile(File(it)) }
@@ -77,6 +78,11 @@ private fun Pantalla(inicial: Uri?) {
     var audio by remember { mutableStateOf(inicial) }
     var nombreAudio by remember { mutableStateOf(inicial?.lastPathSegment ?: "") }
     var hablantes by remember { mutableStateOf(true) }
+    var personas by remember { mutableStateOf("") }
+
+    // La pantalla queda encendida solo mientras bajan los modelos.
+    val vista = LocalView.current
+    SideEffect { vista.keepScreenOn = bajando }
 
     val elegir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -95,14 +101,15 @@ private fun Pantalla(inicial: Uri?) {
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
     ) {
-        Text("Prueba de Transcripción local", style = MaterialTheme.typography.titleLarge)
+        Text("Prueba de Transcripción local (2)", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(12.dp))
 
         Text("1. Modelos", style = MaterialTheme.typography.titleMedium)
         if (modelosListos) {
             Text("Los modelos están en el teléfono.")
         } else {
-            Text("Hay que bajar unos ${Modelos.total / 1_000_000} MB. Usá wifi y dejá esta pantalla abierta.")
+            val falta = Modelos.lista.filter { !Modelos.listo(ctx, it) }.sumOf { it.bytes }
+            Text("Falta bajar unos ${falta / 1_000_000} MB. Usá wifi y dejá esta pantalla abierta.")
             if (bajando) {
                 LinearProgressIndicator(
                     progress = { bajados.toFloat() / Modelos.total },
@@ -136,10 +143,17 @@ private fun Pantalla(inicial: Uri?) {
             Checkbox(checked = hablantes, onCheckedChange = { hablantes = it }, enabled = !corriendo)
             Text("Separar Hablantes")
         }
+        OutlinedTextField(
+            value = personas,
+            onValueChange = { nuevo -> personas = nuevo.filter { it.isDigit() }.take(2) },
+            label = { Text("¿Cuántas personas hablaron? (si lo sabés)") },
+            enabled = !corriendo,
+            singleLine = true,
+        )
         Spacer(Modifier.height(16.dp))
 
         Text("3. Prueba", style = MaterialTheme.typography.titleMedium)
-        Text("Desenchufá el teléfono antes de empezar, para medir la batería. Podés apagar la pantalla.")
+        Text("Desenchufá el teléfono. Tocá Empezar y apagá la pantalla enseguida. La prueba tarda unos 25 minutos.")
         if (corriendo) {
             Text(avance, style = MaterialTheme.typography.bodyLarge)
             OutlinedButton(onClick = { Estado.cancelar = true }) { Text("Cancelar") }
@@ -152,7 +166,8 @@ private fun Pantalla(inicial: Uri?) {
                         ctx,
                         Intent(ctx, PruebaService::class.java)
                             .putExtra("uri", audio.toString())
-                            .putExtra("hablantes", hablantes),
+                            .putExtra("hablantes", hablantes)
+                            .putExtra("personas", personas.toIntOrNull() ?: 0),
                     )
                 },
             ) { Text("Empezar prueba") }
@@ -160,11 +175,12 @@ private fun Pantalla(inicial: Uri?) {
         Spacer(Modifier.height(16.dp))
 
         Text("4. Resultado", style = MaterialTheme.typography.titleMedium)
-        Button(onClick = { compartir(ctx, Estado.archivoRegistro(ctx)) }, enabled = lineas.isNotEmpty()) {
-            Text("Compartir medidas")
-        }
+        Button(
+            onClick = { compartir(ctx, listOf(Estado.archivoRegistro(ctx), Estado.archivoHablantes(ctx))) },
+            enabled = lineas.isNotEmpty() && !corriendo,
+        ) { Text("Compartir medidas") }
         Text("Las medidas no tienen el texto de la Reunión.", style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { compartir(ctx, Estado.archivoTranscripcion(ctx)) }, enabled = !corriendo) {
+        OutlinedButton(onClick = { compartir(ctx, listOf(Estado.archivoTranscripcion(ctx))) }, enabled = !corriendo) {
             Text("Compartir Transcripción")
         }
         Spacer(Modifier.height(12.dp))
@@ -179,13 +195,20 @@ private fun nombreDe(ctx: Context, uri: Uri): String =
         }
     }.getOrNull() ?: "Audio elegido"
 
-private fun compartir(ctx: Context, archivo: File) {
-    if (!archivo.exists() || archivo.length() == 0L) return
-    val uri = FileProvider.getUriForFile(ctx, "app.reuniones.prueba.files", archivo)
-    val enviar = Intent(Intent.ACTION_SEND)
-        .setType("text/plain")
-        .putExtra(Intent.EXTRA_STREAM, uri)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    enviar.clipData = ClipData.newRawUri(archivo.name, uri)
-    ctx.startActivity(Intent.createChooser(enviar, "Compartir " + archivo.name))
+private fun compartir(ctx: Context, archivos: List<File>) {
+    val uris = ArrayList(
+        archivos.filter { it.exists() && it.length() > 0L }
+            .map { FileProvider.getUriForFile(ctx, "app.reuniones.prueba.files", it) },
+    )
+    if (uris.isEmpty()) return
+    val enviar = if (uris.size == 1) {
+        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+    } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+    }
+    enviar.setType("text/plain").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    val clip = ClipData.newRawUri("informe", uris[0])
+    for (u in uris.drop(1)) clip.addItem(ClipData.Item(u))
+    enviar.clipData = clip
+    ctx.startActivity(Intent.createChooser(enviar, "Compartir"))
 }
