@@ -161,6 +161,8 @@
     <string name="error_rechazado">%1$s no pudo leer la Grabación.</string>
     <string name="error_falta_el_modelo">Falta descargar el modelo para transcribir en el teléfono.</string>
     <string name="error_fallo_en_el_telefono">El teléfono no pudo transcribir la Grabación.</string>
+    <string name="error_fallo_la_descarga">No se pudo descargar el modelo.</string>
+    <string name="error_fallo_la_descarga_con_causa">No se pudo descargar el modelo. %1$s</string>
     <string name="error_sin_grabacion">La Reunión no tiene Grabación.</string>
     <string name="error_audio_muy_grande">El audio pesa más de 3 GB, lo máximo que acepta %1$s.</string>
     <string name="error_sin_creditos_elevenlabs">ElevenLabs dice que no alcanzan los créditos para este audio, o que la clave llegó a su límite de créditos. Revisá el límite de la clave en ElevenLabs.</string>

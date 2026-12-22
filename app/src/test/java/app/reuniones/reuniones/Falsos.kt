@@ -83,6 +83,9 @@ class AlmacenDelModeloFalso : AlmacenDelModelo {
     override fun estaListo() = listo
     override fun pesoEnBytes() = peso
     override fun rutaDeArchivos(): String? = if (listo) "/modelo" else null
+    override fun borrar() {
+        listo = false
+    }
 }
 
 /** Resumidor que no llama a Claude: devuelve lo que el test le pide, o falla. */

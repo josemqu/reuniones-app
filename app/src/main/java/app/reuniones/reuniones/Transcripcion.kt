@@ -82,6 +82,9 @@ interface AlmacenDelModelo {
 
     /** La carpeta con los archivos del modelo, o null si todavía no [estaListo]. */
     fun rutaDeArchivos(): String?
+
+    /** Borra todos los archivos del modelo, también los `.part` de una descarga a medias. */
+    fun borrar()
 }
 
 /** Un almacén sin modelo: lo que usa la app hasta que exista la descarga. Dice que falta y cuánto pesaría. */
@@ -92,6 +95,7 @@ object SinModelo : AlmacenDelModelo {
     override fun estaListo() = false
     override fun pesoEnBytes() = PESO_APROXIMADO_EN_BYTES
     override fun rutaDeArchivos(): String? = null
+    override fun borrar() = Unit
 }
 
 /** Un transcriptor en el teléfono que siempre dice que falta el modelo. Va junto a [SinModelo]. */
@@ -145,6 +149,9 @@ enum class TipoFallo(val reintentable: Boolean) {
 
     /** El transcriptor en el teléfono no pudo transcribir (audio que no entiende, modelo roto). */
     FALLO_EN_EL_TELEFONO(reintentable = true),
+
+    /** La descarga del modelo falló (sin espacio, o el archivo ya no está). Reintentar baja el modelo de nuevo. */
+    FALLO_LA_DESCARGA(reintentable = false),
 }
 
 /**

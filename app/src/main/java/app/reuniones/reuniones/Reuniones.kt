@@ -42,6 +42,8 @@ class Reuniones(
     private val almacenDelModelo: AlmacenDelModelo = SinModelo,
     /** Con qué forma se transcribió la última vez, para marcarla la próxima. */
     private val almacenDeForma: AlmacenDeFormaDeTranscripcion = AlmacenDeFormaEnMemoria(),
+    /** Baja el modelo de [almacenDelModelo] cuando falta. */
+    private val descargador: DescargadorDelModelo = SinDescargador,
 ) {
 
     /**
@@ -249,8 +251,80 @@ class Reuniones(
         if (reunion.estado != EstadoReunion.SIN_TRANSCRIBIR) return
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, forma = forma))
         almacenDeForma.guardar(forma)
+        if (forma == FormaDeTranscripcion.EN_EL_TELEFONO && !almacenDelModelo.estaListo()) descargador.pedir()
         cola.programar(id)
     }
+
+    /** Lo que Ajustes muestra del modelo: falta, se está bajando o está listo. Cambia con la descarga y al borrarlo. */
+    fun estadoDelModelo(): Flow<EstadoDelModelo> = combine(descargador.estado, cambiosDelModelo) { descarga, _ ->
+        when {
+            descarga is EstadoDeLaDescarga.EnCurso -> EstadoDelModelo.Descargando(descarga.fraccion, descarga.esperandoWifi)
+            almacenDelModelo.estaListo() -> EstadoDelModelo.Listo(almacenDelModelo.pesoEnBytes())
+            else -> EstadoDelModelo.Falta(almacenDelModelo.pesoEnBytes())
+        }
+    }.distinctUntilChanged()
+
+    /** El usuario pide bajar el modelo desde Ajustes. No hace nada si ya está o ya se está bajando. */
+    fun descargarModelo() {
+        if (!almacenDelModelo.estaListo() && descargador.estado.value !is EstadoDeLaDescarga.EnCurso) descargador.pedir()
+    }
+
+    /**
+     * Si la Reunión espera que se baje el modelo, cuánto lleva la descarga. Null si no espera el modelo
+     * (otra forma, otro paso, o la descarga no corre). Con él la pantalla muestra «Descargando el modelo».
+     */
+    fun descargaQueEspera(id: Long): Flow<EstadoDelModelo.Descargando?> =
+        combine(reunion(id), estadoDelModelo()) { reunion, modelo ->
+            val espera = reunion != null && reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO &&
+                reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO
+            if (espera) modelo as? EstadoDelModelo.Descargando else null
+        }.distinctUntilChanged()
+
+    /**
+     * La descarga cambió. Al terminar (el modelo quedó listo) o al fallar, las Reuniones que esperaban el modelo
+     * vuelven a la cola: las primeras se transcriben solas y las otras muestran el error.
+     */
+    suspend fun alCambiarLaDescarga(estado: EstadoDeLaDescarga) {
+        if (estado is EstadoDeLaDescarga.EnCurso) return
+        cambiosDelModelo.update { it + 1 }
+        val esperando = mutex.withLock { reunionesQueEsperanElModelo() }
+        esperando.forEach { cola.programar(it.id) }
+    }
+
+    /** Sigue la descarga mientras la app vive: lo lanza la app una sola vez, en su ámbito. */
+    suspend fun vigilarLaDescarga() {
+        descargador.estado.collect { alCambiarLaDescarga(it) }
+    }
+
+    /** Las Reuniones que necesitan el modelo y todavía no tienen Transcripción: esperándolo o transcribiéndose con él. */
+    suspend fun reunionesQueUsanElModelo(): List<Reunion> = mutex.withLock { reunionesDelModelo() }
+
+    private suspend fun reunionesDelModelo(): List<Reunion> = repositorio.observarTodas().first().filter {
+        it.forma == FormaDeTranscripcion.EN_EL_TELEFONO &&
+            (it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO || it.estado == EstadoReunion.TRANSCRIBIENDO) &&
+            repositorio.transcripcion(it.id) == null
+    }
+
+    private suspend fun reunionesQueEsperanElModelo(): List<Reunion> =
+        reunionesDelModelo().filter { it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO }
+
+    /**
+     * El usuario borra el modelo. Las Reuniones que lo esperaban o lo usaban vuelven a Sin transcribir
+     * (Ajustes avisa antes con [reunionesQueUsanElModelo]). La app nunca llama a esto sola.
+     */
+    suspend fun borrarModelo() {
+        mutex.withLock {
+            reunionesDelModelo().forEach {
+                cola.cancelar(it.id)
+                repositorio.guardar(it.copy(estado = EstadoReunion.SIN_TRANSCRIBIR, forma = null, error = null, fallosSeguidos = 0))
+            }
+            descargador.cancelar()
+            almacenDelModelo.borrar()
+        }
+        cambiosDelModelo.update { it + 1 }
+    }
+
+    private val cambiosDelModelo = MutableStateFlow(0)
 
     /**
      * El usuario toca «Transcribir» en una Reunión Sin transcribir: se abre la misma pregunta que al terminar de grabar.
@@ -581,8 +655,19 @@ class Reuniones(
      * Transcribe en el teléfono. Sin el modelo no llama a nadie: la Reunión espera ([TipoFallo.FALTA_EL_MODELO])
      * y sigue sola cuando el modelo esté. No gasta Saldo ni suma Costo, y nunca prueba con ElevenLabs.
      */
+    /** Sin el modelo no se transcribe: pide la descarga si no corre, o cuenta por qué falló, y la Reunión espera. */
+    private fun esperarElModelo(): Nothing {
+        val descarga = descargador.estado.value
+        if (descarga is EstadoDeLaDescarga.Fallida) {
+            descargador.cancelar()
+            throw FalloDeServicio(TipoFallo.FALLO_LA_DESCARGA, "Falló la descarga del modelo", detalle = descarga.mensaje)
+        }
+        descargador.pedir()
+        throw FalloDeServicio(TipoFallo.FALTA_EL_MODELO, "Falta descargar el modelo")
+    }
+
     private suspend fun transcribirEnElTelefono(reunion: Reunion, ruta: String) {
-        if (!almacenDelModelo.estaListo()) throw FalloDeServicio(TipoFallo.FALTA_EL_MODELO, "Falta descargar el modelo")
+        if (!almacenDelModelo.estaListo()) esperarElModelo()
         val segmentos = transcriptorEnElTelefono.transcribir(ruta)
         // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
         mutex.withLock {

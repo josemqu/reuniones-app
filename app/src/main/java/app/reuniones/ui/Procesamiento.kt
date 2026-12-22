@@ -82,6 +82,11 @@ fun detalleError(error: ErrorProcesamiento): String {
         TipoFallo.AUDIO_MUY_GRANDE -> stringResource(R.string.error_audio_muy_grande, servicio)
         TipoFallo.FALTA_EL_MODELO -> stringResource(R.string.error_falta_el_modelo)
         TipoFallo.FALLO_EN_EL_TELEFONO -> stringResource(R.string.error_fallo_en_el_telefono)
+        TipoFallo.FALLO_LA_DESCARGA -> if (error.detalle != null) {
+            stringResource(R.string.error_fallo_la_descarga_con_causa, error.detalle)
+        } else {
+            stringResource(R.string.error_fallo_la_descarga)
+        }
     }
 }
 
