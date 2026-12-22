@@ -146,4 +146,25 @@ class AvanceTest {
 
         assertEquals(0.0, fraccion(visto), 0.001)
     }
+
+    @Test
+    fun enElTelefonoElCirculoMuestraLoQueAvisaElTranscriptor() = runTest {
+        val telefono = TranscriptorEnElTelefonoFalso()
+        val modelo = AlmacenDelModeloFalso().apply { listo = true }
+        val local = Reuniones(repositorio, grabador, reloj, transcriptor, resumidor, ColaFalsa(), transcriptorEnElTelefono = telefono, almacenDelModelo = modelo)
+        val reunion = local.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        local.terminar()
+        local.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        var visto: AvanceDePaso? = null
+        telefono.durante = {
+            telefono.avanzar(0.6f)
+            visto = local.avance(reunion.id).first()
+        }
+
+        local.procesar(reunion.id)
+
+        assertEquals(PasoProcesamiento.TRANSCRIBIR, visto!!.paso)
+        assertEquals(0.6, fraccion(visto), 0.001)
+    }
 }

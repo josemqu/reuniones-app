@@ -73,7 +73,7 @@ class RecuperacionTest {
         grabador.enDisco[cortada.id] = Duration.ofMinutes(10)
         despues.recuperarInterrumpidas()
 
-        despues.transcribir(cortada.id)
+        despues.transcribir(cortada.id, FormaDeTranscripcion.EN_LA_NUBE)
         despues.procesar(cortada.id)
 
         val ruta = "grabaciones/${cortada.id}/grabacion.m4a"
@@ -112,7 +112,7 @@ class RecuperacionTest {
         val pedida = antes.iniciar()
         reloj.avanzar(Duration.ofMinutes(10))
         antes.terminar()
-        antes.transcribir(pedida.id)
+        antes.transcribir(pedida.id, FormaDeTranscripcion.EN_LA_NUBE)
         cola.programadas.clear()
         // La app se cierra antes de procesarla.
 

@@ -3,6 +3,7 @@ package app.reuniones.datos
 import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.RepositorioReuniones
 import app.reuniones.reuniones.Resumen
@@ -54,6 +55,8 @@ class RepositorioRoom(
 
     override suspend fun transcripcion(reunionId: Long): List<Segmento>? =
         transcripciones.buscar(reunionId)?.aSegmentos()
+
+    override suspend fun borrarTranscripcion(reunionId: Long) = transcripciones.borrar(reunionId)
 
     override suspend fun guardarTranscripcion(reunionId: Long, segmentos: List<Segmento>) {
         transcripciones.guardar(
@@ -147,6 +150,7 @@ private fun ReunionEntidad.aReunion() = Reunion(
     cargada = cargada,
     tiempoTranscribir = tiempoTranscribirMs?.let(Duration::ofMillis),
     tiempoResumir = tiempoResumirMs?.let(Duration::ofMillis),
+    forma = forma?.let(FormaDeTranscripcion::valueOf),
 )
 
 private fun Reunion.aEntidad() = ReunionEntidad(
@@ -163,4 +167,5 @@ private fun Reunion.aEntidad() = ReunionEntidad(
     cargada = cargada,
     tiempoTranscribirMs = tiempoTranscribir?.toMillis(),
     tiempoResumirMs = tiempoResumir?.toMillis(),
+    forma = forma?.name,
 )

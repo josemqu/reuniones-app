@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
 import app.reuniones.reuniones.AvisoDeRehacer
+import app.reuniones.reuniones.AvisoDeTranscribirEnLaNube
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -307,9 +308,13 @@ private fun AppReuniones(
             val nombresParaElegir by remember(abierta) { reuniones.nombresParaElegir(abierta) }.collectAsState(initial = emptyList())
             val estadisticas by remember(abierta) { reuniones.estadisticas(abierta) }.collectAsState(initial = Estadisticas())
             val avance by remember(abierta) { reuniones.avance(abierta) }.collectAsState(initial = null)
+            val descargaDelModelo by remember(abierta) { reuniones.descargaQueEspera(abierta) }.collectAsState(initial = null)
             // Se vuelve a calcular cuando cambia lo que decide si se puede rehacer o qué se pierde.
             val avisoDeRehacer by produceState<AvisoDeRehacer?>(null, abierta, reunion?.estado, resumen, transcripcion) {
                 value = reuniones.avisoDeRehacer(abierta)
+            }
+            val avisoDeLaNube by produceState<AvisoDeTranscribirEnLaNube?>(null, abierta, reunion?.estado, reunion?.forma, resumen) {
+                value = reuniones.avisoDeTranscribirEnLaNube(abierta)
             }
             BackHandler { abierta = NINGUNA }
             reunion?.let {
@@ -321,14 +326,17 @@ private fun AppReuniones(
                     nombresParaElegir = nombresParaElegir,
                     estadisticas = estadisticas,
                     avance = avance,
+                    descargaDelModelo = descargaDelModelo,
                     onCambiarTitulo = { titulo -> scope.launch { reuniones.cambiarTitulo(it.id, titulo) } },
                     onNombrarHablante = { hablante, nombre, todasSusVoces -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre, todasSusVoces) } },
                     onVolver = { abierta = NINGUNA },
                     onAjustes = { enAjustes = true },
                     onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
-                    onTranscribir = { scope.launch { reuniones.transcribir(it.id) } },
+                    onTranscribir = { scope.launch { reuniones.preguntarSiTranscribir(it.id) } },
                     avisoDeRehacer = avisoDeRehacer,
                     onRehacerResumen = { scope.launch { reuniones.rehacerResumen(it.id) } },
+                    avisoDeTranscribirEnLaNube = avisoDeLaNube,
+                    onTranscribirEnLaNube = { scope.launch { reuniones.transcribirEnLaNube(it.id) } },
                     onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
                     reproduccion = reproduccion,
                     mencionInicial = if (mencionAlAbrirMs == NINGUNA) null else Mencion(Duration.ofMillis(mencionAlAbrirMs)),
@@ -385,7 +393,7 @@ private fun AppReuniones(
         val id = pregunta.reunion.id
         TranscribirDialog(
             pregunta = pregunta,
-            onTranscribir = { scope.launch { reuniones.transcribir(id) } },
+            onTranscribir = { forma -> scope.launch { reuniones.transcribir(id, forma) } },
             onAhoraNo = { reuniones.dejarSinTranscribir(id) },
             onDescartar = {
                 if (abierta == id) abierta = NINGUNA

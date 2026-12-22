@@ -9,6 +9,8 @@ data class AvanceDePaso(val paso: PasoProcesamiento, val fraccion: Float, val su
  * Un paso en curso (Transcribir o Resumir), medido con la marca del [Reloj].
  * [subida]: cuánto se subió del audio, de 0 a 1. Vacío si el paso no sube nada o todavía no empezó a subir.
  * [finSubida]: la marca en que terminó la subida.
+ * [real]: cuánto avanzó el paso, de 0 a 1, según el propio transcriptor (el del teléfono). Vacío hasta que avisa:
+ * mientras tanto el círculo sigue la estimación por tiempo.
  */
 internal data class PasoEnCurso(
     val paso: PasoProcesamiento,
@@ -16,6 +18,7 @@ internal data class PasoEnCurso(
     val esperado: Duration,
     val subida: Float? = null,
     val finSubida: Duration? = null,
+    val real: Float? = null,
 ) {
     /**
      * Mientras sube el audio, el círculo muestra la subida real en su primer tramo ([TRAMO_SUBIDA]).
@@ -23,6 +26,7 @@ internal data class PasoEnCurso(
      */
     fun avance(ahora: Duration): AvanceDePaso {
         val fraccion = when {
+            real != null -> real
             finSubida != null -> {
                 val restante = maxOf(esperado - (finSubida - inicio), RESTANTE_MINIMO)
                 TRAMO_SUBIDA + (1 - TRAMO_SUBIDA) * proporcion(ahora - finSubida, restante)
@@ -53,8 +57,15 @@ internal data class PasoEnCurso(
  * Usa los segundos de trabajo por minuto de audio de las últimas [MUESTRAS] Reuniones que ya hicieron ese paso
  * (la mediana, para que una Reunión rara no mueva la estimación). Sin datos, usa el valor por defecto del paso.
  */
-internal fun tiempoEsperado(paso: PasoProcesamiento, audio: Duration, anteriores: List<Reunion>): Duration {
+internal fun tiempoEsperado(
+    paso: PasoProcesamiento,
+    audio: Duration,
+    anteriores: List<Reunion>,
+    forma: FormaDeTranscripcion = FormaDeTranscripcion.EN_LA_NUBE,
+): Duration {
+    // Lo que tardó el teléfono no sirve para estimar la nube, y al revés.
     val ritmos = anteriores
+        .filter { paso != PasoProcesamiento.TRANSCRIBIR || (it.forma == FormaDeTranscripcion.EN_EL_TELEFONO) == (forma == FormaDeTranscripcion.EN_EL_TELEFONO) }
         .sortedByDescending { it.inicio }
         .mapNotNull { r ->
             val tardo = tiempoDe(paso, r) ?: return@mapNotNull null
@@ -64,7 +75,11 @@ internal fun tiempoEsperado(paso: PasoProcesamiento, audio: Duration, anteriores
         .take(MUESTRAS)
         .sorted()
     val porMinuto = if (ritmos.isEmpty()) {
-        if (paso == PasoProcesamiento.TRANSCRIBIR) SEGUNDOS_POR_MINUTO_TRANSCRIBIR else SEGUNDOS_POR_MINUTO_RESUMIR
+        when {
+            paso == PasoProcesamiento.TRANSCRIBIR && forma == FormaDeTranscripcion.EN_EL_TELEFONO -> SEGUNDOS_POR_MINUTO_EN_EL_TELEFONO
+            paso == PasoProcesamiento.TRANSCRIBIR -> SEGUNDOS_POR_MINUTO_TRANSCRIBIR
+            else -> SEGUNDOS_POR_MINUTO_RESUMIR
+        }
     } else if (ritmos.size % 2 == 1) {
         ritmos[ritmos.size / 2]
     } else {

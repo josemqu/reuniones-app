@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -16,6 +19,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // sherpa-onnx trae las librerías nativas de todas las arquitecturas (58 MB); el teléfono es arm64.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     // El APK de debug se firma siempre con ~/.android/debug.keystore de la Mac,
@@ -41,7 +46,29 @@ kotlin {
     }
 }
 
+// La librería de sherpa-onnx (Transcripción en el teléfono) no está en el repo: pesa 58 MB.
+// Si falta en app/libs, el build la baja de la release oficial y comprueba su suma SHA-256.
+val sherpaAar = layout.projectDirectory.file("libs/sherpa-onnx-2.0.4.aar").asFile
+val descargarSherpaOnnx by tasks.registering {
+    outputs.file(sherpaAar)
+    onlyIf { !sherpaAar.exists() }
+    doLast {
+        sherpaAar.parentFile.mkdirs()
+        val parcial = File(sherpaAar.path + ".part")
+        URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar").toURL().openStream().use { entrada ->
+            parcial.outputStream().use { entrada.copyTo(it) }
+        }
+        val suma = MessageDigest.getInstance("SHA-256").digest(parcial.readBytes()).joinToString("") { "%02x".format(it) }
+        if (suma != "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc") {
+            parcial.delete()
+            throw GradleException("La suma SHA-256 de sherpa-onnx-2.0.4.aar no coincide: $suma")
+        }
+        parcial.renameTo(sherpaAar)
+    }
+}
+
 dependencies {
+    implementation(files(sherpaAar).builtBy(descargarSherpaOnnx))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

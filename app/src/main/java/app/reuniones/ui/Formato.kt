@@ -81,3 +81,6 @@ fun formatoCuandoSeLeyo(leida: Instant, ahora: Instant, zona: ZoneId = ZoneId.sy
 
 /** "10:05". */
 fun formatoHora(instante: Instant): String = HORA.format(instante.atZone(ZoneId.systemDefault()))
+
+/** El peso de un archivo en megabytes, redondeado: "672 MB". */
+fun formatoMegabytes(bytes: Long): String = "${formatoEntero(Math.round(bytes / 1_000_000.0))} MB"

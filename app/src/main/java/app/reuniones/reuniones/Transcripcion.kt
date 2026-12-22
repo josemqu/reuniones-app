@@ -46,6 +46,88 @@ interface Transcriptor {
 /** Lo que devuelve el [Transcriptor]: los segmentos y cuántos segundos de audio se mandaron (el uso que cobra ElevenLabs). */
 data class Transcrita(val segmentos: List<Segmento>, val segundosAudio: Double?)
 
+/** De qué forma se hace la Transcripción de una Reunión. El usuario elige cada vez; la app nunca cambia sola de una a otra. */
+enum class FormaDeTranscripcion {
+    /** Con un modelo que la app descarga una vez. No gasta Saldo, tarda más y sale sin Hablantes (todos los Segmentos son del Hablante 1). */
+    EN_EL_TELEFONO,
+
+    /** Con ElevenLabs. Gasta Saldo y sale con Hablantes. */
+    EN_LA_NUBE,
+}
+
+/**
+ * Pasa una Grabación a texto con el modelo que está en el teléfono, sin internet.
+ * Es el puerto que implementa el adaptador de sherpa-onnx.
+ */
+interface TranscriptorEnElTelefono {
+    /**
+     * Devuelve los Segmentos de la Transcripción, en orden, todos del Hablante 1 (el modelo no distingue voces).
+     * Vacío si no se detectó voz. [alAvanzar] recibe cuánto se transcribió, de 0 a 1.
+     * Solo se llama con el modelo listo ([AlmacenDelModelo.estaListo]); [AlmacenDelModelo.rutaDeArchivos] dice dónde están sus archivos.
+     * @throws FalloDeServicio con [TipoFallo.FALLO_EN_EL_TELEFONO] si no pudo transcribir.
+     */
+    suspend fun transcribir(rutaGrabacion: String, alAvanzar: (Float) -> Unit = {}): List<Segmento>
+}
+
+/**
+ * Los archivos del modelo de Transcripción en el teléfono (Parakeet más Silero VAD).
+ * Es el puerto que usan el adaptador de la descarga, Ajustes y el transcriptor.
+ */
+interface AlmacenDelModelo {
+    /** Si están todos los archivos, completos. Un archivo a medio bajar (`.part`) no cuenta. */
+    fun estaListo(): Boolean
+
+    /** Cuánto pesa el modelo entero, en bytes: lo que hay que bajar si falta, o lo que ocupa si está. */
+    fun pesoEnBytes(): Long
+
+    /** La carpeta con los archivos del modelo, o null si todavía no [estaListo]. */
+    fun rutaDeArchivos(): String?
+
+    /** Borra todos los archivos del modelo, también los `.part` de una descarga a medias. */
+    fun borrar()
+}
+
+/** Un almacén sin modelo: lo que usa la app hasta que exista la descarga. Dice que falta y cuánto pesaría. */
+object SinModelo : AlmacenDelModelo {
+    /** Unos 672 MB entre Parakeet TDT 0.6B v3 int8 y Silero VAD. */
+    const val PESO_APROXIMADO_EN_BYTES = 672_000_000L
+
+    override fun estaListo() = false
+    override fun pesoEnBytes() = PESO_APROXIMADO_EN_BYTES
+    override fun rutaDeArchivos(): String? = null
+    override fun borrar() = Unit
+}
+
+/** Un transcriptor en el teléfono que siempre dice que falta el modelo. Va junto a [SinModelo]. */
+object SinTranscriptorEnElTelefono : TranscriptorEnElTelefono {
+    override suspend fun transcribir(rutaGrabacion: String, alAvanzar: (Float) -> Unit): List<Segmento> =
+        throw FalloDeServicio(TipoFallo.FALTA_EL_MODELO, "Falta descargar el modelo")
+}
+
+/** Dónde se guarda con qué forma se transcribió por última vez. No hay un ajuste aparte: sale de lo que el usuario elige. */
+interface AlmacenDeFormaDeTranscripcion {
+    /** Null si el usuario nunca transcribió. */
+    fun ultima(): FormaDeTranscripcion?
+    fun guardar(forma: FormaDeTranscripcion)
+}
+
+class AlmacenDeFormaEnMemoria(private var forma: FormaDeTranscripcion? = null) : AlmacenDeFormaDeTranscripcion {
+    override fun ultima() = forma
+    override fun guardar(forma: FormaDeTranscripcion) {
+        this.forma = forma
+    }
+}
+
+/** Si la Reunión se transcribe en el teléfono. Es el único lugar donde se decide: el resto del código pregunta acá. */
+internal val Reunion.enElTelefono: Boolean get() = forma == FormaDeTranscripcion.EN_EL_TELEFONO
+
+/** Cuánto tarda la Transcripción en el teléfono: unos 15 minutos por hora de audio, es decir 15 segundos por minuto, con la pantalla apagada (medido en el S23 Ultra). */
+internal const val SEGUNDOS_POR_MINUTO_EN_EL_TELEFONO = 15.0
+
+/** Cuánto tarda la Transcripción en el teléfono con [duracion] de audio, a razón de [SEGUNDOS_POR_MINUTO_EN_EL_TELEFONO]. */
+fun tiempoDeTranscribirEnElTelefono(duracion: Duration): Duration =
+    Duration.ofMillis((duracion.toMillis() * SEGUNDOS_POR_MINUTO_EN_EL_TELEFONO / 60.0).toLong())
+
 /** Por qué falló un servicio externo (ElevenLabs o Anthropic). */
 enum class TipoFallo(val reintentable: Boolean) {
     FALTA_CLAVE(reintentable = false),
@@ -68,6 +150,15 @@ enum class TipoFallo(val reintentable: Boolean) {
 
     /** La Grabación pesa más de lo que acepta el servicio ([Reuniones.LIMITE_AUDIO_BYTES]). Reintentar no sirve. */
     AUDIO_MUY_GRANDE(reintentable = false),
+
+    /** La Transcripción en el teléfono necesita el modelo y todavía no está. La Reunión espera: no cuenta como intento. */
+    FALTA_EL_MODELO(reintentable = true),
+
+    /** El transcriptor en el teléfono no pudo transcribir (audio que no entiende, modelo roto). */
+    FALLO_EN_EL_TELEFONO(reintentable = true),
+
+    /** La descarga del modelo falló (sin espacio, o el archivo ya no está). Reintentar baja el modelo de nuevo. */
+    FALLO_LA_DESCARGA(reintentable = false),
 }
 
 /**
@@ -87,9 +178,11 @@ class FalloDeServicio(
  * La Transcripción como texto: una línea por segmento, "[0:12:05] Hablante 2: texto".
  * Sin [nombres] es el formato que recibe el Resumidor. Con [nombres], cada Hablante
  * que tiene nombre aparece con su nombre (para mostrar o compartir).
+ * Sin [conHablantes] (Transcripción en el teléfono) la línea es solo "[0:12:05] texto".
  */
-fun textoTranscripcion(segmentos: List<Segmento>, nombres: Map<Int, String> = emptyMap()): String =
+fun textoTranscripcion(segmentos: List<Segmento>, nombres: Map<Int, String> = emptyMap(), conHablantes: Boolean = true): String =
     segmentos.joinToString("\n") { s ->
         val total = s.inicio.seconds
-        "[%d:%02d:%02d] %s: %s".format(total / 3600, (total % 3600) / 60, total % 60, nombreHablante(s.hablante, nombres), s.texto)
+        val hora = "[%d:%02d:%02d]".format(total / 3600, (total % 3600) / 60, total % 60)
+        if (conHablantes) "$hora ${nombreHablante(s.hablante, nombres)}: ${s.texto}" else "$hora ${s.texto}"
     }

@@ -27,12 +27,20 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.foundation.selection.selectable
+import app.reuniones.reuniones.FormaDeTranscripcion
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.reuniones.AvisoDeRehacer
+import app.reuniones.reuniones.AvisoDeTranscribirEnLaNube
 import app.reuniones.reuniones.PreguntaDeTranscripcion
 import app.reuniones.ui.theme.Pizarra
 
@@ -58,20 +67,58 @@ import app.reuniones.ui.theme.Pizarra
  * Una Grabación de menos de 30 segundos también se puede descartar.
  */
 @Composable
-fun TranscribirDialog(pregunta: PreguntaDeTranscripcion, onTranscribir: () -> Unit, onAhoraNo: () -> Unit, onDescartar: () -> Unit) {
+fun TranscribirDialog(
+    pregunta: PreguntaDeTranscripcion,
+    onTranscribir: (FormaDeTranscripcion) -> Unit,
+    onAhoraNo: () -> Unit,
+    onDescartar: () -> Unit,
+) {
     val colores = Pizarra.colores
-    val texto = listOfNotNull(
-        stringResource(R.string.transcribir_texto, formatoDuracion(pregunta.reunion.duracion), formatoDolares(pregunta.dolares)),
-        if (pregunta.sePuedeDescartar) stringResource(R.string.transcribir_texto_corta) else null,
-    ).joinToString("\n\n")
+    var elegida by remember(pregunta.reunion.id) { mutableStateOf(pregunta.marcada) }
+    val faltaElModelo = elegida == FormaDeTranscripcion.EN_EL_TELEFONO && !pregunta.modeloListo
     AlertDialog(
         onDismissRequest = onAhoraNo,
         containerColor = colores.fondo,
         shape = MaterialTheme.shapes.extraLarge,
         title = { Text(stringResource(R.string.transcribir_titulo), style = MaterialTheme.typography.headlineSmall) },
-        text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.transcribir_texto, formatoDuracion(pregunta.reunion.duracion)),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colores.tinta2,
+                )
+                Spacer(Modifier.height(12.dp))
+                FilaDeForma(
+                    titulo = stringResource(R.string.forma_telefono),
+                    detalle = if (pregunta.modeloListo) {
+                        stringResource(R.string.forma_telefono_detalle, formatoDuracion(pregunta.tiempoEnElTelefono))
+                    } else {
+                        stringResource(R.string.forma_telefono_sin_modelo, formatoMegabytes(pregunta.pesoDelModelo)) + "\n" +
+                            stringResource(R.string.forma_telefono_detalle, formatoDuracion(pregunta.tiempoEnElTelefono))
+                    },
+                    elegida = elegida == FormaDeTranscripcion.EN_EL_TELEFONO,
+                    onElegir = { elegida = FormaDeTranscripcion.EN_EL_TELEFONO },
+                )
+                FilaDeForma(
+                    titulo = stringResource(R.string.forma_nube),
+                    detalle = stringResource(R.string.forma_nube_detalle, formatoDolares(pregunta.dolares), formatoDuracion(pregunta.tiempoEnLaNube)),
+                    elegida = elegida == FormaDeTranscripcion.EN_LA_NUBE,
+                    onElegir = { elegida = FormaDeTranscripcion.EN_LA_NUBE },
+                )
+                if (pregunta.sePuedeDescartar) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.transcribir_texto_corta), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+                }
+            }
+        },
         confirmButton = {
-            TextButton(onClick = onTranscribir) { Text(stringResource(R.string.transcribir), style = MaterialTheme.typography.labelLarge) }
+            TextButton(onClick = { onTranscribir(elegida) }) {
+                Text(
+                    stringResource(if (faltaElModelo) R.string.descargar_y_transcribir else R.string.transcribir),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         },
         dismissButton = {
             Row {
@@ -84,6 +131,31 @@ fun TranscribirDialog(pregunta: PreguntaDeTranscripcion, onTranscribir: () -> Un
             }
         },
     )
+}
+
+/** Una fila con botón de radio: una forma de transcribir, con lo que cuesta, lo que tarda y si sale con Hablantes. */
+@Composable
+private fun FilaDeForma(titulo: String, detalle: String, elegida: Boolean, onElegir: () -> Unit) {
+    val colores = Pizarra.colores
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = elegida, role = Role.RadioButton, onClick = onElegir)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RadioButton(
+            selected = elegida,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(selectedColor = colores.tinta, unselectedColor = colores.tinta2),
+        )
+        Column {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, color = colores.tinta)
+            Text(detalle, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        }
+    }
 }
 
 /** Confirma borrar solo el audio de una Reunión. */
@@ -113,6 +185,35 @@ fun RehacerResumenDialog(aviso: AvisoDeRehacer, onRehacer: () -> Unit, onCancela
         text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
         confirmButton = {
             TextButton(onClick = onRehacer) { Text(stringResource(R.string.rehacer_resumen_boton), style = MaterialTheme.typography.labelLarge) }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
+        },
+    )
+}
+
+/** Avisa que transcribir en la nube reemplaza la Transcripción y el Resumen, y cuánto cuesta, antes de pedirlo. */
+@Composable
+fun TranscribirEnLaNubeDialog(aviso: AvisoDeTranscribirEnLaNube, onTranscribir: () -> Unit, onCancelar: () -> Unit) {
+    val colores = Pizarra.colores
+    val perdes = when (aviso.tareasHechas) {
+        0 -> null
+        1 -> stringResource(R.string.rehacer_resumen_perdes_una)
+        else -> stringResource(R.string.rehacer_resumen_perdes, aviso.tareasHechas)
+    }
+    val texto = listOfNotNull(
+        stringResource(R.string.transcribir_en_la_nube_texto),
+        perdes,
+        stringResource(R.string.rehacer_resumen_costo, formatoDolares(aviso.dolares)),
+    ).joinToString(" ")
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        containerColor = colores.fondo,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(stringResource(R.string.transcribir_en_la_nube_titulo), style = MaterialTheme.typography.headlineSmall) },
+        text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
+        confirmButton = {
+            TextButton(onClick = onTranscribir) { Text(stringResource(R.string.transcribir_en_la_nube_boton), style = MaterialTheme.typography.labelLarge) }
         },
         dismissButton = {
             TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
@@ -195,7 +296,7 @@ fun NombreHablanteHoja(
         containerColor = colores.fondo,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        LaunchedEffect(Unit) { foco.requestFocus() }
+        EnfocarYAbrirElTeclado(foco)
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text(
                 stringResource(if (actual.isEmpty()) R.string.ponerle_nombre else R.string.cambiar_nombre),
@@ -273,6 +374,21 @@ fun NombreHablanteHoja(
     }
 }
 
+/**
+ * Pone el cursor en el campo y abre el teclado. Va adentro del contenido de la ventana: espera a que esa ventana
+ * tenga el foco, porque si se pide antes Android marca el campo pero no abre el teclado.
+ */
+@Composable
+private fun EnfocarYAbrirElTeclado(foco: FocusRequester) {
+    val ventana = LocalWindowInfo.current
+    val teclado = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        snapshotFlow { ventana.isWindowFocused }.first { it }
+        foco.requestFocus()
+        teclado?.show()
+    }
+}
+
 @Composable
 private fun TextoDialog(
     titulo: String,
@@ -286,13 +402,13 @@ private fun TextoDialog(
     val colores = Pizarra.colores
     var valor by remember { mutableStateOf(TextFieldValue(actual, TextRange(0, actual.length))) }
     val foco = remember { FocusRequester() }
-    LaunchedEffect(Unit) { foco.requestFocus() }
     AlertDialog(
         onDismissRequest = onCancelar,
         containerColor = colores.fondo,
         shape = MaterialTheme.shapes.extraLarge,
         title = { Text(titulo, style = MaterialTheme.typography.headlineSmall) },
         text = {
+            EnfocarYAbrirElTeclado(foco)
             Column {
                 if (explicacion != null) {
                     Text(explicacion, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)

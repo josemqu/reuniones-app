@@ -6,12 +6,12 @@ import java.time.Instant
 /** Termina la Grabación y contesta «Transcribir» a la pregunta, como el usuario que quiere procesarla ya. */
 suspend fun Reuniones.terminarYTranscribir() {
     terminar()
-    porConfirmarTranscripcion.value?.let { transcribir(it.reunion.id) }
+    porConfirmarTranscripcion.value?.let { transcribir(it.reunion.id, FormaDeTranscripcion.EN_LA_NUBE) }
 }
 
 /** Carga un audio y contesta «Transcribir» a la pregunta. */
 suspend fun Reuniones.cargarYTranscribir(audio: AudioACargar): Reunion =
-    cargar(audio).also { transcribir(it.id) }
+    cargar(audio).also { transcribir(it.id, FormaDeTranscripcion.EN_LA_NUBE) }
 
 /** Reloj que avanza solo cuando el test lo pide. */
 class RelojFalso(private var instante: Instant) : Reloj {
@@ -62,6 +62,42 @@ class TranscriptorFalso : Transcriptor {
     }
 }
 
+/** Transcriptor en el teléfono que no usa el modelo: devuelve lo que el test le pide, o falla. */
+class TranscriptorEnElTelefonoFalso : TranscriptorEnElTelefono {
+    var segmentos: List<Segmento> = listOf(Segmento(1, Duration.ZERO, Duration.ofSeconds(4), "Bueno, arranquemos."))
+    var falla: TipoFallo? = null
+    val transcritas = mutableListOf<String>()
+
+    /** Se llama mientras "transcribe", para mirar cómo se ve la Reunión en ese momento. */
+    var durante: suspend () -> Unit = {}
+
+    private var alAvanzar: (Float) -> Unit = {}
+
+    /** Avisa, como el transcriptor real, cuánto de la Transcripción va. Solo sirve dentro de [durante]. */
+    fun avanzar(fraccion: Float) = alAvanzar(fraccion)
+
+    override suspend fun transcribir(rutaGrabacion: String, alAvanzar: (Float) -> Unit): List<Segmento> {
+        this.alAvanzar = alAvanzar
+        transcritas += rutaGrabacion
+        durante()
+        falla?.let { throw FalloDeServicio(it, "falla de prueba en el teléfono") }
+        return segmentos
+    }
+}
+
+/** Almacén del modelo que dice lo que el test le pide. */
+class AlmacenDelModeloFalso : AlmacenDelModelo {
+    var listo = false
+    var peso = 672_000_000L
+
+    override fun estaListo() = listo
+    override fun pesoEnBytes() = peso
+    override fun rutaDeArchivos(): String? = if (listo) "/modelo" else null
+    override fun borrar() {
+        listo = false
+    }
+}
+
 /** Resumidor que no llama a Claude: devuelve lo que el test le pide, o falla. */
 class ResumidorFalso : Resumidor {
     var resumen = Resumen(
@@ -81,11 +117,15 @@ class ResumidorFalso : Resumidor {
     var costoAlFallar: Costo? = null
     val resumidas = mutableListOf<String>()
 
+    /** Si cada Resumen pedido tenía Hablantes en la Transcripción. */
+    val conHablantes = mutableListOf<Boolean>()
+
     /** Se llama mientras "resume", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun resumir(transcripcion: String): Resumida {
+    override suspend fun resumir(transcripcion: String, conHablantes: Boolean): Resumida {
         resumidas += transcripcion
+        this.conHablantes += conHablantes
         durante()
         falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
         return Resumida(resumen, tokensEntrada, tokensSalida)
@@ -97,8 +137,12 @@ class ColaFalsa : ColaDeProcesamiento {
     val programadas = mutableListOf<Long>()
     val reprogramadas = mutableListOf<Long>()
 
-    override fun programar(reunionId: Long, deNuevo: Boolean) {
+    /** Las Reuniones que se pidieron sin exigir internet. */
+    val sinInternet = mutableListOf<Long>()
+
+    override fun programar(reunionId: Long, deNuevo: Boolean, necesitaInternet: Boolean) {
         if (deNuevo) reprogramadas += reunionId else programadas += reunionId
+        if (!necesitaInternet) sinInternet += reunionId
     }
 
     val canceladas = mutableListOf<Long>()

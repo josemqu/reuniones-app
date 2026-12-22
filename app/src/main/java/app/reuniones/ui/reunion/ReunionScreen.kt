@@ -52,6 +52,7 @@ import app.reuniones.reuniones.textoParaCompartir
 import app.reuniones.ui.NombreHablanteHoja
 import app.reuniones.ui.Iman
 import app.reuniones.ui.formatoDolares
+import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.reuniones.cabeceraTranscripcion
 import app.reuniones.reuniones.Persona
 import app.reuniones.reuniones.personaDe
@@ -71,6 +72,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import app.reuniones.ui.BorrarGrabacionDialog
 import app.reuniones.ui.RehacerResumenDialog
+import app.reuniones.ui.TranscribirEnLaNubeDialog
 import app.reuniones.ui.BorrarReunionDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -101,6 +103,9 @@ import app.reuniones.R
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.AvisoDeRehacer
+import app.reuniones.reuniones.AvisoDeTranscribirEnLaNube
+import app.reuniones.reuniones.EstadoDelModelo
+import app.reuniones.reuniones.enElTelefono
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.rehaceElResumen
 import app.reuniones.reuniones.PasoProcesamiento
@@ -173,6 +178,8 @@ fun ReunionScreen(
     estadisticas: Estadisticas = Estadisticas(),
     /** Cuánto avanzó el paso que se está haciendo. Vacío si no se está haciendo ninguno. */
     avance: AvanceDePaso? = null,
+    /** Cuánto lleva la descarga del modelo, si la Reunión espera que termine para transcribirse en el teléfono. */
+    descargaDelModelo: EstadoDelModelo.Descargando? = null,
     onVolver: () -> Unit,
     onCambiarTitulo: (String) -> Unit = {},
     onNombrarHablante: (hablante: Int, nombre: String, todasSusVoces: Boolean) -> Unit = { _, _, _ -> },
@@ -183,6 +190,9 @@ fun ReunionScreen(
     /** Qué se pierde al rehacer el Resumen. Vacío si no se puede rehacer ahora. */
     avisoDeRehacer: AvisoDeRehacer? = null,
     onRehacerResumen: () -> Unit = {},
+    /** Qué se pierde y cuánto cuesta rehacer en la nube. Vacío si no se puede: la Reunión no se transcribió en el teléfono. */
+    avisoDeTranscribirEnLaNube: AvisoDeTranscribirEnLaNube? = null,
+    onTranscribirEnLaNube: () -> Unit = {},
     onBorrarGrabacion: () -> Unit = {},
     onBorrarReunion: () -> Unit = {},
     onMarcarTarea: (indice: Int, tarea: Tarea, hecha: Boolean) -> Unit,
@@ -194,6 +204,7 @@ fun ReunionScreen(
     var menuAbierto by remember { mutableStateOf(false) }
     var confirmar by remember { mutableStateOf<Borrado?>(null) }
     var rehaciendo by remember { mutableStateOf(false) }
+    var pasandoALaNube by remember { mutableStateOf(false) }
     var editandoTitulo by remember { mutableStateOf(false) }
     var nombrando by remember { mutableStateOf<Int?>(null) }
     // La persona elegida en el filtro de la Transcripción (su Hablante representante). Null: todos.
@@ -351,6 +362,15 @@ fun ReunionScreen(
                                     },
                                 )
                             }
+                            if (avisoDeTranscribirEnLaNube != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.transcribir_en_la_nube)) },
+                                    onClick = {
+                                        menuAbierto = false
+                                        pasandoALaNube = true
+                                    },
+                                )
+                            }
                             if (puedeBorrarGrabacion) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.borrar_grabacion)) },
@@ -416,7 +436,7 @@ fun ReunionScreen(
                 Aviso(R.drawable.ic_info, stringResource(R.string.grabacion_borrada_aviso))
                 Spacer(Modifier.height(16.dp))
             }
-            if (enPaginaTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres) }
+            if (enPaginaTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres, conHablantes = !reunion.enElTelefono) }
             if (enPaginaTranscripcion && conFiltro) item {
                 FiltroDePersonas(personas, nombres, filtroActivo) { elegida ->
                     filtro = elegida
@@ -427,7 +447,7 @@ fun ReunionScreen(
             val error = reunion.error
             if (!enPaginaTranscripcion) when {
                 reunion.estado == EstadoReunion.CON_ERROR && error != null -> {
-                    item { ConError(reunion, error, transcripcion, onAjustes, onReintentar) }
+                    item { ConError(reunion, error, transcripcion, onAjustes, onReintentar, onTranscribirEnLaNube = { pasandoALaNube = true }) }
                     // Si falló un Resumen nuevo, el viejo sigue ahí.
                     if (resumen != null) item {
                         Spacer(Modifier.height(20.dp))
@@ -442,7 +462,7 @@ fun ReunionScreen(
                     item { PartesDelResumen(checkNotNull(resumen), nombres, onMarcarTarea) }
                 }
                 reunion.estado == EstadoReunion.SIN_TRANSCRIBIR -> item { SinTranscribir(reunion, onTranscribir) }
-                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance) }
+                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance, descargaDelModelo) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
                 transcripcion.isEmpty() -> item { Aviso(R.drawable.ic_mic_off, stringResource(R.string.transcripcion_vacia)) }
                 resumen != null -> item {
@@ -461,6 +481,7 @@ fun ReunionScreen(
                     FilaSegmento(
                         segmento,
                         nombres,
+                        sinHablantes = reunion.enElTelefono,
                         resaltado = i == segmentoSonando || i == mencionada,
                         onNombrar = { nombrando = segmento.hablante },
                         onEscuchar = {
@@ -528,6 +549,15 @@ fun ReunionScreen(
         onCancelar = { rehaciendo = false },
     )
 
+    if (pasandoALaNube && avisoDeTranscribirEnLaNube != null) TranscribirEnLaNubeDialog(
+        aviso = avisoDeTranscribirEnLaNube,
+        onTranscribir = {
+            pasandoALaNube = false
+            onTranscribirEnLaNube()
+        },
+        onCancelar = { pasandoALaNube = false },
+    )
+
     when (confirmar) {
         Borrado.GRABACION -> BorrarGrabacionDialog(
             onBorrar = {
@@ -566,7 +596,7 @@ private fun TextoSuelto(texto: String) {
 
 /** Los tres pasos del procesamiento: hechos con círculo relleno, el que corre con anillo, pendientes vacíos. */
 @Composable
-private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso? = null) {
+private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso? = null, descarga: EstadoDelModelo.Descargando? = null) {
     val error = reunion.error.takeIf { reunion.estado == EstadoReunion.CON_ERROR }
     val pasos = pasosDeProcesamiento(reunion.estado, error, transcrita = transcripcion != null)
     val esperando = reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO
@@ -583,8 +613,10 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: Avan
                 }
                 PasoVisible.TRANSCRIPCION -> when {
                     p.estado == EstadoPaso.HECHO -> stringResource(R.string.paso_transcripcion_lista) to
-                        textoHablantes(transcripcion?.let(::cantidadHablantes) ?: 0)
+                        if (reunion.enElTelefono) "" else textoHablantes(transcripcion?.let(::cantidadHablantes) ?: 0)
                     p.estado == EstadoPaso.FALLO && error != null -> tituloError(error) to detalleError(error)
+                    esperaAqui && descarga != null -> stringResource(R.string.paso_descargando_modelo) to
+                        stringResource(if (descarga.esperandoWifi) R.string.paso_descargando_modelo_wifi else R.string.paso_descargando_modelo_texto)
                     esperaAqui -> stringResource(R.string.paso_esperando_internet) to
                         stringResource(R.string.paso_esperando_internet_texto)
                     else -> stringResource(R.string.paso_transcribiendo) to stringResource(R.string.paso_transcribiendo_texto)
@@ -605,7 +637,7 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: Avan
                     PasoVisible.RESUMEN -> it.paso == PasoProcesamiento.RESUMIR
                     PasoVisible.GRABACION -> false
                 }
-            }?.fraccion
+            }?.fraccion ?: descarga?.fraccion?.takeIf { esperaAqui && p.paso == PasoVisible.TRANSCRIPCION }
             val rotativos = if (p.estado == EstadoPaso.EN_CURSO && !esperaAqui) {
                 when (p.paso) {
                     PasoVisible.TRANSCRIPCION -> faseDeEstado(PasoProcesamiento.TRANSCRIBIR, avance)
@@ -615,7 +647,8 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: Avan
             } else {
                 null
             }
-            Paso(p.estado, titulo, texto, fraccion, rotativos)
+            val bajandoElModelo = esperaAqui && descarga != null && p.paso == PasoVisible.TRANSCRIPCION
+            Paso(if (bajandoElModelo) EstadoPaso.EN_CURSO else p.estado, titulo, texto, fraccion, rotativos)
         }
     }
 }
@@ -630,10 +663,10 @@ private fun textoHablantes(cantidad: Int): String = when (cantidad) {
 
 /** Pasos y la nota con ícono. [transcrita]: ya hay Transcripción guardada. */
 @Composable
-private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso?) {
+private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso?, descarga: EstadoDelModelo.Descargando? = null) {
     val colores = Pizarra.colores
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Pasos(reunion, transcripcion, avance)
+        Pasos(reunion, transcripcion, avance, descarga)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
             Text(stringResource(R.string.procesando_aviso), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
@@ -646,7 +679,7 @@ private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance:
 private fun SinTranscribir(reunion: Reunion, onTranscribir: () -> Unit) {
     val colores = Pizarra.colores
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Aviso(R.drawable.ic_info, stringResource(R.string.sin_transcribir_texto, formatoDolares(Precios.dolaresDeTranscribir(reunion.duracion))))
+        Aviso(R.drawable.ic_info, stringResource(R.string.sin_transcribir_texto))
         Button(
             onClick = onTranscribir,
             modifier = Modifier.heightIn(min = 48.dp),
@@ -797,7 +830,7 @@ private fun FiltroDePersonas(personas: List<Persona>, nombres: Map<Int, String>,
 
 /** La línea sobre la Transcripción: "12:40 – 15:10" y quiénes hablan. */
 @Composable
-private fun CabeceraDeTranscripcion(transcripcion: List<Segmento>, nombres: Map<Int, String>) {
+private fun CabeceraDeTranscripcion(transcripcion: List<Segmento>, nombres: Map<Int, String>, conHablantes: Boolean) {
     val cabecera = cabeceraTranscripcion(transcripcion, nombres) ?: return
     val colores = Pizarra.colores
     Row(
@@ -809,8 +842,10 @@ private fun CabeceraDeTranscripcion(transcripcion: List<Segmento>, nombres: Map<
             style = MaterialTheme.typography.labelMedium,
             color = colores.tinta2,
         )
-        Spacer(Modifier.width(12.dp))
-        Text(cabecera.hablantes.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = colores.tinta, textAlign = TextAlign.End)
+        if (conHablantes) {
+            Spacer(Modifier.width(12.dp))
+            Text(cabecera.hablantes.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = colores.tinta, textAlign = TextAlign.End)
+        }
     }
     Spacer(Modifier.height(8.dp))
 }
@@ -825,6 +860,7 @@ private fun ConError(
     transcripcion: List<Segmento>?,
     onAjustes: () -> Unit,
     onReintentar: () -> Unit,
+    onTranscribirEnLaNube: () -> Unit,
 ) {
     val colores = Pizarra.colores
     val deClave = error.esDeClave()
@@ -856,6 +892,7 @@ private fun ConError(
                         when {
                             AccionDeError.REINTENTAR !in acciones && !deClave -> R.string.error_audio_muy_grande_texto
                             error.tipo == TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto
+                            AccionDeError.TRANSCRIBIR_EN_LA_NUBE in acciones -> R.string.error_en_el_telefono_texto
                             error.paso == PasoProcesamiento.RESUMIR -> R.string.error_reintentar_resumen_texto
                             error.tipo == TipoFallo.SIN_CREDITOS || error.tipo == TipoFallo.SIN_PERMISO -> R.string.error_arreglado_texto
                             deClave -> R.string.error_revisar_clave_texto
@@ -872,6 +909,7 @@ private fun ConError(
                             val (texto, alTocar) = when (accion) {
                                 AccionDeError.IR_A_AJUSTES -> stringResource(R.string.ir_a_ajustes) to onAjustes
                                 AccionDeError.REINTENTAR -> stringResource(R.string.reintentar) to onReintentar
+                                AccionDeError.TRANSCRIBIR_EN_LA_NUBE -> stringResource(R.string.transcribir_en_la_nube) to onTranscribirEnLaNube
                             }
                             if (indice == 0) Button(
                                 onClick = alTocar,
@@ -970,6 +1008,7 @@ private fun Paso(estado: EstadoPaso, titulo: String, texto: String, fraccion: Fl
 private fun FilaSegmento(
     segmento: Segmento,
     nombres: Map<Int, String>,
+    sinHablantes: Boolean,
     resaltado: Boolean,
     onNombrar: () -> Unit,
     onEscuchar: () -> Unit,
@@ -977,6 +1016,10 @@ private fun FilaSegmento(
     val colores = Pizarra.colores
     val nombre = nombres[segmento.hablante]
     val textoCambiar = stringResource(R.string.cambiar_nombre) + ": " + nombre.orEmpty()
+    if (sinHablantes) {
+        FilaSegmentoSinHablante(segmento, resaltado, onEscuchar)
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -1027,6 +1070,26 @@ private fun FilaSegmento(
             Spacer(Modifier.height(2.dp))
             Text(segmento.texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
         }
+    }
+}
+
+/** Un segmento de una Transcripción en el teléfono: una sola voz, sin rótulo de Hablante ni forma de ponerle nombre. Solo la hora y el texto. */
+@Composable
+private fun FilaSegmentoSinHablante(segmento: Segmento, resaltado: Boolean, onEscuchar: () -> Unit) {
+    val colores = Pizarra.colores
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (resaltado) colores.riel else Color.Transparent)
+            .semantics { selected = resaltado }
+            .clickable(onClickLabel = stringResource(R.string.escuchar_desde_aqui), role = Role.Button, onClick = onEscuchar)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+    ) {
+        Text(formatoDuracion(segmento.inicio), style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
+        Spacer(Modifier.height(2.dp))
+        Text(segmento.texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
     }
 }
 

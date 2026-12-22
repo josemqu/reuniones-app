@@ -39,15 +39,17 @@ fun pasosDeProcesamiento(estado: EstadoReunion, error: ErrorProcesamiento?, tran
 fun cantidadHablantes(segmentos: List<Segmento>): Int = segmentos.map { it.hablante }.distinct().size
 
 /** Lo que puede hacer el usuario ante un error. */
-enum class AccionDeError { IR_A_AJUSTES, REINTENTAR }
+enum class AccionDeError { IR_A_AJUSTES, REINTENTAR, TRANSCRIBIR_EN_LA_NUBE }
 
 /**
  * Las acciones útiles, en orden. Sin clave, reintentar fallaría igual: solo Ajustes.
  * Un audio demasiado grande no ofrece ninguna.
+ * Si falla el teléfono (la Transcripción o la descarga del modelo), además de reintentar se ofrece pasar a la nube.
  */
 fun ErrorProcesamiento.acciones(): List<AccionDeError> = when (tipo) {
     TipoFallo.FALTA_CLAVE -> listOf(AccionDeError.IR_A_AJUSTES)
     TipoFallo.CLAVE_INVALIDA, TipoFallo.SIN_CREDITOS, TipoFallo.SIN_PERMISO -> listOf(AccionDeError.IR_A_AJUSTES, AccionDeError.REINTENTAR)
     TipoFallo.AUDIO_MUY_GRANDE -> emptyList()
+    TipoFallo.FALLO_EN_EL_TELEFONO, TipoFallo.FALLO_LA_DESCARGA -> listOf(AccionDeError.REINTENTAR, AccionDeError.TRANSCRIBIR_EN_LA_NUBE)
     else -> listOf(AccionDeError.REINTENTAR)
 }

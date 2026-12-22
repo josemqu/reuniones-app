@@ -82,9 +82,10 @@ data class TareaAbierta(
 interface Resumidor {
     /**
      * Resume la Transcripción, en el formato de [textoTranscripcion].
+     * [conHablantes] es falso con una Transcripción en el teléfono: sus líneas no tienen Hablante y el Resumen no inventa responsables.
      * @throws FalloDeServicio si el servicio no pudo resumir. Si igual informó el uso, va en [FalloDeServicio.costo].
      */
-    suspend fun resumir(transcripcion: String): Resumida
+    suspend fun resumir(transcripcion: String, conHablantes: Boolean = true): Resumida
 }
 
 /** Lo que devuelve el Resumidor: el [resumen] y los tokens que costó escribirlo. */

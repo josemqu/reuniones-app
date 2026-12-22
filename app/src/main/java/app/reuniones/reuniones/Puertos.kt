@@ -24,6 +24,9 @@ interface RepositorioReuniones {
     /** Guarda la Transcripción, aunque esté vacía: así se sabe que ese paso ya se hizo. */
     suspend fun guardarTranscripcion(reunionId: Long, segmentos: List<Segmento>)
 
+    /** Borra la Transcripción: vuelve a ser "todavía no se transcribió". El Resumen no se toca. */
+    suspend fun borrarTranscripcion(reunionId: Long)
+
     /** El Resumen de una Reunión. Vacío (null) si todavía no se resumió. */
     fun observarResumen(reunionId: Long): Flow<Resumen?>
 
@@ -51,8 +54,13 @@ interface RepositorioReuniones {
  * En la app es WorkManager.
  */
 interface ColaDeProcesamiento {
-    /** Pide procesar la Reunión. [deNuevo] reemplaza un procesamiento anterior (reintento a mano). */
-    fun programar(reunionId: Long, deNuevo: Boolean = false)
+    /**
+     * Pide procesar la Reunión. [deNuevo] reemplaza un procesamiento anterior (reintento a mano).
+     * [necesitaInternet] es false para una Transcripción en el teléfono: corre sin conexión.
+     * El Resumen sí necesita internet; si falta, [Reuniones] vuelve a pedir la Reunión con [necesitaInternet] en true.
+     * Quien corre el trabajo le pasa ese mismo valor a [Reuniones.procesar].
+     */
+    fun programar(reunionId: Long, deNuevo: Boolean = false, necesitaInternet: Boolean = true)
 
     /** Deja de procesar la Reunión: saca de la cola lo pendiente y frena lo que esté corriendo. */
     fun cancelar(reunionId: Long)

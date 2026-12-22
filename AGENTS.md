@@ -4,9 +4,9 @@ App para Android que graba reuniones, las transcribe y resume los puntos más im
 
 ## Estado
 
-App completa de la spec #1. Graba una Reunión con un servicio en primer plano (pantalla apagada, pausa sola durante las llamadas), en Pedazos de 5 minutos para no perder audio si la app se cierra de golpe. Al terminar (o al cargar un audio), la app pregunta si transcribir: nunca transcribe sin permiso, y si no, la Reunión queda Sin transcribir. Cuando el usuario lo pide, WorkManager une los Pedazos, transcribe con ElevenLabs y resume con Claude; sin internet espera y reintenta solo. El usuario puede ponerle nombre a los Hablantes, cambiar el título, compartir el Resumen como texto y borrar la Grabación o la Reunión. Las claves de ElevenLabs y Anthropic se cargan en Ajustes y se guardan cifradas.
+App completa de la spec #1. Graba una Reunión con un servicio en primer plano (pantalla apagada, pausa sola durante las llamadas), en Pedazos de 5 minutos para no perder audio si la app se cierra de golpe. Al terminar (o al cargar un audio), la app pregunta si transcribir: nunca transcribe sin permiso, y si no, la Reunión queda Sin transcribir. Cuando el usuario lo pide, elige la forma: Transcripción en la nube (ElevenLabs, con Hablantes) o Transcripción en el teléfono (sherpa-onnx con el Modelo Parakeet, gratis, sin Hablantes y sin internet). El Modelo se descarga aparte, solo con wifi, y se borra desde Ajustes. WorkManager une los Pedazos, transcribe y resume con Claude; sin internet espera y reintenta solo. La app nunca cambia sola de una forma a la otra. El usuario puede ponerle nombre a los Hablantes, cambiar el título, compartir el Resumen como texto y borrar la Grabación o la Reunión. Las claves de ElevenLabs y Anthropic se cargan en Ajustes y se guardan cifradas.
 
-Toda la lógica está en el módulo Reuniones (`app.reuniones.reuniones`), probado por su interfaz pública con dobles falsos. Los adaptadores de Android (Room, MediaRecorder, WorkManager, HTTP) son delgados. El diseño de todas las pantallas está en `design/pantallas.html`; los tokens, en `DESIGN.md`.
+Toda la lógica está en el módulo Reuniones (`app.reuniones.reuniones`), probado por su interfaz pública con dobles falsos. Los adaptadores de Android (Room, MediaRecorder, WorkManager, HTTP, sherpa-onnx y la descarga del Modelo) son delgados. El diseño de todas las pantallas está en `design/pantallas.html`; los tokens, en `DESIGN.md`.
 
 ## Stack
 
@@ -35,6 +35,7 @@ Para instalar en el teléfono: mandar `app-debug.apk` por Blip y abrirlo. Emulad
 - Antes de tocar la UI, leé `DESIGN.md`: colores por parte del Resumen (`Pizarra.colores`), sin sombras, sin Dynamic Color, áreas táctiles de 48 dp.
 - La letra Roboto Flex está en `app/src/main/assets/fonts/` y se arma con `Typeface.Builder` en `ui/theme/Type.kt`. Desde `res/font` Android ignoraba el eje de ancho (`wdth`), y los títulos salían anchos.
 - `local.properties` (ruta del SDK) no se commitea; Android Studio o `echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties` lo crean.
+- La librería de sherpa-onnx (Transcripción en el teléfono) no está en el repo: va en `app/libs/sherpa-onnx-2.0.4.aar` (ignorada por git). Si falta, `assembleDebug` la baja de la release oficial de `k2-fsa/sherpa-onnx` y comprueba su SHA-256. Solo se empaqueta `arm64-v8a`.
 - Las decisiones de arquitectura van en `docs/adr/` y los términos del dominio en `GLOSSARY.md` (se crean cuando hacen falta).
 
 ## Agent skills

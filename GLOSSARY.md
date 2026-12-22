@@ -17,8 +17,20 @@ Una parte de pocos minutos de una Grabación, guardada aparte mientras se graba.
 _Avoid_: Parte, fragmento, chunk, segmento (Segmento es una parte de la Transcripción)
 
 **Transcripción**:
-El texto de todo lo que se dijo en una Grabación, separado por Hablante.
+El texto de todo lo que se dijo en una Grabación. En la nube sale separado por Hablante; en el teléfono sale sin Hablantes, como una sola voz.
 _Avoid_: Texto, subtítulos, dictado
+
+**Transcripción en el teléfono**:
+La Transcripción hecha en el teléfono con un modelo que la app descarga una vez. No gasta Saldo, tarda más y sale sin Hablantes. El usuario la elige en la ventana «¿Transcribís la Reunión?». La app nunca pasa sola de una forma a la otra.
+_Avoid_: Local, offline, on-device
+
+**Modelo**:
+Los archivos (unos 672 MB) que la app baja una vez para hacer la Transcripción en el teléfono. Se bajan solo con wifi y siguen donde quedaron si se cortan. Si falta, la Reunión espera mientras se baja; si la descarga falla, la Reunión muestra el error con su causa. El usuario puede borrarlo desde Ajustes: las Reuniones que lo esperaban o lo usaban vuelven a Sin transcribir. La app nunca lo borra sola.
+_Avoid_: Paquete, motor, IA local
+
+**Transcripción en la nube**:
+La Transcripción hecha con ElevenLabs. Gasta Saldo y sale con Hablantes.
+_Avoid_: Cloud, online
 
 **Sin transcribir**:
 Una Reunión que tiene su Grabación pero el usuario todavía no pidió transcribirla. No tiene Transcripción ni Resumen. La app nunca transcribe sin que el usuario lo pida.
@@ -33,7 +45,7 @@ Los puntos más importantes de una Reunión, escritos a partir de su Transcripci
 _Avoid_: Minuta, acta, notas
 
 **Costo**:
-Lo que la app estima que se gastó en los servicios externos para procesar una Reunión, sumando todos los intentos. Se muestra en uso (minutos de audio, tokens) y en dólares.
+Lo que la app estima que se gastó en los servicios externos para procesar una Reunión, sumando todos los intentos. Un paso hecho en el teléfono no gasta en un servicio externo. Se muestra en uso (minutos de audio, tokens) y en dólares.
 _Avoid_: Gasto, precio, consumo
 
 **Saldo**:

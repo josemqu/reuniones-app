@@ -88,6 +88,7 @@ fun AjustesScreen(
     probador: ProbadorDeClaves = remember { ProbadorDeClaves() },
     contexto: Context = LocalContext.current,
     consultaDeSaldo: ConsultaDeSaldo = (contexto.applicationContext as app.reuniones.ReunionesApp).consultaDeSaldo,
+    reuniones: app.reuniones.reuniones.Reuniones = (contexto.applicationContext as app.reuniones.ReunionesApp).reuniones,
 ) {
     // El Saldo se pide al abrir Ajustes y cada vez que cambia una clave. Sin clave de ElevenLabs no hay bloque.
     var cambios by remember { mutableStateOf(0) }
@@ -158,6 +159,9 @@ fun AjustesScreen(
                     if (ajustes.clave(Proveedor.ANTHROPIC) != null) BloqueSaldoAnthropic()
                 },
             )
+            Spacer(Modifier.height(32.dp))
+            Seccion(stringResource(R.string.ajustes_modelo))
+            BloqueModelo(reuniones)
             Spacer(Modifier.height(32.dp))
             SeccionEstadisticasGlobales(estadisticas)
             Spacer(Modifier.height(32.dp))

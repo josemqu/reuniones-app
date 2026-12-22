@@ -9,7 +9,16 @@ import app.reuniones.grabacion.GrabadorMediaRecorder
 import app.reuniones.grabacion.RelojDelSistema
 import app.reuniones.procesamiento.ColaWorkManager
 import app.reuniones.datos.AlmacenDeLecturaDeSaldoPreferencias
+import app.reuniones.datos.AlmacenDeFormaPreferencias
 import app.reuniones.datos.AlmacenDeSinSaldoPreferencias
+import app.reuniones.modelo.AlmacenDelModeloEnDisco
+import app.reuniones.modelo.DescargadorWorkManager
+import app.reuniones.reuniones.AlmacenDelModelo
+import app.reuniones.transcripcion.TranscriptorSherpa
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import app.reuniones.datos.ClavesDeSaldo
 import app.reuniones.reuniones.ConsultaDeSaldo
 import app.reuniones.saldo.LectorDeSaldoElevenLabs
@@ -37,6 +46,9 @@ class ReunionesApp : Application() {
         )
     }
 
+    /** Los archivos del modelo de la Transcripción en el teléfono: los usan la descarga, Ajustes y el transcriptor. */
+    private val almacenDelModelo: AlmacenDelModelo by lazy { AlmacenDelModeloEnDisco(this) }
+
     val reuniones: Reuniones by lazy {
         val base = BaseDeDatos.abrir(this)
         Reuniones(
@@ -48,6 +60,13 @@ class ReunionesApp : Application() {
             cola = ColaWorkManager(this),
             sinSaldo = AlmacenDeSinSaldoPreferencias(this),
             consultaDeSaldo = consultaDeSaldo,
-        )
+            transcriptorEnElTelefono = TranscriptorSherpa(this, almacenDelModelo),
+            almacenDelModelo = almacenDelModelo,
+            almacenDeForma = AlmacenDeFormaPreferencias(this),
+            descargador = DescargadorWorkManager(this),
+        ).also { reuniones ->
+            // Al terminar o fallar la descarga, las Reuniones que esperaban el modelo vuelven a la cola.
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { reuniones.vigilarLaDescarga() }
+        }
     }
 }
