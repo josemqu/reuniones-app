@@ -101,9 +101,6 @@ private const val MUESTRAS = 10
 /** Sin datos: ElevenLabs tarda unos segundos por minuto de audio, contando la subida. */
 private const val SEGUNDOS_POR_MINUTO_TRANSCRIBIR = 4.0
 
-/** Sin datos: el teléfono tarda unos 15 minutos por hora de audio, es decir 15 segundos por minuto. */
-private const val SEGUNDOS_POR_MINUTO_EN_EL_TELEFONO = 15.0
-
 /** Sin datos: Claude escribe el Resumen más rápido; lo que más pesa es el largo de la Transcripción. */
 private const val SEGUNDOS_POR_MINUTO_RESUMIR = 1.5
 

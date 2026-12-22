@@ -310,4 +310,26 @@ class ModeloDelTelefonoTest {
         assertEquals(FormaDeTranscripcion.EN_EL_TELEFONO, reunion(reunion.id).forma)
         assertEquals(emptyList<Segmento>(), reuniones.transcripcion(reunion.id).first())
     }
+
+    @Test
+    fun transcribirEnElTelefonoNoSeDebeHacerSinServicioEnPrimerPlano() = runTest {
+        // Sin servicio en primer plano Android corta el trabajo a los 10 minutos: una Reunión larga no termina nunca.
+        val enElTelefono = grabada()
+        val enLaNube = grabada()
+        reuniones.transcribir(enElTelefono.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        reuniones.transcribir(enLaNube.id, FormaDeTranscripcion.EN_LA_NUBE)
+
+        assertFalse(reuniones.sePuedeProcesarSinPrimerPlano(enElTelefono.id))
+        assertTrue(reuniones.sePuedeProcesarSinPrimerPlano(enLaNube.id))
+        assertTrue(reuniones.sePuedeProcesarSinPrimerPlano(999))
+    }
+
+    @Test
+    fun conLaTranscripcionHechaElResumenSiSePuedeHacerSinPrimerPlano() = runTest {
+        val reunion = grabada()
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        repositorio.guardarTranscripcion(reunion.id, telefono.segmentos)
+
+        assertTrue(reuniones.sePuedeProcesarSinPrimerPlano(reunion.id))
+    }
 }

@@ -119,10 +119,17 @@ class AlmacenDeFormaEnMemoria(private var forma: FormaDeTranscripcion? = null) :
 }
 
 /** Una Reunión que se transcribe en el teléfono se procesa sin internet; el paso del Resumen espera la conexión por su cuenta. */
-internal fun Reunion.necesitaInternet(): Boolean = forma != FormaDeTranscripcion.EN_EL_TELEFONO
+internal fun Reunion.necesitaInternet(): Boolean = !enElTelefono
 
-/** Cuánto tarda la Transcripción en el teléfono: unos 15 minutos por hora de audio, con la pantalla apagada (medido en el S23 Ultra). */
-fun tiempoDeTranscribirEnElTelefono(duracion: Duration): Duration = duracion.dividedBy(4)
+/** Si la Reunión se transcribe en el teléfono. Es el único lugar donde se decide: el resto del código pregunta acá. */
+internal val Reunion.enElTelefono: Boolean get() = forma == FormaDeTranscripcion.EN_EL_TELEFONO
+
+/** Cuánto tarda la Transcripción en el teléfono: unos 15 minutos por hora de audio, es decir 15 segundos por minuto, con la pantalla apagada (medido en el S23 Ultra). */
+internal const val SEGUNDOS_POR_MINUTO_EN_EL_TELEFONO = 15.0
+
+/** Cuánto tarda la Transcripción en el teléfono con [duracion] de audio, a razón de [SEGUNDOS_POR_MINUTO_EN_EL_TELEFONO]. */
+fun tiempoDeTranscribirEnElTelefono(duracion: Duration): Duration =
+    Duration.ofMillis((duracion.toMillis() * SEGUNDOS_POR_MINUTO_EN_EL_TELEFONO / 60.0).toLong())
 
 /** Por qué falló un servicio externo (ElevenLabs o Anthropic). */
 enum class TipoFallo(val reintentable: Boolean) {
