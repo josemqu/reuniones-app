@@ -26,25 +26,17 @@ data class FilaDeLista(
 )
 
 /**
- * Un grupo de la Lista por fecha de inicio. [nombre] es lo que dice la etiqueta ("Noviembre", "Diciembre 2025").
- * [clave] lo identifica y se puede guardar: "hoy", "semana", "mes" o "2025-11".
+ * Un grupo de la Lista por fecha de inicio. [nombre] es lo que dice la etiqueta. [clave] lo identifica y se puede
+ * guardar. [abiertoSinTocar] dice si el grupo se ve abierto mientras el usuario no lo toque.
  */
-sealed class GrupoDeFecha(val nombre: String, val clave: String) {
+sealed class GrupoDeFecha(val nombre: String, val clave: String, val abiertoSinTocar: Boolean = true) {
     data object Hoy : GrupoDeFecha("Hoy", "hoy")
     data object EstaSemana : GrupoDeFecha("Esta semana", "semana")
     data object EsteMes : GrupoDeFecha("Este mes", "mes")
 
-    /** Un mes anterior al actual. El nombre lleva el año solo si no es el año actual. */
-    data class Mes(val mes: YearMonth, val anioActual: Int) : GrupoDeFecha(
-        MESES[mes.monthValue - 1] + if (mes.year == anioActual) "" else " ${mes.year}",
-        mes.toString(),
-    )
+    /** Todo lo anterior al mes actual. Viene plegado. */
+    data object Antes : GrupoDeFecha("Antes", "antes", abiertoSinTocar = false)
 }
-
-private val MESES = listOf(
-    "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-    "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
-)
 
 data class GrupoDeFilas(val grupo: GrupoDeFecha, val filas: List<FilaDeLista>)
 
@@ -103,25 +95,19 @@ fun fechaCortaSiNoEsHoy(inicio: Instant, ahora: Instant, zona: ZoneId): String? 
 
 /**
  * Agrupa por día de inicio, en el orden de la lista: Hoy, Esta semana (los 6 días anteriores), Este mes (el resto
- * del mes actual) y después un grupo por mes, del más nuevo al más viejo. Los grupos vacíos no están.
+ * del mes actual) y Antes (todo lo anterior al mes actual). Los grupos vacíos no están.
  */
 fun List<FilaDeLista>.agruparPorFecha(ahora: Instant, zona: ZoneId): List<GrupoDeFilas> {
     val hoy = ahora.atZone(zona).toLocalDate()
     val mesActual = YearMonth.from(hoy)
-    // Hoy, Esta semana y Este mes van primero; los meses, del más nuevo al más viejo.
-    fun orden(grupo: GrupoDeFecha): Long = when (grupo) {
-        GrupoDeFecha.Hoy -> Long.MIN_VALUE
-        GrupoDeFecha.EstaSemana -> Long.MIN_VALUE + 1
-        GrupoDeFecha.EsteMes -> Long.MIN_VALUE + 2
-        is GrupoDeFecha.Mes -> -(grupo.mes.year * 12L + grupo.mes.monthValue)
-    }
+    val orden = listOf(GrupoDeFecha.Hoy, GrupoDeFecha.EstaSemana, GrupoDeFecha.EsteMes, GrupoDeFecha.Antes)
     return groupBy { fila ->
         val dia = fila.reunion.inicio.atZone(zona).toLocalDate()
         when {
             !dia.isBefore(hoy) -> GrupoDeFecha.Hoy
             !dia.isBefore(hoy.minusDays(6)) -> GrupoDeFecha.EstaSemana
             YearMonth.from(dia) == mesActual -> GrupoDeFecha.EsteMes
-            else -> GrupoDeFecha.Mes(YearMonth.from(dia), hoy.year)
+            else -> GrupoDeFecha.Antes
         }
-    }.entries.sortedBy { orden(it.key) }.map { GrupoDeFilas(it.key, it.value) }
+    }.entries.sortedBy { orden.indexOf(it.key) }.map { GrupoDeFilas(it.key, it.value) }
 }

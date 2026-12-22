@@ -184,7 +184,7 @@ class ListaTest {
     private fun ids(grupos: List<GrupoDeFilas>) = grupos.map { g -> g.filas.map { it.reunion.id } }
 
     @Test
-    fun separaEnHoyEstaSemanaEsteMesYUnGrupoPorMes() {
+    fun separaEnHoyEstaSemanaEsteMesYAntes() {
         // Hoy es domingo 20 de diciembre de 2026.
         val ahora = Instant.parse("2026-12-20T15:00:00Z")
         val filas = listOf(
@@ -193,23 +193,19 @@ class ListaTest {
             filaDel("2026-12-13", 3), // hace 7 días: este mes
             filaDel("2026-12-01", 4),
             filaDel("2026-11-30", 5),
-            filaDel("2026-11-02", 6),
-            filaDel("2026-10-15", 7),
-            filaDel("2026-01-01", 8),
-            filaDel("2025-12-31", 9),
+            filaDel("2026-10-15", 6),
+            filaDel("2025-12-31", 7),
         )
 
         val grupos = filas.agruparPorFecha(ahora, ZoneOffset.UTC)
 
-        assertEquals(
-            listOf("Hoy", "Esta semana", "Este mes", "Noviembre", "Octubre", "Enero", "Diciembre 2025"),
-            nombres(grupos),
-        )
-        assertEquals(listOf(listOf(1L), listOf(2L), listOf(3L, 4L), listOf(5L, 6L), listOf(7L), listOf(8L), listOf(9L)), ids(grupos))
+        assertEquals(listOf("Hoy", "Esta semana", "Este mes", "Antes"), nombres(grupos))
+        assertEquals(listOf(listOf(1L), listOf(2L), listOf(3L, 4L), listOf(5L, 6L, 7L)), ids(grupos))
+        assertEquals(listOf("hoy", "semana", "mes", "antes"), grupos.map { it.grupo.clave })
     }
 
     @Test
-    fun alEmpezarElAnoLaSemanaTomaDiasDelAnoAnteriorYLosMesesViejosLlevanAno() {
+    fun alEmpezarElMesLaSemanaTomaDiasDelMesAnteriorYElRestoVaAAntes() {
         // Hoy es 3 de enero de 2027: la semana llega al 28 de diciembre y no queda nada para «Este mes».
         val ahora = Instant.parse("2027-01-03T09:00:00Z")
         val filas = listOf(
@@ -221,17 +217,18 @@ class ListaTest {
 
         val grupos = filas.agruparPorFecha(ahora, ZoneOffset.UTC)
 
-        assertEquals(listOf("Esta semana", "Diciembre 2026", "Noviembre 2026"), nombres(grupos))
-        assertEquals(listOf(listOf(1L, 2L), listOf(3L), listOf(4L)), ids(grupos))
+        assertEquals(listOf("Esta semana", "Antes"), nombres(grupos))
+        assertEquals(listOf(listOf(1L, 2L), listOf(3L, 4L)), ids(grupos))
     }
 
     @Test
-    fun cadaGrupoTieneUnaClaveDistintaQueNoCambiaEntreAnos() {
+    fun sinTocarSoloAntesVienePlegado() {
         val ahora = Instant.parse("2026-12-20T15:00:00Z")
-        val filas = listOf(filaDel("2026-12-20", 1), filaDel("2026-12-18", 2), filaDel("2026-12-02", 3), filaDel("2026-11-02", 4), filaDel("2025-11-02", 5))
+        val filas = listOf(filaDel("2026-12-20", 1), filaDel("2026-12-18", 2), filaDel("2026-12-02", 3), filaDel("2026-11-02", 4))
 
-        val claves = filas.agruparPorFecha(ahora, ZoneOffset.UTC).map { it.grupo.clave }
+        val abiertos = filas.agruparPorFecha(ahora, ZoneOffset.UTC).map { it.grupo.abiertoSinTocar }
 
-        assertEquals(listOf("hoy", "semana", "mes", "2026-11", "2025-11"), claves)
+        assertEquals(listOf(true, true, true, false), abiertos)
     }
 }
+

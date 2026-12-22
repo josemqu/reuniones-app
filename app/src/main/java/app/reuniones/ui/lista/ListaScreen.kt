@@ -95,9 +95,8 @@ fun ListaScreen(
     val buscando = busqueda.isNotBlank()
     val encontradas = remember(filas, busqueda) { filas.buscar(busqueda) }
     val grupos = remember(encontradas) { encontradas.agruparPorFecha(Instant.now(), ZoneId.systemDefault()) }
-    // Lo que el usuario abrió o plegó a mano. Sin tocar, solo está abierto el grupo más reciente con Reuniones.
+    // Lo que el usuario abrió o plegó a mano. Sin tocar, todos están abiertos menos «Antes».
     var plegado by rememberSaveable(stateSaver = GruposTocados) { mutableStateOf(emptyMap<String, Boolean>()) }
-    val masReciente = grupos.firstOrNull()?.grupo
 
     Scaffold(
         containerColor = colores.fondo,
@@ -176,7 +175,7 @@ fun ListaScreen(
                 }
                 grupos.forEach { grupo ->
                     // Mientras se busca, todos abiertos: si no, un resultado podría quedar escondido.
-                    val abierto = buscando || !(plegado[grupo.grupo.clave] ?: (grupo.grupo != masReciente))
+                    val abierto = buscando || !(plegado[grupo.grupo.clave] ?: !grupo.grupo.abiertoSinTocar)
                     item(key = "grupo-${grupo.grupo.clave}") {
                         EtiquetaDeGrupo(
                             grupo.grupo,
@@ -235,7 +234,7 @@ private val GruposTocados = Saver<Map<String, Boolean>, ArrayList<String>>(
 )
 
 /**
- * La etiqueta de un grupo (Hoy, Esta semana, Este mes, Noviembre…). Tocarla abre o pliega el grupo; plegado, dice cuántas
+ * La etiqueta de un grupo (Hoy, Esta semana, Este mes, Antes). Tocarla abre o pliega el grupo; plegado, dice cuántas
  * Reuniones tiene. Sin [onTocar] (mientras se busca) no se puede plegar y no muestra la flecha.
  */
 @Composable
