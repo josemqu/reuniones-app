@@ -11,6 +11,10 @@
         android:label="Prueba Local"
         android:largeHeap="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- La GPU de LiteRT-LM usa OpenCL si el teléfono lo tiene. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-car.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -19,6 +23,10 @@
         </activity>
         <service
             android:name=".PruebaService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".ResumenService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <provider

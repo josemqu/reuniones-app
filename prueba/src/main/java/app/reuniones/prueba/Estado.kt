@@ -22,6 +22,7 @@ object Estado {
     fun archivoRegistro(ctx: Context) = File(carpeta(ctx), "registro.txt")
     fun archivoTranscripcion(ctx: Context) = File(carpeta(ctx), "transcripcion.txt")
     fun archivoHablantes(ctx: Context) = File(carpeta(ctx), "hablantes.txt")
+    fun archivoResumenes(ctx: Context) = File(carpeta(ctx), "resumenes.txt")
 
     @Synchronized
     fun iniciar(ctx: Context) {

@@ -1,5 +1,5 @@
-// App de prueba descartable: mide la Transcripción local en el teléfono.
-// No es parte de Reuniones. La librería se baja aparte (ver README.md).
+// App de prueba descartable: mide la Transcripción y el Resumen locales en el teléfono.
+// No es parte de Reuniones. La librería sherpa-onnx se baja aparte (ver README.md).
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -14,8 +14,8 @@ android {
         applicationId = "app.reuniones.prueba"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "prueba-1"
+        versionCode = 3
+        versionName = "prueba-3"
         ndk { abiFilters += "arm64-v8a" }
     }
     compileOptions {
@@ -28,11 +28,14 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        // LiteRT-LM viene compilada con un Kotlin más nuevo que el del proyecto.
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
     }
 }
 
 dependencies {
     implementation(files("libs/sherpa-onnx-2.0.4.aar"))
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

@@ -59,6 +59,16 @@ class MainActivity : ComponentActivity() {
         Estado.iniciar(this)
         // Para probar en el emulador: adb shell am start ... --es audio /ruta/al/audio
         val inicial = intent.getStringExtra("audio")?.let { Uri.fromFile(File(it)) }
+        // Para probar en el emulador: adb shell am start ... --ez autoResumen true
+        if (intent.getBooleanExtra("autoResumen", false)) {
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, ResumenService::class.java)
+                    .putExtra("sinCache", intent.getBooleanExtra("sinCache", false))
+                    .putExtra("soloCpu", intent.getBooleanExtra("soloCpu", false))
+                    .putExtra("soloTrozos", intent.getBooleanExtra("soloTrozos", false)),
+            )
+        }
         setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { Pantalla(inicial) } } }
     }
 }
@@ -81,8 +91,9 @@ private fun Pantalla(inicial: Uri?) {
     var personas by remember { mutableStateOf("") }
 
     // La pantalla queda encendida solo mientras bajan los modelos.
+    var bajandoGemma by remember { mutableStateOf(false) }
     val vista = LocalView.current
-    SideEffect { vista.keepScreenOn = bajando }
+    SideEffect { vista.keepScreenOn = bajando || bajandoGemma }
 
     val elegir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -101,6 +112,40 @@ private fun Pantalla(inicial: Uri?) {
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
     ) {
+        Text("Prueba de Resumen local", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        val hayTexto = Estado.archivoTranscripcion(ctx).length() > 0L
+        Text(
+            if (hayTexto) "Usa la Transcripción de la última prueba de Transcripción."
+            else "Primero corré la prueba de Transcripción, más abajo.",
+        )
+        var chicoListo by remember { mutableStateOf(Modelos.listo(ctx, Modelos.gemmaChico)) }
+        var grandeListo by remember { mutableStateOf(Modelos.listo(ctx, Modelos.gemmaGrande)) }
+        Descarga("Modelo chico (2,5 GB)", Modelos.gemmaChico, chicoListo, !bajandoGemma, { bajandoGemma = it }) {
+            chicoListo = Modelos.listo(ctx, Modelos.gemmaChico)
+        }
+        Descarga("Modelo grande (3,5 GB, opcional)", Modelos.gemmaGrande, grandeListo, !bajandoGemma, { bajandoGemma = it }) {
+            grandeListo = Modelos.listo(ctx, Modelos.gemmaGrande)
+        }
+        Text("Desenchufá el teléfono. Tocá Empezar y apagá la pantalla enseguida. Si la app se cierra sola, abrila y tocá Empezar otra vez: sigue donde quedó.")
+        if (corriendo) {
+            Text(avance, style = MaterialTheme.typography.bodyLarge)
+        } else {
+            Button(
+                enabled = chicoListo && hayTexto && !bajandoGemma,
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= 33) pedirAvisos.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    ContextCompat.startForegroundService(ctx, Intent(ctx, ResumenService::class.java))
+                },
+            ) { Text("Empezar prueba de Resumen") }
+        }
+        Button(
+            onClick = { compartir(ctx, listOf(Estado.archivoRegistro(ctx), Estado.archivoResumenes(ctx))) },
+            enabled = lineas.isNotEmpty() && !corriendo,
+        ) { Text("Compartir resultado del Resumen") }
+        Text("Son dos archivos. El archivo de Resúmenes tiene contenido de la Reunión.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(24.dp))
+
         Text("Prueba de Transcripción local (2)", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(12.dp))
 
@@ -186,6 +231,48 @@ private fun Pantalla(inicial: Uri?) {
         Spacer(Modifier.height(12.dp))
         Text(lineas.joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
     }
+}
+
+/** Una fila para bajar un modelo grande. Si la descarga se corta, el botón sigue desde donde quedó. */
+@Composable
+private fun Descarga(
+    etiqueta: String,
+    archivo: Modelos.Archivo,
+    listo: Boolean,
+    libre: Boolean,
+    alBajar: (Boolean) -> Unit,
+    alTerminar: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var bajando by remember { mutableStateOf(false) }
+    var bajados by remember { mutableLongStateOf(0L) }
+    var error by remember { mutableStateOf<String?>(null) }
+    when {
+        listo -> Text("$etiqueta: está en el teléfono.")
+        bajando -> {
+            Text("$etiqueta: ${bajados / 1_000_000} de ${archivo.bytes / 1_000_000} MB")
+            LinearProgressIndicator(
+                progress = { bajados.toFloat() / archivo.bytes },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            )
+        }
+        else -> OutlinedButton(enabled = libre, onClick = {
+            bajando = true
+            alBajar(true)
+            error = null
+            alcance.launch {
+                val fallo = withContext(Dispatchers.IO) {
+                    runCatching { Modelos.descargar(ctx.applicationContext, listOf(archivo)) { bajados = it } }.exceptionOrNull()
+                }
+                error = fallo?.let { "Falló la descarga: ${it.message}. Tocá de nuevo para seguir." }
+                bajando = false
+                alBajar(false)
+                alTerminar()
+            }
+        }) { Text("Descargar: $etiqueta") }
+    }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }
 
 private fun nombreDe(ctx: Context, uri: Uri): String =
