@@ -3,6 +3,7 @@
 build/
 local.properties
 *.apk
+app/libs/
 *.aab
 .idea/
 *.iml

@@ -107,11 +107,15 @@ class ResumidorFalso : Resumidor {
     var costoAlFallar: Costo? = null
     val resumidas = mutableListOf<String>()
 
+    /** Si cada Resumen pedido tenía Hablantes en la Transcripción. */
+    val conHablantes = mutableListOf<Boolean>()
+
     /** Se llama mientras "resume", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun resumir(transcripcion: String): Resumida {
+    override suspend fun resumir(transcripcion: String, conHablantes: Boolean): Resumida {
         resumidas += transcripcion
+        this.conHablantes += conHablantes
         durante()
         falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
         return Resumida(resumen, tokensEntrada, tokensSalida)
@@ -123,8 +127,12 @@ class ColaFalsa : ColaDeProcesamiento {
     val programadas = mutableListOf<Long>()
     val reprogramadas = mutableListOf<Long>()
 
-    override fun programar(reunionId: Long, deNuevo: Boolean) {
+    /** Las Reuniones que se pidieron sin exigir internet. */
+    val sinInternet = mutableListOf<Long>()
+
+    override fun programar(reunionId: Long, deNuevo: Boolean, necesitaInternet: Boolean) {
         if (deNuevo) reprogramadas += reunionId else programadas += reunionId
+        if (!necesitaInternet) sinInternet += reunionId
     }
 
     val canceladas = mutableListOf<Long>()

@@ -51,8 +51,12 @@ interface RepositorioReuniones {
  * En la app es WorkManager.
  */
 interface ColaDeProcesamiento {
-    /** Pide procesar la Reunión. [deNuevo] reemplaza un procesamiento anterior (reintento a mano). */
-    fun programar(reunionId: Long, deNuevo: Boolean = false)
+    /**
+     * Pide procesar la Reunión. [deNuevo] reemplaza un procesamiento anterior (reintento a mano).
+     * [necesitaInternet] es false para una Transcripción en el teléfono: corre sin conexión.
+     * El Resumen sí necesita internet; si falta, ese paso espera y reintenta.
+     */
+    fun programar(reunionId: Long, deNuevo: Boolean = false, necesitaInternet: Boolean = true)
 
     /** Deja de procesar la Reunión: saca de la cola lo pendiente y frena lo que esté corriendo. */
     fun cancelar(reunionId: Long)

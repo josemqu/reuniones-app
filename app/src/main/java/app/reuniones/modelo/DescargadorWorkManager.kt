@@ -29,8 +29,8 @@ class DescargadorWorkManager(context: Context) : DescargadorDelModelo {
     private fun traducir(info: WorkInfo?): EstadoDeLaDescarga {
         if (info == null) return EstadoDeLaDescarga.Inactiva
         val bajados = info.progress.getLong(DescargaDelModeloTrabajo.BAJADOS, -1).takeIf { it >= 0 }
-            ?: ArchivosDelModelo.bytesBajados(contexto)
-        val fraccion = (bajados.toFloat() / ArchivosDelModelo.totalEnBytes).coerceIn(0f, 1f)
+            ?: ArchivosParaBajar.bytesBajados(contexto)
+        val fraccion = (bajados.toFloat() / ArchivosParaBajar.totalEnBytes).coerceIn(0f, 1f)
         return when (info.state) {
             WorkInfo.State.RUNNING -> EstadoDeLaDescarga.EnCurso(fraccion)
             // En cola: sin wifi espera y sigue sola cuando vuelva.

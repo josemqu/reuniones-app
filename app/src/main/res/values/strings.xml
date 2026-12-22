@@ -219,6 +219,9 @@
     <string name="estadisticas_abiertas">Abiertas</string>
     <string name="estadisticas_elevenlabs">ElevenLabs · Transcripción</string>
     <string name="estadisticas_minutos">%1$s min de audio enviados</string>
+    <string name="estadisticas_transcripcion">Transcripción</string>
+    <string name="estadisticas_minutos_en_el_telefono">%1$s min de audio · en el teléfono</string>
+    <string name="estadisticas_gratis">US$ 0</string>
     <string name="estadisticas_claude">Claude · Resumen</string>
     <string name="estadisticas_tokens">%1$s tokens de entrada · %2$s de salida</string>
     <string name="estadisticas_total">Total estimado</string>

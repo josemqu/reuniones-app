@@ -13,7 +13,8 @@ import app.reuniones.datos.AlmacenDeFormaPreferencias
 import app.reuniones.datos.AlmacenDeSinSaldoPreferencias
 import app.reuniones.modelo.AlmacenDelModeloEnDisco
 import app.reuniones.modelo.DescargadorWorkManager
-import app.reuniones.reuniones.SinTranscriptorEnElTelefono
+import app.reuniones.reuniones.AlmacenDelModelo
+import app.reuniones.transcripcion.TranscriptorSherpa
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,6 +46,9 @@ class ReunionesApp : Application() {
         )
     }
 
+    /** Los archivos del modelo de la Transcripción en el teléfono: los usan la descarga, Ajustes y el transcriptor. */
+    private val almacenDelModelo: AlmacenDelModelo by lazy { AlmacenDelModeloEnDisco(this) }
+
     val reuniones: Reuniones by lazy {
         val base = BaseDeDatos.abrir(this)
         Reuniones(
@@ -56,9 +60,8 @@ class ReunionesApp : Application() {
             cola = ColaWorkManager(this),
             sinSaldo = AlmacenDeSinSaldoPreferencias(this),
             consultaDeSaldo = consultaDeSaldo,
-            // El transcriptor real (sherpa-onnx) llega en otro ticket: hasta entonces dice que falta el modelo.
-            transcriptorEnElTelefono = SinTranscriptorEnElTelefono,
-            almacenDelModelo = AlmacenDelModeloEnDisco(this),
+            transcriptorEnElTelefono = TranscriptorSherpa(this, almacenDelModelo),
+            almacenDelModelo = almacenDelModelo,
             almacenDeForma = AlmacenDeFormaPreferencias(this),
             descargador = DescargadorWorkManager(this),
         ).also { reuniones ->

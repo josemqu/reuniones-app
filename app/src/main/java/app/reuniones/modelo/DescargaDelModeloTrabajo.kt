@@ -57,18 +57,18 @@ class DescargaDelModeloTrabajo(context: Context, params: WorkerParameters) : Cor
     private class Mensaje(texto: String) : Exception(texto)
 
     private suspend fun descargar() {
-        val carpeta = ArchivosDelModelo.carpeta(applicationContext).apply { mkdirs() }
-        val faltan = ArchivosDelModelo.totalEnBytes - ArchivosDelModelo.bytesBajados(applicationContext)
+        val carpeta = ArchivosParaBajar.carpeta(applicationContext).apply { mkdirs() }
+        val faltan = ArchivosParaBajar.totalEnBytes - ArchivosParaBajar.bytesBajados(applicationContext)
         if (carpeta.usableSpace < faltan) {
             val megas = (faltan - carpeta.usableSpace + 999_999) / 1_000_000
             throw Mensaje("Falta espacio en el teléfono: liberá unos $megas MB y reintentá.")
         }
-        var hechos = ArchivosDelModelo.bytesBajados(applicationContext)
+        var hechos = ArchivosParaBajar.bytesBajados(applicationContext)
         avisar(hechos)
-        for (archivo in ArchivosDelModelo.lista) {
-            val destino = ArchivosDelModelo.destino(applicationContext, archivo)
+        for (archivo in ArchivosParaBajar.lista) {
+            val destino = ArchivosParaBajar.destino(applicationContext, archivo)
             if (destino.length() == archivo.bytes) continue
-            val parcial = ArchivosDelModelo.parcial(applicationContext, archivo)
+            val parcial = ArchivosParaBajar.parcial(applicationContext, archivo)
             if (parcial.length() > archivo.bytes) {
                 hechos -= parcial.length() - archivo.bytes
                 parcial.delete()
@@ -84,7 +84,7 @@ class DescargaDelModeloTrabajo(context: Context, params: WorkerParameters) : Cor
     }
 
     /** Baja lo que falta de [archivo] a [parcial]. Devuelve el total de bytes bajados hasta ahora. */
-    private suspend fun bajar(archivo: ArchivoDelModelo, parcial: File, bajadosAntes: Long): Long {
+    private suspend fun bajar(archivo: ArchivoParaBajar, parcial: File, bajadosAntes: Long): Long {
         var hechos = bajadosAntes
         var ya = parcial.length()
         if (ya == archivo.bytes) return hechos
@@ -130,7 +130,7 @@ class DescargaDelModeloTrabajo(context: Context, params: WorkerParameters) : Cor
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val id = ID_NOTIFICACION
-        val notificacion = notificacion(ArchivosDelModelo.bytesBajados(applicationContext))
+        val notificacion = notificacion(ArchivosParaBajar.bytesBajados(applicationContext))
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(id, notificacion, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
@@ -143,7 +143,7 @@ class DescargaDelModeloTrabajo(context: Context, params: WorkerParameters) : Cor
         manager.createNotificationChannel(
             NotificationChannel(CANAL, applicationContext.getString(R.string.canal_descarga_modelo), NotificationManager.IMPORTANCE_LOW),
         )
-        val porMil = (bajados * 1000 / ArchivosDelModelo.totalEnBytes).toInt()
+        val porMil = (bajados * 1000 / ArchivosParaBajar.totalEnBytes).toInt()
         return NotificationCompat.Builder(applicationContext, CANAL)
             .setSmallIcon(R.drawable.ic_graphic_eq)
             .setContentTitle(applicationContext.getString(R.string.notificacion_descargando_modelo))

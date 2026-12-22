@@ -118,6 +118,9 @@ class AlmacenDeFormaEnMemoria(private var forma: FormaDeTranscripcion? = null) :
     }
 }
 
+/** Una Reunión que se transcribe en el teléfono se procesa sin internet; el paso del Resumen espera la conexión por su cuenta. */
+internal fun Reunion.necesitaInternet(): Boolean = forma != FormaDeTranscripcion.EN_EL_TELEFONO
+
 /** Cuánto tarda la Transcripción en el teléfono: unos 15 minutos por hora de audio, con la pantalla apagada (medido en el S23 Ultra). */
 fun tiempoDeTranscribirEnElTelefono(duracion: Duration): Duration = duracion.dividedBy(4)
 
@@ -171,9 +174,11 @@ class FalloDeServicio(
  * La Transcripción como texto: una línea por segmento, "[0:12:05] Hablante 2: texto".
  * Sin [nombres] es el formato que recibe el Resumidor. Con [nombres], cada Hablante
  * que tiene nombre aparece con su nombre (para mostrar o compartir).
+ * Sin [conHablantes] (Transcripción en el teléfono) la línea es solo "[0:12:05] texto".
  */
-fun textoTranscripcion(segmentos: List<Segmento>, nombres: Map<Int, String> = emptyMap()): String =
+fun textoTranscripcion(segmentos: List<Segmento>, nombres: Map<Int, String> = emptyMap(), conHablantes: Boolean = true): String =
     segmentos.joinToString("\n") { s ->
         val total = s.inicio.seconds
-        "[%d:%02d:%02d] %s: %s".format(total / 3600, (total % 3600) / 60, total % 60, nombreHablante(s.hablante, nombres), s.texto)
+        val hora = "[%d:%02d:%02d]".format(total / 3600, (total % 3600) / 60, total % 60)
+        if (conHablantes) "$hora ${nombreHablante(s.hablante, nombres)}: ${s.texto}" else "$hora ${s.texto}"
     }

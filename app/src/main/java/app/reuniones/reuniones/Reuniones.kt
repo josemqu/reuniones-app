@@ -252,7 +252,7 @@ class Reuniones(
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, forma = forma))
         almacenDeForma.guardar(forma)
         if (forma == FormaDeTranscripcion.EN_EL_TELEFONO && !almacenDelModelo.estaListo()) descargador.pedir()
-        cola.programar(id)
+        cola.programar(id, necesitaInternet = forma != FormaDeTranscripcion.EN_EL_TELEFONO)
     }
 
     /** Lo que Ajustes muestra del modelo: falta, se está bajando o está listo. Cambia con la descarga y al borrarlo. */
@@ -288,7 +288,7 @@ class Reuniones(
         if (estado is EstadoDeLaDescarga.EnCurso) return
         cambiosDelModelo.update { it + 1 }
         val esperando = mutex.withLock { reunionesQueEsperanElModelo() }
-        esperando.forEach { cola.programar(it.id) }
+        esperando.forEach { cola.programar(it.id, necesitaInternet = it.necesitaInternet()) }
     }
 
     /** Sigue la descarga mientras la app vive: lo lanza la app una sola vez, en su ámbito. */
@@ -384,8 +384,14 @@ class Reuniones(
 
     /** Las estadísticas de una Reunión. Se actualizan mientras se procesa. Sin datos en las Reuniones viejas. */
     fun estadisticas(id: Long): Flow<Estadisticas> =
-        combine(repositorio.observarCosto(id), repositorio.observarTranscripcion(id), repositorio.observarNombresHablantes(id)) { costo, transcripcion, nombres ->
-            Estadisticas.de(costo, transcripcion, nombres)
+        combine(
+            repositorio.observarCosto(id),
+            repositorio.observarTranscripcion(id),
+            repositorio.observarNombresHablantes(id),
+            reunion(id),
+        ) { costo, transcripcion, nombres, reunion ->
+            val enElTelefono = reunion?.takeIf { it.forma == FormaDeTranscripcion.EN_EL_TELEFONO && transcripcion != null }?.duracion
+            Estadisticas.de(costo, transcripcion, nombres, enElTelefono)
         }
 
     /** Lo que se gastó en cada servicio sumando todas las Reuniones. Se actualiza solo. */
@@ -613,7 +619,7 @@ class Reuniones(
         // Un audio demasiado grande va a fallar igual: no se reintenta.
         if (reunion.error?.tipo == TipoFallo.AUDIO_MUY_GRANDE) return
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
-        cola.programar(id, deNuevo = true)
+        cola.programar(id, deNuevo = true, necesitaInternet = reunion.necesitaInternet())
     }
 
     /**
@@ -725,8 +731,9 @@ class Reuniones(
             hecho = { repositorio.transcripcion(it.id).isNullOrEmpty() || (repositorio.resumen(it.id) != null && it.estado == EstadoReunion.LISTA) },
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
+                val conHablantes = reunion.forma != FormaDeTranscripcion.EN_EL_TELEFONO
                 val resumida = try {
-                    resumidor.resumir(textoTranscripcion(segmentos))
+                    resumidor.resumir(textoTranscripcion(segmentos, conHablantes = conHablantes), conHablantes)
                 } catch (e: FalloDeServicio) {
                     if (e.tipo == TipoFallo.SIN_CREDITOS) marcarAnthropic(true)
                     throw e
@@ -795,7 +802,7 @@ class Reuniones(
             if (reunion.id == enCurso.value?.id) continue
             when (reunion.estado) {
                 EstadoReunion.GRABANDO, EstadoReunion.PAUSADA -> rescatar(reunion)
-                in PROCESABLES -> cola.programar(reunion.id)
+                in PROCESABLES -> cola.programar(reunion.id, necesitaInternet = reunion.necesitaInternet())
                 else -> Unit
             }
         }
