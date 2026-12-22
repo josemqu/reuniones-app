@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTIPO: toggle Local/Cloud</title>
+<!-- PROTOTIPO DESCARTABLE. Tres variantes de la ventana "¿Transcribís la Reunión?" con la elección Local/Cloud.
+     Se cambian con ?variant=A|B|C, con las flechas de abajo o con las teclas ← →. No es código de la app. -->
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,300..1000&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Roboto Flex',system-ui,sans-serif;background:#E9EBE7;color:#1E2226;padding:20px 12px 120px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;gap:16px}
+.ms{font-family:'Material Symbols Rounded';font-size:24px;line-height:1;display:inline-block}
+.t-light{--bg:#F6F7F4;--rail:#ECEEE9;--ink:#1E2226;--ink2:#565D64;--div:#E1E4DE;--on:#F6F7F4;--pen:#C8312B;--chip:#ECEEE9}
+.t-dark{--bg:#1C2622;--rail:#27332E;--ink:#E9ECE6;--ink2:#A6B0AA;--div:#33413B;--on:#1C2622;--pen:#F2897C;--chip:#2C3934}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:390px}
+.ctl button{height:36px;padding:0 12px;border-radius:8px;background:#fff;border:1px solid #C9CEC6;font-size:13px;font-weight:600}
+.ctl button.on{background:#1E2226;color:#fff;border-color:#1E2226}
+.phone{width:390px;max-width:100%;height:760px;border-radius:28px;overflow:hidden;position:relative;background:var(--bg);color:var(--ink);box-shadow:0 0 0 6px #15191B}
+.top{height:64px;display:flex;align-items:center;padding:0 20px;font-size:21px;font-weight:750;font-stretch:82%}
+.row{padding:12px 20px;border-bottom:1px solid var(--div);min-height:72px;display:flex;flex-direction:column;gap:3px}
+.row b{font-size:16px;font-weight:620}.row span{font-size:14px;color:var(--ink2)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:24px}
+.dlg{width:100%;background:var(--bg);border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.dlg h2{font-size:24px;font-weight:800;font-stretch:82%;letter-spacing:-.01em}
+.dlg p{font-size:16px;line-height:1.5;color:var(--ink2)}
+.dlg p b{color:var(--ink);font-weight:650}
+.acts{display:flex;justify-content:flex-end;gap:4px;margin:4px -8px -8px}
+.tb{height:48px;padding:0 12px;border-radius:24px;font-weight:650;font-size:15px}
+.seg{display:flex;background:var(--rail);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;height:44px;border-radius:8px;font-weight:650;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink2)}
+.seg button.on{background:var(--ink);color:var(--on)}
+.seg .ms{font-size:20px}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--div);text-align:left;width:100%;min-height:72px}
+.opt:last-of-type{border-bottom:1px solid var(--div)}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink2);flex:none;margin-top:2px;display:grid;place-items:center}
+.opt.on .radio{border-color:var(--ink)}.opt.on .radio::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.ot{flex:1;display:flex;flex-direction:column;gap:3px}.ot b{font-size:16px;font-weight:650}.ot span{font-size:14px;color:var(--ink2);line-height:1.4}
+.price{font-size:16px;font-weight:650;white-space:nowrap}
+.big{height:56px;border-radius:16px;font-weight:650;font-size:16px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;width:100%}
+.big.fill{background:var(--ink);color:var(--on)}.big.tonal{background:var(--rail)}
+.big small{font-size:14px;font-weight:600;opacity:.85}
+.note{font-size:14px;color:var(--ink2);line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;background:var(--chip);font-size:13px;font-weight:600;color:var(--ink2);align-self:flex-start}
+.chip .ms{font-size:16px}
+.state{font:12px/1.5 ui-monospace,monospace;background:#fff;border:1px solid #C9CEC6;border-radius:8px;padding:8px 12px;max-width:390px;width:100%}
+.sw{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#111;color:#fff;border-radius:999px;display:flex;align-items:center;gap:4px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:14px;font-weight:600;z-index:9}
+.sw button{width:44px;height:44px;border-radius:50%;color:#fff;font-size:20px}.sw span{padding:0 8px;min-width:190px;text-align:center}
+</style></head><body>
+<div class="ctl" id="ctl"></div>
+<div class="phone t-light" id="phone">
+  <div class="top">Reuniones</div>
+  <div class="row"><b>Reunión de ejemplo</b><span>hoy · 38:25 · Sin transcribir</span></div>
+  <div class="row"><b>Planificación semanal</b><span>ayer · 52:10</span></div>
+  <div class="row"><b>Llamada con proveedor</b><span>lunes · 21:03</span></div>
+  <div class="scrim"><div class="dlg" id="dlg"></div></div>
+</div>
+<div class="state" id="state"></div>
+<div class="sw"><button id="prev">←</button><span id="lab"></span><button id="next">→</button></div>
+<script>
+const V = {A:'Dos pastillas', B:'Lista con dos opciones', C:'Dos botones, sin toggle'};
+const keys = Object.keys(V);
+const q = new URLSearchParams(location.search);
+const s = {variant: keys.includes(q.get('variant')) ? q.get('variant') : 'A', modo: 'local', modelo: true, oscuro: false, res: ''};
+const D = {dur: '38:25', precio: 'US$ 0,26', espera: '10 minutos', mb: '660 MB'};
+const txtCloud = 'Dura <b>' + D.dur + '</b>. Transcribirla cuesta unos <b>' + D.precio + '</b>; el Resumen se cobra aparte.';
+const txtLocal = () => s.modelo
+  ? 'Dura <b>' + D.dur + '</b>. En el teléfono no gasta Saldo y tarda unos <b>' + D.espera + '</b>. Sale sin Hablantes; el Resumen se cobra aparte.'
+  : 'Dura <b>' + D.dur + '</b>. Para transcribir en el teléfono falta descargar el modelo (<b>' + D.mb + '</b>, una sola vez).';
+const okLabel = () => s.modo === 'local' && !s.modelo ? 'Descargar y transcribir' : 'Transcribir';
+const acts = () => '<div class="acts"><button class="tb" data-a="ahora no">Ahora no</button><button class="tb" data-a="ok">' + okLabel() + '</button></div>';
+const R = {
+  A: () => '<h2>¿Transcribís la Reunión?</h2>' +
+    '<div class="seg"><button data-m="local" class="' + (s.modo==='local'?'on':'') + '"><span class="ms">smartphone</span>Local</button><button data-m="cloud" class="' + (s.modo==='cloud'?'on':'') + '"><span class="ms">cloud</span>Cloud</button></div>' +
+    '<p>' + (s.modo==='local' ? txtLocal() : txtCloud) + '</p>' + acts(),
+  B: () => '<h2>¿Transcribís la Reunión?</h2><p>Dura <b>' + D.dur + '</b>. El Resumen se cobra aparte.</p><div>' +
+    '<button class="opt ' + (s.modo==='local'?'on':'') + '" data-m="local"><i class="radio"></i><span class="ot"><b>En el teléfono</b><span>' + (s.modelo ? 'Tarda unos ' + D.espera + '. Sin Hablantes.' : 'Falta descargar el modelo (' + D.mb + ').') + '</span></span><span class="price">Gratis</span></button>' +
+    '<button class="opt ' + (s.modo==='cloud'?'on':'') + '" data-m="cloud"><i class="radio"></i><span class="ot"><b>En la nube</b><span>Tarda 1 o 2 minutos. Con Hablantes.</span></span><span class="price">' + D.precio + '</span></button></div>' + acts(),
+  C: () => '<h2>¿Transcribís la Reunión?</h2><p>Dura <b>' + D.dur + '</b>. El Resumen se cobra aparte.</p>' +
+    '<button class="big fill" data-a="local">' + (s.modelo ? 'En el teléfono' : 'Descargar y transcribir') + '<small>' + (s.modelo ? 'Gratis · ' + D.espera : D.mb) + '</small></button>' +
+    '<button class="big tonal" data-a="cloud">En la nube<small>' + D.precio + '</small></button>' +
+    '<span class="note">En el teléfono la Transcripción sale sin Hablantes.</span>' +
+    '<div class="acts"><button class="tb" data-a="ahora no">Ahora no</button></div>',
+};
+function draw() {
+  document.getElementById('phone').className = 'phone ' + (s.oscuro ? 't-dark' : 't-light');
+  document.getElementById('dlg').innerHTML = R[s.variant]();
+  document.getElementById('lab').textContent = s.variant + ' (' + V[s.variant] + ')';
+  document.getElementById('ctl').innerHTML =
+    '<button data-c="modelo" class="' + (s.modelo?'on':'') + '">Modelo descargado: ' + (s.modelo?'sí':'no') + '</button>' +
+    '<button data-c="oscuro" class="' + (s.oscuro?'on':'') + '">Tema oscuro: ' + (s.oscuro?'sí':'no') + '</button>';
+  document.getElementById('state').textContent = 'variante=' + s.variant + ' · elegido=' + s.modo + ' · modelo descargado=' + s.modelo + (s.res ? ' · último toque: ' + s.res : '');
+}
+function go(d) { s.variant = keys[(keys.indexOf(s.variant) + d + keys.length) % keys.length]; s.res = ''; history.replaceState(null, '', '?variant=' + s.variant); draw(); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'prev') return go(-1); if (b.id === 'next') return go(1);
+  if (b.dataset.m) { s.modo = b.dataset.m; s.res = ''; }
+  if (b.dataset.c) s[b.dataset.c] = !s[b.dataset.c];
+  if (b.dataset.a) s.res = b.dataset.a === 'ok' ? okLabel() + ' (' + s.modo + ')' : b.dataset.a;
+  draw();
+});
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+draw();
+</script></body></html>
