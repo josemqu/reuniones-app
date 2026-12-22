@@ -14,7 +14,7 @@ android {
         applicationId = "app.reuniones.prueba"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
+        versionCode = 4
         versionName = "prueba-3"
         ndk { abiFilters += "arm64-v8a" }
     }

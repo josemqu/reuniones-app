@@ -80,7 +80,10 @@ class ResumenService : Service() {
     private fun correr(soloCpu: Boolean) {
         // Si una corrida cierra la app de golpe, la próxima vez la prueba sigue desde la corrida siguiente.
         val marca = java.io.File(Estado.carpeta(this), "plan.txt")
-        val desde = if (marca.exists()) marca.readText().trim().toIntOrNull() ?: 0 else 0
+        // La marca vale solo para el mismo plan. Si cambian los modelos descargados, la prueba empieza de cero.
+        val firma = "v2-" + Modelos.listo(this, Modelos.gemmaChico) + "-" + Modelos.listo(this, Modelos.gemmaGrande)
+        val partes = if (marca.exists()) marca.readText().trim().split("|") else emptyList()
+        val desde = if (partes.size == 2 && partes[1] == firma) partes[0].toIntOrNull() ?: 0 else 0
         if (desde == 0) Estado.nuevoRegistro() else Estado.linea("LA APP SE CERRO EN LA CORRIDA ANTERIOR. Sigue desde la corrida numero ${desde + 1}")
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         Estado.linea("=== PRUEBA DE RESUMEN LOCAL ===")
@@ -111,13 +114,18 @@ class ResumenService : Service() {
         // La GPU va al final: si falla feo y cierra la app, las medidas de la CPU ya quedaron guardadas.
         // Primero lo que usa menos memoria. Si Android cierra la app en una corrida, las anteriores ya quedaron guardadas.
         val plan = ArrayList<Corrida>()
-        if (hayChico) plan.add(Corrida(chico, gpu = false, enTrozos = true))
-        if (hayGrande) plan.add(Corrida(grande, gpu = false, enTrozos = true))
-        if (hayChico && !soloCpu) plan.add(Corrida(chico, gpu = true, enTrozos = true))
-        if (hayGrande && !soloCpu) plan.add(Corrida(grande, gpu = true, enTrozos = true))
-        if (!soloTrozos) {
-            if (hayChico) plan.add(Corrida(chico, gpu = false, enTrozos = false))
-            if (hayChico && !soloCpu) plan.add(Corrida(chico, gpu = true, enTrozos = false))
+        if (hayGrande) {
+            // El modelo chico ya se midió. Con el modelo grande descargado, la prueba mide solo el grande.
+            if (!soloCpu) plan.add(Corrida(grande, gpu = true, enTrozos = true))
+            plan.add(Corrida(grande, gpu = false, enTrozos = true))
+            if (!soloCpu && !soloTrozos) plan.add(Corrida(grande, gpu = true, enTrozos = false))
+        } else if (hayChico) {
+            plan.add(Corrida(chico, gpu = false, enTrozos = true))
+            if (!soloCpu) plan.add(Corrida(chico, gpu = true, enTrozos = true))
+            if (!soloTrozos) {
+                plan.add(Corrida(chico, gpu = false, enTrozos = false))
+                if (!soloCpu) plan.add(Corrida(chico, gpu = true, enTrozos = false))
+            }
         }
 
         var vigilar = true
@@ -141,7 +149,7 @@ class ResumenService : Service() {
                     Estado.linea("Prueba cancelada")
                     break
                 }
-                marca.writeText((n + 1).toString())
+                marca.writeText((n + 1).toString() + "|" + firma)
                 maxPssMb = 0
                 maxGrados = 0f
                 miradas = 0
