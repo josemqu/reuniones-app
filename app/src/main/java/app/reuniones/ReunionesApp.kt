@@ -9,7 +9,10 @@ import app.reuniones.grabacion.GrabadorMediaRecorder
 import app.reuniones.grabacion.RelojDelSistema
 import app.reuniones.procesamiento.ColaWorkManager
 import app.reuniones.datos.AlmacenDeLecturaDeSaldoPreferencias
+import app.reuniones.datos.AlmacenDeFormaPreferencias
 import app.reuniones.datos.AlmacenDeSinSaldoPreferencias
+import app.reuniones.reuniones.SinModelo
+import app.reuniones.reuniones.SinTranscriptorEnElTelefono
 import app.reuniones.datos.ClavesDeSaldo
 import app.reuniones.reuniones.ConsultaDeSaldo
 import app.reuniones.saldo.LectorDeSaldoElevenLabs
@@ -48,6 +51,10 @@ class ReunionesApp : Application() {
             cola = ColaWorkManager(this),
             sinSaldo = AlmacenDeSinSaldoPreferencias(this),
             consultaDeSaldo = consultaDeSaldo,
+            // Adaptadores mínimos: «no hay modelo». Los reales (descarga y sherpa-onnx) llegan en otros tickets.
+            transcriptorEnElTelefono = SinTranscriptorEnElTelefono,
+            almacenDelModelo = SinModelo,
+            almacenDeForma = AlmacenDeFormaPreferencias(this),
         )
     }
 }

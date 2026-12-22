@@ -27,6 +27,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.foundation.selection.selectable
+import app.reuniones.reuniones.FormaDeTranscripcion
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,20 +62,58 @@ import app.reuniones.ui.theme.Pizarra
  * Una Grabación de menos de 30 segundos también se puede descartar.
  */
 @Composable
-fun TranscribirDialog(pregunta: PreguntaDeTranscripcion, onTranscribir: () -> Unit, onAhoraNo: () -> Unit, onDescartar: () -> Unit) {
+fun TranscribirDialog(
+    pregunta: PreguntaDeTranscripcion,
+    onTranscribir: (FormaDeTranscripcion) -> Unit,
+    onAhoraNo: () -> Unit,
+    onDescartar: () -> Unit,
+) {
     val colores = Pizarra.colores
-    val texto = listOfNotNull(
-        stringResource(R.string.transcribir_texto, formatoDuracion(pregunta.reunion.duracion), formatoDolares(pregunta.dolares)),
-        if (pregunta.sePuedeDescartar) stringResource(R.string.transcribir_texto_corta) else null,
-    ).joinToString("\n\n")
+    var elegida by remember(pregunta.reunion.id) { mutableStateOf(pregunta.marcada) }
+    val faltaElModelo = elegida == FormaDeTranscripcion.EN_EL_TELEFONO && !pregunta.modeloListo
     AlertDialog(
         onDismissRequest = onAhoraNo,
         containerColor = colores.fondo,
         shape = MaterialTheme.shapes.extraLarge,
         title = { Text(stringResource(R.string.transcribir_titulo), style = MaterialTheme.typography.headlineSmall) },
-        text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.transcribir_texto, formatoDuracion(pregunta.reunion.duracion)),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colores.tinta2,
+                )
+                Spacer(Modifier.height(12.dp))
+                FilaDeForma(
+                    titulo = stringResource(R.string.forma_telefono),
+                    detalle = if (pregunta.modeloListo) {
+                        stringResource(R.string.forma_telefono_detalle, formatoDuracion(pregunta.tiempoEnElTelefono))
+                    } else {
+                        stringResource(R.string.forma_telefono_sin_modelo, formatoMegabytes(pregunta.pesoDelModelo)) + "\n" +
+                            stringResource(R.string.forma_telefono_detalle, formatoDuracion(pregunta.tiempoEnElTelefono))
+                    },
+                    elegida = elegida == FormaDeTranscripcion.EN_EL_TELEFONO,
+                    onElegir = { elegida = FormaDeTranscripcion.EN_EL_TELEFONO },
+                )
+                FilaDeForma(
+                    titulo = stringResource(R.string.forma_nube),
+                    detalle = stringResource(R.string.forma_nube_detalle, formatoDolares(pregunta.dolares), formatoDuracion(pregunta.tiempoEnLaNube)),
+                    elegida = elegida == FormaDeTranscripcion.EN_LA_NUBE,
+                    onElegir = { elegida = FormaDeTranscripcion.EN_LA_NUBE },
+                )
+                if (pregunta.sePuedeDescartar) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.transcribir_texto_corta), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+                }
+            }
+        },
         confirmButton = {
-            TextButton(onClick = onTranscribir) { Text(stringResource(R.string.transcribir), style = MaterialTheme.typography.labelLarge) }
+            TextButton(onClick = { onTranscribir(elegida) }) {
+                Text(
+                    stringResource(if (faltaElModelo) R.string.descargar_y_transcribir else R.string.transcribir),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         },
         dismissButton = {
             Row {
@@ -84,6 +126,31 @@ fun TranscribirDialog(pregunta: PreguntaDeTranscripcion, onTranscribir: () -> Un
             }
         },
     )
+}
+
+/** Una fila con botón de radio: una forma de transcribir, con lo que cuesta, lo que tarda y si sale con Hablantes. */
+@Composable
+private fun FilaDeForma(titulo: String, detalle: String, elegida: Boolean, onElegir: () -> Unit) {
+    val colores = Pizarra.colores
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = elegida, role = Role.RadioButton, onClick = onElegir)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RadioButton(
+            selected = elegida,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(selectedColor = colores.tinta, unselectedColor = colores.tinta2),
+        )
+        Column {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, color = colores.tinta)
+            Text(detalle, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        }
+    }
 }
 
 /** Confirma borrar solo el audio de una Reunión. */
