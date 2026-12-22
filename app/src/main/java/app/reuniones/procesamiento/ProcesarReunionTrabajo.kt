@@ -23,15 +23,20 @@ class ProcesarReunionTrabajo(context: Context, params: WorkerParameters) : Corou
     override suspend fun doWork(): Result {
         val id = inputData.getLong(REUNION, -1)
         if (id < 0) return Result.failure()
+        val reuniones = (applicationContext as ReunionesApp).reuniones
         // Subir y transcribir una Grabación larga puede pasar los 10 minutos que Android
         // le da a un trabajo común. Como servicio en primer plano no tiene ese límite.
-        // Si Android no deja empezarlo (app en segundo plano), se sigue igual.
+        // Si Android no deja empezarlo (app en segundo plano), los pasos cortos siguen igual. Transcribir en el teléfono no:
+        // se cortaría a los 10 minutos y volvería a empezar sin terminar, así que espera y se reintenta más tarde.
+        // La cola lo pide como trabajo acelerado (ver [ColaWorkManager]), que Android deja arrancar en primer plano.
+        // Límite que queda: si Android niega el primer plano y la cuota de trabajo acelerado se agotó, la Reunión
+        // queda esperando hasta que se abra la app, y nunca se corta a medias.
         try {
             setForeground(getForegroundInfo())
         } catch (e: Exception) {
             Log.w(TAG, "Sin servicio en primer plano para procesar", e)
+            if (!reuniones.sePuedeProcesarSinPrimerPlano(id)) return Result.retry()
         }
-        val reuniones = (applicationContext as ReunionesApp).reuniones
         return when (reuniones.procesar(id)) {
             ResultadoProcesamiento.TERMINADO -> Result.success()
             ResultadoProcesamiento.REINTENTAR_MAS_TARDE -> Result.retry()

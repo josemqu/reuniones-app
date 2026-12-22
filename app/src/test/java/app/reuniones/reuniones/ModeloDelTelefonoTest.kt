@@ -144,8 +144,9 @@ class ModeloDelTelefonoTest {
         modelo.listo = true
         reuniones.alCambiarLaDescarga(EstadoDeLaDescarga.Inactiva)
 
-        assertEquals(programadasAntes + 1, cola.programadas.size)
-        assertEquals(reunion.id, cola.programadas.last())
+        // Se reprograma en lugar de conservar el trabajo en espera: el backoff de la cola podría tardar horas.
+        assertEquals(programadasAntes, cola.programadas.size)
+        assertEquals(reunion.id, cola.reprogramadas.last())
         reuniones.procesar(reunion.id)
         assertEquals(EstadoReunion.LISTA, reunion(reunion.id).estado)
     }
@@ -233,5 +234,102 @@ class ModeloDelTelefonoTest {
         reuniones.borrar(reunion.id)
 
         assertTrue(modelo.listo)
+    }
+
+    @Test
+    fun siLaDescargaFallaTodasLasReunionesQueEsperabanMuestranElErrorEnseguida() = runTest {
+        val primera = grabada()
+        val segunda = grabada()
+        reuniones.transcribir(primera.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        reuniones.transcribir(segunda.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+
+        reuniones.alCambiarLaDescarga(EstadoDeLaDescarga.Fallida("sin espacio"))
+
+        for (id in listOf(primera.id, segunda.id)) {
+            val actual = reunion(id)
+            assertEquals(EstadoReunion.CON_ERROR, actual.estado)
+            assertEquals(TipoFallo.FALLO_LA_DESCARGA, actual.error!!.tipo)
+            assertEquals("sin espacio", actual.error!!.detalle)
+            assertTrue(id in cola.canceladas)
+        }
+    }
+
+    @Test
+    fun reintentarDespuesDeQueFalloLaDescargaLaPideDeNuevoYNoVuelveAFallar() = runTest {
+        val primera = grabada()
+        val segunda = grabada()
+        reuniones.transcribir(primera.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        reuniones.transcribir(segunda.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        descargador.estado.value = EstadoDeLaDescarga.Fallida("sin espacio")
+        reuniones.alCambiarLaDescarga(descargador.estado.value)
+        val pedidosAntes = descargador.pedidos
+
+        reuniones.reintentar(segunda.id)
+        reuniones.procesar(segunda.id)
+
+        assertEquals(pedidosAntes + 1, descargador.pedidos)
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion(segunda.id).estado)
+        assertNull(reunion(segunda.id).error)
+    }
+
+    @Test
+    fun ajustesMuestraLaCausaDeUnaDescargaFallida() = runTest {
+        descargador.estado.value = EstadoDeLaDescarga.Fallida("Falta espacio en el teléfono")
+
+        val estado = reuniones.estadoDelModelo().first()
+
+        assertEquals(EstadoDelModelo.Falta(modelo.peso, motivo = "Falta espacio en el teléfono"), estado)
+    }
+
+    @Test
+    fun siSeBorraElModeloMientrasSeTranscribeLaReunionQuedaSinTranscribir() = runTest {
+        val reunion = grabada()
+        modelo.listo = true
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        telefono.durante = { reuniones.borrarModelo() }
+
+        reuniones.procesar(reunion.id)
+
+        val actual = reunion(reunion.id)
+        assertEquals(EstadoReunion.SIN_TRANSCRIBIR, actual.estado)
+        assertNull(actual.forma)
+        assertNull(reuniones.transcripcion(reunion.id).first())
+    }
+
+    @Test
+    fun unaTranscripcionVaciaYaNoUsaElModeloAunqueFalteElResumen() = runTest {
+        // Una lista vacía es una Transcripción hecha (el audio no tenía voz): el modelo ya cumplió y no hay nada que perder.
+        val reunion = grabada()
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        repositorio.guardarTranscripcion(reunion.id, emptyList())
+
+        assertTrue(reuniones.reunionesQueUsanElModelo().isEmpty())
+        reuniones.borrarModelo()
+
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion(reunion.id).estado)
+        assertEquals(FormaDeTranscripcion.EN_EL_TELEFONO, reunion(reunion.id).forma)
+        assertEquals(emptyList<Segmento>(), reuniones.transcripcion(reunion.id).first())
+    }
+
+    @Test
+    fun transcribirEnElTelefonoNoSeDebeHacerSinServicioEnPrimerPlano() = runTest {
+        // Sin servicio en primer plano Android corta el trabajo a los 10 minutos: una Reunión larga no termina nunca.
+        val enElTelefono = grabada()
+        val enLaNube = grabada()
+        reuniones.transcribir(enElTelefono.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        reuniones.transcribir(enLaNube.id, FormaDeTranscripcion.EN_LA_NUBE)
+
+        assertFalse(reuniones.sePuedeProcesarSinPrimerPlano(enElTelefono.id))
+        assertTrue(reuniones.sePuedeProcesarSinPrimerPlano(enLaNube.id))
+        assertTrue(reuniones.sePuedeProcesarSinPrimerPlano(999))
+    }
+
+    @Test
+    fun conLaTranscripcionHechaElResumenSiSePuedeHacerSinPrimerPlano() = runTest {
+        val reunion = grabada()
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        repositorio.guardarTranscripcion(reunion.id, telefono.segmentos)
+
+        assertTrue(reuniones.sePuedeProcesarSinPrimerPlano(reunion.id))
     }
 }

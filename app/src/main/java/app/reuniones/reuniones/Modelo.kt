@@ -39,8 +39,8 @@ object SinDescargador : DescargadorDelModelo {
 
 /** Lo que Ajustes muestra del modelo. */
 sealed interface EstadoDelModelo {
-    /** No está. [pesoEnBytes] es lo que hay que bajar. */
-    data class Falta(val pesoEnBytes: Long) : EstadoDelModelo
+    /** No está. [pesoEnBytes] es lo que hay que bajar. [motivo]: por qué falló la última descarga, si falló. */
+    data class Falta(val pesoEnBytes: Long, val motivo: String? = null) : EstadoDelModelo
 
     /** Se está bajando. */
     data class Descargando(val fraccion: Float, val esperandoWifi: Boolean) : EstadoDelModelo

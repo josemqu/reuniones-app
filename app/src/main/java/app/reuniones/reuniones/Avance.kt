@@ -9,6 +9,8 @@ data class AvanceDePaso(val paso: PasoProcesamiento, val fraccion: Float, val su
  * Un paso en curso (Transcribir o Resumir), medido con la marca del [Reloj].
  * [subida]: cuánto se subió del audio, de 0 a 1. Vacío si el paso no sube nada o todavía no empezó a subir.
  * [finSubida]: la marca en que terminó la subida.
+ * [real]: cuánto avanzó el paso, de 0 a 1, según el propio transcriptor (el del teléfono). Vacío hasta que avisa:
+ * mientras tanto el círculo sigue la estimación por tiempo.
  */
 internal data class PasoEnCurso(
     val paso: PasoProcesamiento,
@@ -16,6 +18,7 @@ internal data class PasoEnCurso(
     val esperado: Duration,
     val subida: Float? = null,
     val finSubida: Duration? = null,
+    val real: Float? = null,
 ) {
     /**
      * Mientras sube el audio, el círculo muestra la subida real en su primer tramo ([TRAMO_SUBIDA]).
@@ -23,6 +26,7 @@ internal data class PasoEnCurso(
      */
     fun avance(ahora: Duration): AvanceDePaso {
         val fraccion = when {
+            real != null -> real
             finSubida != null -> {
                 val restante = maxOf(esperado - (finSubida - inicio), RESTANTE_MINIMO)
                 TRAMO_SUBIDA + (1 - TRAMO_SUBIDA) * proporcion(ahora - finSubida, restante)
@@ -96,9 +100,6 @@ private const val MUESTRAS = 10
 
 /** Sin datos: ElevenLabs tarda unos segundos por minuto de audio, contando la subida. */
 private const val SEGUNDOS_POR_MINUTO_TRANSCRIBIR = 4.0
-
-/** Sin datos: el teléfono tarda unos 15 minutos por hora de audio, es decir 15 segundos por minuto. */
-private const val SEGUNDOS_POR_MINUTO_EN_EL_TELEFONO = 15.0
 
 /** Sin datos: Claude escribe el Resumen más rápido; lo que más pesa es el largo de la Transcripción. */
 private const val SEGUNDOS_POR_MINUTO_RESUMIR = 1.5

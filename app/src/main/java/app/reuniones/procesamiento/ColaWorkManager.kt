@@ -6,6 +6,7 @@ import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import app.reuniones.reuniones.ColaDeProcesamiento
@@ -22,8 +23,13 @@ class ColaWorkManager(context: Context) : ColaDeProcesamiento {
         val red = if (necesitaInternet) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED
         val pedido = OneTimeWorkRequestBuilder<ProcesarReunionTrabajo>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(red).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, ESPERA_INICIAL_SEGUNDOS, TimeUnit.SECONDS)
             .setInputData(workDataOf(ProcesarReunionTrabajo.REUNION to reunionId))
+            .apply {
+                // La Transcripción en el teléfono dura mucho y necesita el servicio en primer plano. Un trabajo acelerado
+                // puede arrancarlo aunque la app esté en segundo plano. Sin cuota, corre como uno común.
+                if (!necesitaInternet) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            }
             .build()
         workManager.enqueueUniqueWork(
             nombre(reunionId),
@@ -37,4 +43,9 @@ class ColaWorkManager(context: Context) : ColaDeProcesamiento {
     }
 
     private fun nombre(reunionId: Long) = "procesar-$reunionId"
+
+    private companion object {
+        /** La primera espera del reintento; cada vez se duplica. */
+        const val ESPERA_INICIAL_SEGUNDOS = 30L
+    }
 }

@@ -249,10 +249,11 @@ class Reuniones(
         olvidarPregunta(id)
         val reunion = repositorio.buscar(id) ?: return
         if (reunion.estado != EstadoReunion.SIN_TRANSCRIBIR) return
-        repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, forma = forma))
+        val pedida = reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, forma = forma)
+        repositorio.guardar(pedida)
         almacenDeForma.guardar(forma)
-        if (forma == FormaDeTranscripcion.EN_EL_TELEFONO && !almacenDelModelo.estaListo()) descargador.pedir()
-        cola.programar(id, necesitaInternet = forma != FormaDeTranscripcion.EN_EL_TELEFONO)
+        if (pedida.enElTelefono && !almacenDelModelo.estaListo()) descargador.pedir()
+        cola.programar(id, necesitaInternet = pedida.necesitaInternet())
     }
 
     /** Lo que Ajustes muestra del modelo: falta, se está bajando o está listo. Cambia con la descarga y al borrarlo. */
@@ -260,7 +261,7 @@ class Reuniones(
         when {
             descarga is EstadoDeLaDescarga.EnCurso -> EstadoDelModelo.Descargando(descarga.fraccion, descarga.esperandoWifi)
             almacenDelModelo.estaListo() -> EstadoDelModelo.Listo(almacenDelModelo.pesoEnBytes())
-            else -> EstadoDelModelo.Falta(almacenDelModelo.pesoEnBytes())
+            else -> EstadoDelModelo.Falta(almacenDelModelo.pesoEnBytes(), (descarga as? EstadoDeLaDescarga.Fallida)?.mensaje)
         }
     }.distinctUntilChanged()
 
@@ -275,20 +276,35 @@ class Reuniones(
      */
     fun descargaQueEspera(id: Long): Flow<EstadoDelModelo.Descargando?> =
         combine(reunion(id), estadoDelModelo()) { reunion, modelo ->
-            val espera = reunion != null && reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO &&
+            val espera = reunion != null && reunion.enElTelefono &&
                 reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO
             if (espera) modelo as? EstadoDelModelo.Descargando else null
         }.distinctUntilChanged()
 
     /**
-     * La descarga cambió. Al terminar (el modelo quedó listo) o al fallar, las Reuniones que esperaban el modelo
-     * vuelven a la cola: las primeras se transcriben solas y las otras muestran el error.
+     * La descarga cambió. Al terminar (el modelo quedó listo), las Reuniones que esperaban el modelo vuelven a la cola
+     * ya, sin esperar el reintento con demora de la cola. Si la descarga falló, todas muestran el error con su causa.
+     * La descarga fallida se queda como está: Ajustes muestra la causa hasta que alguien reintente o pida bajarlo de nuevo.
      */
     suspend fun alCambiarLaDescarga(estado: EstadoDeLaDescarga) {
         if (estado is EstadoDeLaDescarga.EnCurso) return
         cambiosDelModelo.update { it + 1 }
-        val esperando = mutex.withLock { reunionesQueEsperanElModelo() }
-        esperando.forEach { cola.programar(it.id, necesitaInternet = it.necesitaInternet()) }
+        mutex.withLock {
+            for (reunion in esperandoElModelo()) {
+                if (estado is EstadoDeLaDescarga.Fallida) {
+                    cola.cancelar(reunion.id)
+                    repositorio.guardar(
+                        reunion.copy(
+                            estado = EstadoReunion.CON_ERROR,
+                            error = ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, TipoFallo.FALLO_LA_DESCARGA, estado.mensaje),
+                            fallosSeguidos = 0,
+                        ),
+                    )
+                } else {
+                    cola.programar(reunion.id, deNuevo = true, necesitaInternet = reunion.necesitaInternet())
+                }
+            }
+        }
     }
 
     /** Sigue la descarga mientras la app vive: lo lanza la app una sola vez, en su ámbito. */
@@ -296,17 +312,27 @@ class Reuniones(
         descargador.estado.collect { alCambiarLaDescarga(it) }
     }
 
-    /** Las Reuniones que necesitan el modelo y todavía no tienen Transcripción: esperándolo o transcribiéndose con él. */
-    suspend fun reunionesQueUsanElModelo(): List<Reunion> = mutex.withLock { reunionesDelModelo() }
+    /**
+     * Si el trabajo de procesar la Reunión puede seguir cuando Android no deja ponerlo en primer plano.
+     * Transcribir en el teléfono no: sin servicio en primer plano el trabajo tiene 10 minutos de tope, y una Reunión larga
+     * se cortaría y volvería a empezar sin terminar nunca. Los otros pasos (subir a ElevenLabs, resumir) son cortos.
+     */
+    suspend fun sePuedeProcesarSinPrimerPlano(id: Long): Boolean {
+        val reunion = repositorio.buscar(id) ?: return true
+        return !(reunion.enElTelefono && repositorio.transcripcion(id) == null)
+    }
 
-    private suspend fun reunionesDelModelo(): List<Reunion> = repositorio.observarTodas().first().filter {
-        it.forma == FormaDeTranscripcion.EN_EL_TELEFONO &&
+    /** Las Reuniones que necesitan el modelo y todavía no tienen Transcripción: esperándolo o transcribiéndose con él. */
+    suspend fun reunionesQueUsanElModelo(): List<Reunion> = mutex.withLock { pendientesDelModelo() }
+
+    private suspend fun pendientesDelModelo(): List<Reunion> = repositorio.observarTodas().first().filter {
+        it.enElTelefono &&
             (it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO || it.estado == EstadoReunion.TRANSCRIBIENDO) &&
             repositorio.transcripcion(it.id) == null
     }
 
-    private suspend fun reunionesQueEsperanElModelo(): List<Reunion> =
-        reunionesDelModelo().filter { it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO }
+    private suspend fun esperandoElModelo(): List<Reunion> =
+        pendientesDelModelo().filter { it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO }
 
     /**
      * El usuario borra el modelo. Las Reuniones que lo esperaban o lo usaban vuelven a Sin transcribir
@@ -314,7 +340,7 @@ class Reuniones(
      */
     suspend fun borrarModelo() {
         mutex.withLock {
-            reunionesDelModelo().forEach {
+            pendientesDelModelo().forEach {
                 cola.cancelar(it.id)
                 repositorio.guardar(it.copy(estado = EstadoReunion.SIN_TRANSCRIBIR, forma = null, error = null, fallosSeguidos = 0))
             }
@@ -390,8 +416,8 @@ class Reuniones(
             repositorio.observarNombresHablantes(id),
             reunion(id),
         ) { costo, transcripcion, nombres, reunion ->
-            val enElTelefono = reunion?.takeIf { it.forma == FormaDeTranscripcion.EN_EL_TELEFONO && transcripcion != null }?.duracion
-            Estadisticas.de(costo, transcripcion, nombres, enElTelefono)
+            val duracionEnElTelefono = reunion?.takeIf { it.enElTelefono && transcripcion != null }?.duracion
+            Estadisticas.de(costo, transcripcion, nombres, duracionEnElTelefono)
         }
 
     /** Lo que se gastó en cada servicio sumando todas las Reuniones. Se actualiza solo. */
@@ -441,6 +467,14 @@ class Reuniones(
                 enCurso.copy(subida = fraccion.coerceAtLeast(0f))
             }
             todos + (id to cambiado)
+        }
+    }
+
+    /** El transcriptor del teléfono avisa cuánto lleva de la Transcripción (de 0 a 1). */
+    private fun avanzado(id: Long, fraccion: Float) {
+        pasosEnCurso.update { todos ->
+            val enCurso = todos[id] ?: return@update todos
+            todos + (id to enCurso.copy(real = fraccion.coerceIn(0f, 1f)))
         }
     }
 
@@ -545,9 +579,11 @@ class Reuniones(
             } finally {
                 if (medido) dejarDeMedir(id)
             }
+            // El usuario borró el modelo mientras el paso corría: la Reunión volvió a Sin transcribir y ahí se queda.
+            if (repositorio.buscar(id)?.estado == EstadoReunion.SIN_TRANSCRIBIR) return ResultadoProcesamiento.TERMINADO
             if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo, fallo.detalle)
             // Cada paso que sale bien empieza la cuenta de intentos de nuevo y guarda cuánto tardó.
-            if (paso.nombre == PasoProcesamiento.TRANSCRIBIR && actual.forma != FormaDeTranscripcion.EN_EL_TELEFONO) alTranscribir()
+            if (paso.nombre == PasoProcesamiento.TRANSCRIBIR && !actual.enElTelefono) alTranscribir()
             val tardo = inicio?.let { reloj.marca() - it }
             actualizar(id) {
                 when (paso.nombre) {
@@ -564,7 +600,7 @@ class Reuniones(
     /**
      * Sin internet, la Reunión espera y se reintenta sin límite: no cuenta como intento.
      * Un fallo pasajero del servicio cuenta; al llegar a [INTENTOS_AUTOMATICOS], queda con error.
-     * Una falla del teléfono se reintenta una sola vez ([INTENTOS_EN_EL_TELEFONO]): si se repite, el usuario decide.
+     * Una falla del teléfono se intenta [INTENTOS_EN_EL_TELEFONO] veces en total (la falla y un reintento): si se repite, el usuario decide.
      */
     private suspend fun trasFallo(id: Long, paso: PasoProcesamiento, tipo: TipoFallo, detalle: String?): ResultadoProcesamiento {
         var resultado = ResultadoProcesamiento.TERMINADO
@@ -648,7 +684,7 @@ class Reuniones(
     }
 
     private fun sePuedeTranscribirEnLaNube(reunion: Reunion): Boolean =
-        reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO &&
+        reunion.enElTelefono &&
             (reunion.estado == EstadoReunion.LISTA || reunion.estado == EstadoReunion.CON_ERROR) &&
             reunion.rutaGrabacion != null
 
@@ -658,6 +694,8 @@ class Reuniones(
         if (reunion.estado != EstadoReunion.CON_ERROR) return
         // Un audio demasiado grande va a fallar igual: no se reintenta.
         if (reunion.error?.tipo == TipoFallo.AUDIO_MUY_GRANDE) return
+        // La descarga fallida sigue a la vista en Ajustes: al reintentar se descarta, para que el reintento la pida de nuevo.
+        if (reunion.error?.tipo == TipoFallo.FALLO_LA_DESCARGA && descargador.estado.value is EstadoDeLaDescarga.Fallida) descargador.cancelar()
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
         cola.programar(id, deNuevo = true, necesitaInternet = reunion.necesitaInternet())
     }
@@ -698,11 +736,10 @@ class Reuniones(
     )
 
     /**
-     * Transcribe en el teléfono. Sin el modelo no llama a nadie: la Reunión espera ([TipoFallo.FALTA_EL_MODELO])
-     * y sigue sola cuando el modelo esté. No gasta Saldo ni suma Costo, y nunca prueba con ElevenLabs.
+     * Sin el modelo no se transcribe: pide la descarga si no corre, o cuenta por qué falló. Siempre lanza:
+     * [TipoFallo.FALTA_EL_MODELO] (la Reunión espera y sigue sola cuando el modelo esté) o [TipoFallo.FALLO_LA_DESCARGA].
      */
-    /** Sin el modelo no se transcribe: pide la descarga si no corre, o cuenta por qué falló, y la Reunión espera. */
-    private fun esperarElModelo(): Nothing {
+    private fun fallarSinElModelo(): Nothing {
         val descarga = descargador.estado.value
         if (descarga is EstadoDeLaDescarga.Fallida) {
             descargador.cancelar()
@@ -712,12 +749,20 @@ class Reuniones(
         throw FalloDeServicio(TipoFallo.FALTA_EL_MODELO, "Falta descargar el modelo")
     }
 
+    /**
+     * Transcribe en el teléfono. Sin el modelo no llama a nadie ([fallarSinElModelo]).
+     * No gasta Saldo ni suma Costo, y nunca prueba con ElevenLabs.
+     */
     private suspend fun transcribirEnElTelefono(reunion: Reunion, ruta: String) {
-        if (!almacenDelModelo.estaListo()) esperarElModelo()
-        val segmentos = transcriptorEnElTelefono.transcribir(ruta)
-        // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
+        if (!almacenDelModelo.estaListo()) fallarSinElModelo()
+        val segmentos = transcriptorEnElTelefono.transcribir(ruta) { avanzado(reunion.id, it) }
+        // Si la borraron mientras se transcribía, no queda una Transcripción suelta. Si borraron el modelo, la Reunión
+        // volvió a Sin transcribir: esta Transcripción tampoco se guarda.
         mutex.withLock {
-            if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)
+            val actual = repositorio.buscar(reunion.id)
+            if (actual?.estado == EstadoReunion.TRANSCRIBIENDO && actual.enElTelefono) {
+                repositorio.guardarTranscripcion(reunion.id, segmentos)
+            }
         }
     }
 
@@ -760,7 +805,7 @@ class Reuniones(
             hacer = { reunion ->
                 val ruta = reunion.rutaGrabacion
                     ?: throw FalloDeServicio(TipoFallo.SIN_GRABACION, "La Reunión no tiene Grabación")
-                if (reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO) transcribirEnElTelefono(reunion, ruta) else transcribirConElevenLabs(reunion, ruta)
+                if (reunion.enElTelefono) transcribirEnElTelefono(reunion, ruta) else transcribirConElevenLabs(reunion, ruta)
             },
         ),
         Paso(
@@ -771,7 +816,7 @@ class Reuniones(
             hecho = { repositorio.transcripcion(it.id).isNullOrEmpty() || (repositorio.resumen(it.id) != null && it.estado == EstadoReunion.LISTA) },
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
-                val conHablantes = reunion.forma != FormaDeTranscripcion.EN_EL_TELEFONO
+                val conHablantes = !reunion.enElTelefono
                 val resumida = try {
                     resumidor.resumir(textoTranscripcion(segmentos, conHablantes = conHablantes), conHablantes)
                 } catch (e: FalloDeServicio) {
@@ -914,7 +959,7 @@ class Reuniones(
          */
         const val INTENTOS_AUTOMATICOS = 5
 
-        /** Cuántas veces seguidas puede fallar la Transcripción en el teléfono antes de mostrar el error: la falla y un reintento. */
+        /** Cuántas veces seguidas puede fallar la Transcripción en el teléfono antes de mostrar el error: 2, la falla y un reintento. */
         const val INTENTOS_EN_EL_TELEFONO = 2
 
         /** Lo más que pesa un audio que acepta ElevenLabs para transcribir: 3 GB. */

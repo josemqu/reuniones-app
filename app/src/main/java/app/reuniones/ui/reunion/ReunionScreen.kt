@@ -105,6 +105,7 @@ import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.AvisoDeRehacer
 import app.reuniones.reuniones.AvisoDeTranscribirEnLaNube
 import app.reuniones.reuniones.EstadoDelModelo
+import app.reuniones.reuniones.enElTelefono
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.rehaceElResumen
 import app.reuniones.reuniones.PasoProcesamiento
@@ -435,7 +436,7 @@ fun ReunionScreen(
                 Aviso(R.drawable.ic_info, stringResource(R.string.grabacion_borrada_aviso))
                 Spacer(Modifier.height(16.dp))
             }
-            if (enPaginaTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres, conHablantes = reunion.forma != FormaDeTranscripcion.EN_EL_TELEFONO) }
+            if (enPaginaTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres, conHablantes = !reunion.enElTelefono) }
             if (enPaginaTranscripcion && conFiltro) item {
                 FiltroDePersonas(personas, nombres, filtroActivo) { elegida ->
                     filtro = elegida
@@ -480,7 +481,7 @@ fun ReunionScreen(
                     FilaSegmento(
                         segmento,
                         nombres,
-                        sinHablantes = reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO,
+                        sinHablantes = reunion.enElTelefono,
                         resaltado = i == segmentoSonando || i == mencionada,
                         onNombrar = { nombrando = segmento.hablante },
                         onEscuchar = {
@@ -612,7 +613,7 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: Avan
                 }
                 PasoVisible.TRANSCRIPCION -> when {
                     p.estado == EstadoPaso.HECHO -> stringResource(R.string.paso_transcripcion_lista) to
-                        if (reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO) "" else textoHablantes(transcripcion?.let(::cantidadHablantes) ?: 0)
+                        if (reunion.enElTelefono) "" else textoHablantes(transcripcion?.let(::cantidadHablantes) ?: 0)
                     p.estado == EstadoPaso.FALLO && error != null -> tituloError(error) to detalleError(error)
                     esperaAqui && descarga != null -> stringResource(R.string.paso_descargando_modelo) to
                         stringResource(if (descarga.esperandoWifi) R.string.paso_descargando_modelo_wifi else R.string.paso_descargando_modelo_texto)
