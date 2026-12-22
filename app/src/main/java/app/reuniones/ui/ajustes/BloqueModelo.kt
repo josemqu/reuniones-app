@@ -52,6 +52,9 @@ fun BloqueModelo(reuniones: Reuniones) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = colores.tinta2,
                 )
+                actual.motivo?.let {
+                    Text(stringResource(R.string.modelo_descarga_fallo, it), style = MaterialTheme.typography.bodyMedium, color = colores.tinta)
+                }
                 Button(
                     onClick = { reuniones.descargarModelo() },
                     modifier = Modifier.heightIn(min = 48.dp),

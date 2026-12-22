@@ -260,7 +260,7 @@ class Reuniones(
         when {
             descarga is EstadoDeLaDescarga.EnCurso -> EstadoDelModelo.Descargando(descarga.fraccion, descarga.esperandoWifi)
             almacenDelModelo.estaListo() -> EstadoDelModelo.Listo(almacenDelModelo.pesoEnBytes())
-            else -> EstadoDelModelo.Falta(almacenDelModelo.pesoEnBytes())
+            else -> EstadoDelModelo.Falta(almacenDelModelo.pesoEnBytes(), (descarga as? EstadoDeLaDescarga.Fallida)?.mensaje)
         }
     }.distinctUntilChanged()
 
@@ -281,14 +281,29 @@ class Reuniones(
         }.distinctUntilChanged()
 
     /**
-     * La descarga cambió. Al terminar (el modelo quedó listo) o al fallar, las Reuniones que esperaban el modelo
-     * vuelven a la cola: las primeras se transcriben solas y las otras muestran el error.
+     * La descarga cambió. Al terminar (el modelo quedó listo), las Reuniones que esperaban el modelo vuelven a la cola
+     * ya, sin esperar el reintento con demora de la cola. Si la descarga falló, todas muestran el error con su causa.
+     * La descarga fallida se queda como está: Ajustes muestra la causa hasta que alguien reintente o pida bajarlo de nuevo.
      */
     suspend fun alCambiarLaDescarga(estado: EstadoDeLaDescarga) {
         if (estado is EstadoDeLaDescarga.EnCurso) return
         cambiosDelModelo.update { it + 1 }
-        val esperando = mutex.withLock { reunionesQueEsperanElModelo() }
-        esperando.forEach { cola.programar(it.id, necesitaInternet = it.necesitaInternet()) }
+        mutex.withLock {
+            for (reunion in esperandoElModelo()) {
+                if (estado is EstadoDeLaDescarga.Fallida) {
+                    cola.cancelar(reunion.id)
+                    repositorio.guardar(
+                        reunion.copy(
+                            estado = EstadoReunion.CON_ERROR,
+                            error = ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, TipoFallo.FALLO_LA_DESCARGA, estado.mensaje),
+                            fallosSeguidos = 0,
+                        ),
+                    )
+                } else {
+                    cola.programar(reunion.id, deNuevo = true, necesitaInternet = reunion.necesitaInternet())
+                }
+            }
+        }
     }
 
     /** Sigue la descarga mientras la app vive: lo lanza la app una sola vez, en su ámbito. */
@@ -297,16 +312,16 @@ class Reuniones(
     }
 
     /** Las Reuniones que necesitan el modelo y todavía no tienen Transcripción: esperándolo o transcribiéndose con él. */
-    suspend fun reunionesQueUsanElModelo(): List<Reunion> = mutex.withLock { reunionesDelModelo() }
+    suspend fun reunionesQueUsanElModelo(): List<Reunion> = mutex.withLock { pendientesDelModelo() }
 
-    private suspend fun reunionesDelModelo(): List<Reunion> = repositorio.observarTodas().first().filter {
+    private suspend fun pendientesDelModelo(): List<Reunion> = repositorio.observarTodas().first().filter {
         it.forma == FormaDeTranscripcion.EN_EL_TELEFONO &&
             (it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO || it.estado == EstadoReunion.TRANSCRIBIENDO) &&
             repositorio.transcripcion(it.id) == null
     }
 
-    private suspend fun reunionesQueEsperanElModelo(): List<Reunion> =
-        reunionesDelModelo().filter { it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO }
+    private suspend fun esperandoElModelo(): List<Reunion> =
+        pendientesDelModelo().filter { it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO }
 
     /**
      * El usuario borra el modelo. Las Reuniones que lo esperaban o lo usaban vuelven a Sin transcribir
@@ -314,7 +329,7 @@ class Reuniones(
      */
     suspend fun borrarModelo() {
         mutex.withLock {
-            reunionesDelModelo().forEach {
+            pendientesDelModelo().forEach {
                 cola.cancelar(it.id)
                 repositorio.guardar(it.copy(estado = EstadoReunion.SIN_TRANSCRIBIR, forma = null, error = null, fallosSeguidos = 0))
             }
@@ -666,6 +681,8 @@ class Reuniones(
         if (reunion.estado != EstadoReunion.CON_ERROR) return
         // Un audio demasiado grande va a fallar igual: no se reintenta.
         if (reunion.error?.tipo == TipoFallo.AUDIO_MUY_GRANDE) return
+        // La descarga fallida sigue a la vista en Ajustes: al reintentar se descarta, para que el reintento la pida de nuevo.
+        if (reunion.error?.tipo == TipoFallo.FALLO_LA_DESCARGA && descargador.estado.value is EstadoDeLaDescarga.Fallida) descargador.cancelar()
         repositorio.guardar(reunion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
         cola.programar(id, deNuevo = true, necesitaInternet = reunion.necesitaInternet())
     }
