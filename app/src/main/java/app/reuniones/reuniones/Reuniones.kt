@@ -568,6 +568,8 @@ class Reuniones(
             } finally {
                 if (medido) dejarDeMedir(id)
             }
+            // El usuario borró el modelo mientras el paso corría: la Reunión volvió a Sin transcribir y ahí se queda.
+            if (repositorio.buscar(id)?.estado == EstadoReunion.SIN_TRANSCRIBIR) return ResultadoProcesamiento.TERMINADO
             if (fallo != null) return trasFallo(id, paso.nombre, fallo.tipo, fallo.detalle)
             // Cada paso que sale bien empieza la cuenta de intentos de nuevo y guarda cuánto tardó.
             if (paso.nombre == PasoProcesamiento.TRANSCRIBIR && actual.forma != FormaDeTranscripcion.EN_EL_TELEFONO) alTranscribir()
@@ -740,9 +742,13 @@ class Reuniones(
     private suspend fun transcribirEnElTelefono(reunion: Reunion, ruta: String) {
         if (!almacenDelModelo.estaListo()) esperarElModelo()
         val segmentos = transcriptorEnElTelefono.transcribir(ruta) { avanzado(reunion.id, it) }
-        // Si la borraron mientras se transcribía, no queda una Transcripción suelta.
+        // Si la borraron mientras se transcribía, no queda una Transcripción suelta. Si borraron el modelo, la Reunión
+        // volvió a Sin transcribir: esta Transcripción tampoco se guarda.
         mutex.withLock {
-            if (repositorio.buscar(reunion.id) != null) repositorio.guardarTranscripcion(reunion.id, segmentos)
+            val actual = repositorio.buscar(reunion.id)
+            if (actual?.estado == EstadoReunion.TRANSCRIBIENDO && actual.forma == FormaDeTranscripcion.EN_EL_TELEFONO) {
+                repositorio.guardarTranscripcion(reunion.id, segmentos)
+            }
         }
     }
 

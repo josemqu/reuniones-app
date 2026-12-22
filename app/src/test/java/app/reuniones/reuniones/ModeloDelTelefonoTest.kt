@@ -280,4 +280,34 @@ class ModeloDelTelefonoTest {
 
         assertEquals(EstadoDelModelo.Falta(modelo.peso, motivo = "Falta espacio en el teléfono"), estado)
     }
+
+    @Test
+    fun siSeBorraElModeloMientrasSeTranscribeLaReunionQuedaSinTranscribir() = runTest {
+        val reunion = grabada()
+        modelo.listo = true
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        telefono.durante = { reuniones.borrarModelo() }
+
+        reuniones.procesar(reunion.id)
+
+        val actual = reunion(reunion.id)
+        assertEquals(EstadoReunion.SIN_TRANSCRIBIR, actual.estado)
+        assertNull(actual.forma)
+        assertNull(reuniones.transcripcion(reunion.id).first())
+    }
+
+    @Test
+    fun unaTranscripcionVaciaYaNoUsaElModeloAunqueFalteElResumen() = runTest {
+        // Una lista vacía es una Transcripción hecha (el audio no tenía voz): el modelo ya cumplió y no hay nada que perder.
+        val reunion = grabada()
+        reuniones.transcribir(reunion.id, FormaDeTranscripcion.EN_EL_TELEFONO)
+        repositorio.guardarTranscripcion(reunion.id, emptyList())
+
+        assertTrue(reuniones.reunionesQueUsanElModelo().isEmpty())
+        reuniones.borrarModelo()
+
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reunion(reunion.id).estado)
+        assertEquals(FormaDeTranscripcion.EN_EL_TELEFONO, reunion(reunion.id).forma)
+        assertEquals(emptyList<Segmento>(), reuniones.transcripcion(reunion.id).first())
+    }
 }
