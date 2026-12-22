@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Reuniones"
 include(":app")
+include(":prueba")
