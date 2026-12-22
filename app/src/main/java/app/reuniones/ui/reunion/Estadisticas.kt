@@ -72,8 +72,9 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
         }
         AnimatedVisibility(visible = abierta) {
             Column {
-                CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
-                FilaHablantes(estadisticas.hablantes)
+                CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares, estadisticas.minutosEnElTelefono)
+                // Una Transcripción en el teléfono no tiene Hablantes: no hay tiempo por Hablante.
+                if (estadisticas.conHablantes) FilaHablantes(estadisticas.hablantes)
                 Spacer(Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.estadisticas_nota, Precios.REVISADOS),
@@ -91,9 +92,15 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
  * de todas las Reuniones en Ajustes. Un servicio vacío (null) dice "Sin datos".
  */
 @Composable
-internal fun CostosPorServicio(elevenLabs: CostoElevenLabs?, claude: CostoClaude?, totalDolares: Double?) {
+internal fun CostosPorServicio(elevenLabs: CostoElevenLabs?, claude: CostoClaude?, totalDolares: Double?, minutosEnElTelefono: Double? = null) {
     Column {
-        FilaCosto(
+        // Transcribir en el teléfono no gasta en ningún servicio: la fila dice los minutos de audio y US$ 0.
+        if (minutosEnElTelefono != null) FilaCosto(
+            servicio = stringResource(R.string.estadisticas_transcripcion),
+            uso = stringResource(R.string.estadisticas_minutos_en_el_telefono, formatoMinutos(minutosEnElTelefono)),
+            dolares = null,
+            dolaresTexto = stringResource(R.string.estadisticas_gratis),
+        ) else FilaCosto(
             servicio = stringResource(R.string.estadisticas_elevenlabs),
             uso = elevenLabs?.let { stringResource(R.string.estadisticas_minutos, formatoMinutos(it.minutos)) },
             dolares = elevenLabs?.dolares,
@@ -154,7 +161,7 @@ private fun FilaHablantes(hablantes: List<TiempoHablante>) {
 
 /** Un servicio: su nombre y su uso a la izquierda, los dólares estimados a la derecha. Sin [uso], "Sin datos". */
 @Composable
-private fun FilaCosto(servicio: String, uso: String?, dolares: Double?) {
+private fun FilaCosto(servicio: String, uso: String?, dolares: Double?, dolaresTexto: String? = null) {
     val colores = Pizarra.colores
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
@@ -167,9 +174,9 @@ private fun FilaCosto(servicio: String, uso: String?, dolares: Double?) {
                 )
             }
             Spacer(Modifier.width(12.dp))
-            if (dolares != null) {
+            if (dolares != null || dolaresTexto != null) {
                 Text(
-                    stringResource(R.string.estadisticas_dolares, formatoDolares(dolares)),
+                    dolaresTexto ?: stringResource(R.string.estadisticas_dolares, formatoDolares(checkNotNull(dolares))),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colores.tinta,
                 )

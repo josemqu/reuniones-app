@@ -310,8 +310,14 @@ class Reuniones(
 
     /** Las estadísticas de una Reunión. Se actualizan mientras se procesa. Sin datos en las Reuniones viejas. */
     fun estadisticas(id: Long): Flow<Estadisticas> =
-        combine(repositorio.observarCosto(id), repositorio.observarTranscripcion(id), repositorio.observarNombresHablantes(id)) { costo, transcripcion, nombres ->
-            Estadisticas.de(costo, transcripcion, nombres)
+        combine(
+            repositorio.observarCosto(id),
+            repositorio.observarTranscripcion(id),
+            repositorio.observarNombresHablantes(id),
+            reunion(id),
+        ) { costo, transcripcion, nombres, reunion ->
+            val enElTelefono = reunion?.takeIf { it.forma == FormaDeTranscripcion.EN_EL_TELEFONO && transcripcion != null }?.duracion
+            Estadisticas.de(costo, transcripcion, nombres, enElTelefono)
         }
 
     /** Lo que se gastó en cada servicio sumando todas las Reuniones. Se actualiza solo. */
@@ -640,8 +646,9 @@ class Reuniones(
             hecho = { repositorio.transcripcion(it.id).isNullOrEmpty() || (repositorio.resumen(it.id) != null && it.estado == EstadoReunion.LISTA) },
             hacer = { reunion ->
                 val segmentos = repositorio.transcripcion(reunion.id).orEmpty()
+                val conHablantes = reunion.forma != FormaDeTranscripcion.EN_EL_TELEFONO
                 val resumida = try {
-                    resumidor.resumir(textoTranscripcion(segmentos))
+                    resumidor.resumir(textoTranscripcion(segmentos, conHablantes = conHablantes), conHablantes)
                 } catch (e: FalloDeServicio) {
                     if (e.tipo == TipoFallo.SIN_CREDITOS) marcarAnthropic(true)
                     throw e
