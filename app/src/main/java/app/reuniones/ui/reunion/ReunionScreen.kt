@@ -72,6 +72,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import app.reuniones.ui.BorrarGrabacionDialog
 import app.reuniones.ui.RehacerResumenDialog
+import app.reuniones.ui.TranscribirEnLaNubeDialog
 import app.reuniones.ui.BorrarReunionDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -102,6 +103,7 @@ import app.reuniones.R
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.AvisoDeRehacer
+import app.reuniones.reuniones.AvisoDeTranscribirEnLaNube
 import app.reuniones.reuniones.EstadoDelModelo
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.rehaceElResumen
@@ -187,6 +189,9 @@ fun ReunionScreen(
     /** Qué se pierde al rehacer el Resumen. Vacío si no se puede rehacer ahora. */
     avisoDeRehacer: AvisoDeRehacer? = null,
     onRehacerResumen: () -> Unit = {},
+    /** Qué se pierde y cuánto cuesta rehacer en la nube. Vacío si no se puede: la Reunión no se transcribió en el teléfono. */
+    avisoDeTranscribirEnLaNube: AvisoDeTranscribirEnLaNube? = null,
+    onTranscribirEnLaNube: () -> Unit = {},
     onBorrarGrabacion: () -> Unit = {},
     onBorrarReunion: () -> Unit = {},
     onMarcarTarea: (indice: Int, tarea: Tarea, hecha: Boolean) -> Unit,
@@ -198,6 +203,7 @@ fun ReunionScreen(
     var menuAbierto by remember { mutableStateOf(false) }
     var confirmar by remember { mutableStateOf<Borrado?>(null) }
     var rehaciendo by remember { mutableStateOf(false) }
+    var pasandoALaNube by remember { mutableStateOf(false) }
     var editandoTitulo by remember { mutableStateOf(false) }
     var nombrando by remember { mutableStateOf<Int?>(null) }
     // La persona elegida en el filtro de la Transcripción (su Hablante representante). Null: todos.
@@ -355,6 +361,15 @@ fun ReunionScreen(
                                     },
                                 )
                             }
+                            if (avisoDeTranscribirEnLaNube != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.transcribir_en_la_nube)) },
+                                    onClick = {
+                                        menuAbierto = false
+                                        pasandoALaNube = true
+                                    },
+                                )
+                            }
                             if (puedeBorrarGrabacion) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.borrar_grabacion)) },
@@ -431,7 +446,7 @@ fun ReunionScreen(
             val error = reunion.error
             if (!enPaginaTranscripcion) when {
                 reunion.estado == EstadoReunion.CON_ERROR && error != null -> {
-                    item { ConError(reunion, error, transcripcion, onAjustes, onReintentar) }
+                    item { ConError(reunion, error, transcripcion, onAjustes, onReintentar, onTranscribirEnLaNube = { pasandoALaNube = true }) }
                     // Si falló un Resumen nuevo, el viejo sigue ahí.
                     if (resumen != null) item {
                         Spacer(Modifier.height(20.dp))
@@ -531,6 +546,15 @@ fun ReunionScreen(
             onRehacerResumen()
         },
         onCancelar = { rehaciendo = false },
+    )
+
+    if (pasandoALaNube && avisoDeTranscribirEnLaNube != null) TranscribirEnLaNubeDialog(
+        aviso = avisoDeTranscribirEnLaNube,
+        onTranscribir = {
+            pasandoALaNube = false
+            onTranscribirEnLaNube()
+        },
+        onCancelar = { pasandoALaNube = false },
     )
 
     when (confirmar) {
@@ -835,6 +859,7 @@ private fun ConError(
     transcripcion: List<Segmento>?,
     onAjustes: () -> Unit,
     onReintentar: () -> Unit,
+    onTranscribirEnLaNube: () -> Unit,
 ) {
     val colores = Pizarra.colores
     val deClave = error.esDeClave()
@@ -866,6 +891,7 @@ private fun ConError(
                         when {
                             AccionDeError.REINTENTAR !in acciones && !deClave -> R.string.error_audio_muy_grande_texto
                             error.tipo == TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto
+                            AccionDeError.TRANSCRIBIR_EN_LA_NUBE in acciones -> R.string.error_en_el_telefono_texto
                             error.paso == PasoProcesamiento.RESUMIR -> R.string.error_reintentar_resumen_texto
                             error.tipo == TipoFallo.SIN_CREDITOS || error.tipo == TipoFallo.SIN_PERMISO -> R.string.error_arreglado_texto
                             deClave -> R.string.error_revisar_clave_texto
@@ -882,6 +908,7 @@ private fun ConError(
                             val (texto, alTocar) = when (accion) {
                                 AccionDeError.IR_A_AJUSTES -> stringResource(R.string.ir_a_ajustes) to onAjustes
                                 AccionDeError.REINTENTAR -> stringResource(R.string.reintentar) to onReintentar
+                                AccionDeError.TRANSCRIBIR_EN_LA_NUBE -> stringResource(R.string.transcribir_en_la_nube) to onTranscribirEnLaNube
                             }
                             if (indice == 0) Button(
                                 onClick = alTocar,

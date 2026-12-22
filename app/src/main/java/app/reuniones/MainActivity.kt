@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
 import app.reuniones.reuniones.AvisoDeRehacer
+import app.reuniones.reuniones.AvisoDeTranscribirEnLaNube
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -312,6 +313,9 @@ private fun AppReuniones(
             val avisoDeRehacer by produceState<AvisoDeRehacer?>(null, abierta, reunion?.estado, resumen, transcripcion) {
                 value = reuniones.avisoDeRehacer(abierta)
             }
+            val avisoDeLaNube by produceState<AvisoDeTranscribirEnLaNube?>(null, abierta, reunion?.estado, reunion?.forma, resumen) {
+                value = reuniones.avisoDeTranscribirEnLaNube(abierta)
+            }
             BackHandler { abierta = NINGUNA }
             reunion?.let {
                 ReunionScreen(
@@ -331,6 +335,8 @@ private fun AppReuniones(
                     onTranscribir = { scope.launch { reuniones.preguntarSiTranscribir(it.id) } },
                     avisoDeRehacer = avisoDeRehacer,
                     onRehacerResumen = { scope.launch { reuniones.rehacerResumen(it.id) } },
+                    avisoDeTranscribirEnLaNube = avisoDeLaNube,
+                    onTranscribirEnLaNube = { scope.launch { reuniones.transcribirEnLaNube(it.id) } },
                     onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
                     reproduccion = reproduccion,
                     mencionInicial = if (mencionAlAbrirMs == NINGUNA) null else Mencion(Duration.ofMillis(mencionAlAbrirMs)),

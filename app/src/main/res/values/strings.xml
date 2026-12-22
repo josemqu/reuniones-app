@@ -146,6 +146,11 @@
     <string name="rehacer_resumen_perdes_una">Vas a perder la Tarea que marcaste como hecha.</string>
     <string name="rehacer_resumen_costo">Cuesta unos %1$s.</string>
     <string name="rehacer_resumen_boton">Rehacer</string>
+    <string name="transcribir_en_la_nube">Transcribir en la nube</string>
+    <string name="transcribir_en_la_nube_titulo">¿Transcribir en la nube?</string>
+    <string name="transcribir_en_la_nube_texto">ElevenLabs vuelve a transcribir la Grabación, con Hablantes. Reemplaza la Transcripción y el Resumen.</string>
+    <string name="transcribir_en_la_nube_boton">Transcribir</string>
+    <string name="error_en_el_telefono_texto">Podés reintentar o transcribir en la nube. La nube gasta Saldo de ElevenLabs y la app nunca la usa sola.</string>
     <string name="rehaciendo_resumen">Rehaciendo el Resumen…</string>
     <string name="borrar_grabacion">Borrar Grabación</string>
     <string name="borrar_reunion">Borrar Reunión</string>

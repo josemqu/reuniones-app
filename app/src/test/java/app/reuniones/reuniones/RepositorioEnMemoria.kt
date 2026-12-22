@@ -56,6 +56,10 @@ class RepositorioEnMemoria(iniciales: List<Reunion> = emptyList()) : Repositorio
 
     override suspend fun transcripcion(reunionId: Long): List<Segmento>? = transcripciones.value[reunionId]
 
+    override suspend fun borrarTranscripcion(reunionId: Long) {
+        transcripciones.update { it - reunionId }
+    }
+
     override suspend fun guardarTranscripcion(reunionId: Long, segmentos: List<Segmento>) {
         transcripciones.update { it + (reunionId to segmentos) }
     }
