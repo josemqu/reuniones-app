@@ -104,11 +104,15 @@ class ResumidorFalso : Resumidor {
     var costoAlFallar: Costo? = null
     val resumidas = mutableListOf<String>()
 
+    /** Si cada Resumen pedido tenía Hablantes en la Transcripción. */
+    val conHablantes = mutableListOf<Boolean>()
+
     /** Se llama mientras "resume", para mirar cómo se ve la Reunión en ese momento. */
     var durante: suspend () -> Unit = {}
 
-    override suspend fun resumir(transcripcion: String): Resumida {
+    override suspend fun resumir(transcripcion: String, conHablantes: Boolean): Resumida {
         resumidas += transcripcion
+        this.conHablantes += conHablantes
         durante()
         falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
         return Resumida(resumen, tokensEntrada, tokensSalida)

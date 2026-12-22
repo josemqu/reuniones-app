@@ -52,6 +52,7 @@ import app.reuniones.reuniones.textoParaCompartir
 import app.reuniones.ui.NombreHablanteHoja
 import app.reuniones.ui.Iman
 import app.reuniones.ui.formatoDolares
+import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.reuniones.cabeceraTranscripcion
 import app.reuniones.reuniones.Persona
 import app.reuniones.reuniones.personaDe
@@ -416,7 +417,7 @@ fun ReunionScreen(
                 Aviso(R.drawable.ic_info, stringResource(R.string.grabacion_borrada_aviso))
                 Spacer(Modifier.height(16.dp))
             }
-            if (enPaginaTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres) }
+            if (enPaginaTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres, conHablantes = reunion.forma != FormaDeTranscripcion.EN_EL_TELEFONO) }
             if (enPaginaTranscripcion && conFiltro) item {
                 FiltroDePersonas(personas, nombres, filtroActivo) { elegida ->
                     filtro = elegida
@@ -461,6 +462,7 @@ fun ReunionScreen(
                     FilaSegmento(
                         segmento,
                         nombres,
+                        sinHablantes = reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO,
                         resaltado = i == segmentoSonando || i == mencionada,
                         onNombrar = { nombrando = segmento.hablante },
                         onEscuchar = {
@@ -583,7 +585,7 @@ private fun Pasos(reunion: Reunion, transcripcion: List<Segmento>?, avance: Avan
                 }
                 PasoVisible.TRANSCRIPCION -> when {
                     p.estado == EstadoPaso.HECHO -> stringResource(R.string.paso_transcripcion_lista) to
-                        textoHablantes(transcripcion?.let(::cantidadHablantes) ?: 0)
+                        if (reunion.forma == FormaDeTranscripcion.EN_EL_TELEFONO) "" else textoHablantes(transcripcion?.let(::cantidadHablantes) ?: 0)
                     p.estado == EstadoPaso.FALLO && error != null -> tituloError(error) to detalleError(error)
                     esperaAqui -> stringResource(R.string.paso_esperando_internet) to
                         stringResource(R.string.paso_esperando_internet_texto)
@@ -797,7 +799,7 @@ private fun FiltroDePersonas(personas: List<Persona>, nombres: Map<Int, String>,
 
 /** La línea sobre la Transcripción: "12:40 – 15:10" y quiénes hablan. */
 @Composable
-private fun CabeceraDeTranscripcion(transcripcion: List<Segmento>, nombres: Map<Int, String>) {
+private fun CabeceraDeTranscripcion(transcripcion: List<Segmento>, nombres: Map<Int, String>, conHablantes: Boolean) {
     val cabecera = cabeceraTranscripcion(transcripcion, nombres) ?: return
     val colores = Pizarra.colores
     Row(
@@ -809,8 +811,10 @@ private fun CabeceraDeTranscripcion(transcripcion: List<Segmento>, nombres: Map<
             style = MaterialTheme.typography.labelMedium,
             color = colores.tinta2,
         )
-        Spacer(Modifier.width(12.dp))
-        Text(cabecera.hablantes.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = colores.tinta, textAlign = TextAlign.End)
+        if (conHablantes) {
+            Spacer(Modifier.width(12.dp))
+            Text(cabecera.hablantes.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = colores.tinta, textAlign = TextAlign.End)
+        }
     }
     Spacer(Modifier.height(8.dp))
 }
@@ -970,6 +974,7 @@ private fun Paso(estado: EstadoPaso, titulo: String, texto: String, fraccion: Fl
 private fun FilaSegmento(
     segmento: Segmento,
     nombres: Map<Int, String>,
+    sinHablantes: Boolean,
     resaltado: Boolean,
     onNombrar: () -> Unit,
     onEscuchar: () -> Unit,
@@ -977,6 +982,10 @@ private fun FilaSegmento(
     val colores = Pizarra.colores
     val nombre = nombres[segmento.hablante]
     val textoCambiar = stringResource(R.string.cambiar_nombre) + ": " + nombre.orEmpty()
+    if (sinHablantes) {
+        FilaSegmentoSinHablante(segmento, resaltado, onEscuchar)
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -1027,6 +1036,26 @@ private fun FilaSegmento(
             Spacer(Modifier.height(2.dp))
             Text(segmento.texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
         }
+    }
+}
+
+/** Un segmento de una Transcripción en el teléfono: una sola voz, sin rótulo de Hablante ni forma de ponerle nombre. Solo la hora y el texto. */
+@Composable
+private fun FilaSegmentoSinHablante(segmento: Segmento, resaltado: Boolean, onEscuchar: () -> Unit) {
+    val colores = Pizarra.colores
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (resaltado) colores.riel else Color.Transparent)
+            .semantics { selected = resaltado }
+            .clickable(onClickLabel = stringResource(R.string.escuchar_desde_aqui), role = Role.Button, onClick = onEscuchar)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+    ) {
+        Text(formatoDuracion(segmento.inicio), style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
+        Spacer(Modifier.height(2.dp))
+        Text(segmento.texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
     }
 }
 

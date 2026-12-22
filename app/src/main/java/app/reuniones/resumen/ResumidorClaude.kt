@@ -52,7 +52,7 @@ class ResumidorClaude(
     private val cliente: OkHttpClient = clientePorDefecto,
 ) : Resumidor {
 
-    override suspend fun resumir(transcripcion: String): Resumida = withContext(Dispatchers.IO) {
+    override suspend fun resumir(transcripcion: String, conHablantes: Boolean): Resumida = withContext(Dispatchers.IO) {
         val clave = claveDe(SERVICIO, clave)
         val cuerpo = buildJsonObject {
             put("model", MODELO)
@@ -61,7 +61,7 @@ class ResumidorClaude(
                 add(
                     buildJsonObject {
                         put("role", "user")
-                        put("content", PROMPT.replace("{{TRANSCRIPCION}}", transcripcion))
+                        put("content", (if (conHablantes) PROMPT else PROMPT_SIN_HABLANTES).replace("{{TRANSCRIPCION}}", transcripcion))
                     },
                 )
             }
@@ -156,6 +156,9 @@ class ResumidorClaude(
         const val VERSION_API = VERSION_API_ANTHROPIC
 
         val PROMPT: String by lazy { recurso("prompt.md") }
+
+        /** El prompt para una Transcripción sin Hablantes (la que se hace en el teléfono). */
+        val PROMPT_SIN_HABLANTES: String by lazy { recurso("prompt-sin-hablantes.md") }
         val ESQUEMA: JsonObject by lazy { Json.parseToJsonElement(recurso("esquema.json")).jsonObject }
 
         fun recurso(nombre: String): String =

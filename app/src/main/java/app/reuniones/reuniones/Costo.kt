@@ -88,6 +88,13 @@ data class Estadisticas(
     val claude: CostoClaude? = null,
     /** Cuánto habló cada Hablante, del que más al que menos. Vacío: sin datos (sin Transcripción o sin voz). */
     val hablantes: List<TiempoHablante> = emptyList(),
+    /**
+     * Los minutos de audio que se transcribieron en el teléfono: no gastaron en ningún servicio (US$ 0) y no suman al [totalDolares].
+     * Vacío si la Transcripción no se hizo en el teléfono.
+     */
+    val minutosEnElTelefono: Double? = null,
+    /** Si la Transcripción tiene Hablantes. Una Transcripción en el teléfono no los tiene: no hay tiempo por Hablante. */
+    val conHablantes: Boolean = true,
 ) {
     /** La suma de los servicios con datos, cada uno redondeado a centavos. Vacío si ninguno tiene datos. */
     val totalDolares: Double? = totalMostrado(elevenLabs, claude)
@@ -97,8 +104,12 @@ data class Estadisticas(
             costo: Costo?,
             transcripcion: List<Segmento>? = null,
             nombres: Map<Int, String> = emptyMap(),
+            /** La duración de la Grabación, si la Transcripción se hizo en el teléfono. */
+            enElTelefono: java.time.Duration? = null,
         ): Estadisticas = Estadisticas(
-            hablantes = tiempoPorHablante(transcripcion, nombres),
+            hablantes = if (enElTelefono != null) emptyList() else tiempoPorHablante(transcripcion, nombres),
+            minutosEnElTelefono = enElTelefono?.let { it.toMillis() / 60_000.0 },
+            conHablantes = enElTelefono == null,
             elevenLabs = costo?.segundosAudio?.let { segundos ->
                 CostoElevenLabs(minutos = segundos / 60, dolares = segundos / 3600 * Precios.ELEVENLABS_DOLARES_POR_HORA)
             },
