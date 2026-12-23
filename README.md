@@ -8,6 +8,13 @@ Tocás un botón y dejás el teléfono en la mesa. Al terminar, la app pasa el a
 
 Es una app personal: no tiene cuentas ni servidor propio, y no está en Play Store. Se compila y se instala a mano.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/pizarra-viva-oscuro.png">
+  <img src="design/pizarra-viva-claro.png" alt="Tres pantallas de Reuniones: la Lista, una Grabación en curso y el Resumen de una Reunión">
+</picture>
+
+Las pantallas son de la [pizarra viva](design/pizarra-viva.html), una maqueta interactiva con datos inventados. Para usarla, descargá el repo y abrí `design/pizarra-viva.html` en el navegador.
+
 ## Qué hace
 
 - **Graba con la pantalla apagada.** Una notificación fija permite pausar y terminar. Si entra una llamada, la Grabación se pausa y después sigue sola.
@@ -95,6 +102,7 @@ La lógica vive en `app/src/main/java/app/reuniones/reuniones/` y no depende de 
 | [`docs/adr/`](docs/adr/) | Las decisiones de arquitectura y sus motivos |
 | [`DESIGN.md`](DESIGN.md) | Colores, letras y reglas de diseño |
 | [`design/pantallas.html`](design/pantallas.html) | El diseño de todas las pantallas |
+| [`design/pizarra-viva.html`](design/pizarra-viva.html) | Una maqueta interactiva de las pantallas principales |
 | [`AGENTS.md`](AGENTS.md) | Guía para agentes de código |
 | [`script-prueba/`](script-prueba/) | Un script para probar la transcripción y el Resumen sin la app |
 
