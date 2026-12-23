@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reuniones · pizarra viva</title>
+<!-- Copia interactiva de la app: medidas, colores y textos salen de app/src/main/java/app/reuniones/ui y strings.xml. Los datos son inventados. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block">
+<style>
+@font-face{font-family:"Roboto Flex";src:url("../app/src/main/assets/fonts/roboto_flex.ttf");font-weight:100 1000;font-stretch:25% 151%}
+/* theme/Color.kt */
+:root{--fondo:#F6F7F4;--riel:#ECEEE9;--tinta:#1E2226;--tinta2:#4F565C;--divisor:#E1E4DE;--chip:#ECEEE9;
+--dec:#17693F;--tar:#1F4FB8;--pen:#B82A24;--temF:#F6E8A6;--decF:#D3EEDC;--tarF:#D8E4FC;--penF:#FBDCD6;
+--rec:#BC2A22;--sobreRec:#fff;--h1:#8A6508;--h2:#6B4FA3;--h3:#1A6F8C;--h4:#A8336E;--inicial:#fff;
+--page:#DADED7;--llegada:cubic-bezier(.16,1,.3,1)}
+.oscuro{--fondo:#1C2622;--riel:#27332E;--tinta:#E9ECE6;--tinta2:#B4BEB8;--divisor:#33413B;--chip:#2C3934;
+--dec:#8BD9A7;--tar:#A6C0F7;--pen:#F7A095;--temF:#4D4519;--decF:#1F4A33;--tarF:#263C68;--penF:#5B2C28;
+--rec:#F68A7F;--sobreRec:#1C2622;--h1:#E2B84A;--h2:#B39AE6;--h3:#6CC3E0;--h4:#E07AAE;--inicial:#1C2622;--page:#0F1513}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 20px 48px;background:var(--page);color:var(--tinta);font:400 16px/1.45 "Roboto Flex",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--tar);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.ms{font:24px/1 "Material Symbols Rounded";width:1em;height:1em;overflow:hidden;flex:none;display:inline-block}
+.lleno{font-variation-settings:"FILL" 1}
+/* theme/Type.kt */
+.tituloL{font-size:21px;line-height:1.25;font-weight:750;font-stretch:82%;letter-spacing:-.01em}
+.tituloM{font-size:16px;line-height:1.35;font-weight:620}
+.cuerpoM{font-size:14px;line-height:1.45}
+.etiqL{font-size:16px;line-height:1.25;font-weight:650}
+.etiqM{font-size:14px;line-height:1.25;font-weight:650}
+.etiqS{font-size:13px;line-height:1.25;font-weight:600}
+.t2{color:var(--tinta2)}
+.corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* página */
+header{max-width:1234px;margin:0 auto 24px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{margin-right:auto;font-size:26px;line-height:1.15;font-weight:800;font-stretch:80%}
+header button{min-height:48px;padding:0 18px;border-radius:12px;background:var(--fondo)}
+main{max-width:1234px;margin:auto;display:flex;gap:32px;justify-content:center;flex-wrap:wrap}
+figure{margin:0}
+figcaption{margin-top:12px;text-align:center}
+.tel{width:min(390px,calc(100vw - 40px));height:844px;border-radius:32px;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--fondo)}
+.barra{height:64px;flex:none;display:flex;align-items:center;padding:0 4px}
+.barra .medio{flex:1;min-width:0;padding-left:4px}
+.barra .medio.solo{padding-left:16px}
+.ico{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:50%}
+.rollo{flex:1;overflow:auto;scrollbar-width:none}
+/* franja, trazo e imán */
+.franja{position:relative;isolation:isolate}
+.franja:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--f)}
+.pinta .franja:before{animation:pintar .55s var(--llegada) calc(var(--i,0)*90ms) both}
+@keyframes pintar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.trazo{fill:currentColor;flex:none;display:block}
+.pinta .trazo{animation:pintar .25s cubic-bezier(.05,.7,.1,1) both}
+.tem{--c:var(--tinta);--f:var(--temF)}.dec{--c:var(--dec);--f:var(--decF)}.tar{--c:var(--tar);--f:var(--tarF)}.pen{--c:var(--pen);--f:var(--penF)}
+.iman{width:26px;height:26px;border-radius:50%;background:var(--m);color:var(--inicial);display:grid;place-items:center;flex:none}
+.punto{border-radius:50%;background:var(--rec);flex:none}
+.late{animation:latir .8s ease-in-out infinite alternate}
+@keyframes latir{to{transform:scale(.6)}}
+/* Lista */
+.buscador{margin:8px 20px;height:48px;border-radius:12px;background:var(--chip);display:flex;align-items:center;gap:8px;padding:0 12px}
+.buscador .ms{font-size:20px}
+.abiertas{margin-top:8px;padding:16px 20px 8px}
+.abiertas .cab,.parte .cab{display:flex;align-items:center;gap:12px;color:var(--c)}
+.abierta{display:flex;align-items:center;min-height:48px}
+.abierta .iman{width:22px;height:22px;margin-right:10px}
+.abierta .txt{flex:1;min-width:0;padding:6px 4px}
+.casilla{width:48px;height:48px;flex:none;display:grid;place-items:center}
+.casilla i{width:18px;height:18px;border:2px solid var(--tar);border-radius:2px;display:grid;place-items:center;color:var(--tarF)}
+.casilla svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .2s var(--llegada)}
+[aria-checked=true] i{background:var(--tar)}[aria-checked=true] svg{stroke-dashoffset:0}
+.grupo{width:100%;min-height:48px;padding:8px 20px 0;display:flex;align-items:center;gap:8px;text-transform:uppercase}
+.grupo>span:nth-of-type(1){flex:1}
+.grupo .ms{transition:transform .2s}.grupo[aria-expanded=false] .ms{transform:rotate(-90deg)}
+.fila{display:block;width:100%;min-height:72px;padding:12px 20px;border-bottom:1px solid var(--divisor)}
+.fila .arriba{display:flex;gap:12px;align-items:baseline}.fila .arriba .tituloM{flex:1;min-width:0}
+.fila.viva{background:var(--penF)}.fila.quieta{background:var(--temF)}
+.crono{height:28px;margin-top:6px;display:flex;gap:6px;align-items:center;color:var(--rec)}
+.cuentas{display:flex;margin:8px 0 2px;border-radius:8px;overflow:hidden}
+.cuentas span{flex:var(--n) 1 0;background:var(--f);color:var(--c);padding:5px 10px}
+.quienes{display:flex;align-items:center;margin-top:4px}
+.quienes .iman{width:20px;height:20px;border:2px solid var(--fondo);font-size:11px;line-height:1}.quienes .iman+.iman{margin-left:-4px}
+.quienes .n{padding-left:10px;margin-right:auto}
+.flotan{position:absolute;right:16px;bottom:28px;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.flotan button{display:flex;align-items:center;border-radius:16px}
+.cargar{height:48px;padding:0 24px;gap:8px;background:var(--chip)}.cargar .ms{font-size:18px}
+.grabar{height:56px;padding:0 20px 0 16px;gap:12px;background:var(--tinta);color:var(--fondo)}
+/* Grabando */
+.graba{transition:background .4s}.graba.pausada{background:var(--temF)}
+.graba .cuerpo{flex:1;padding:24px 20px;display:flex;flex-direction:column}
+.graba .centro{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.linea{display:flex;align-items:center}
+.tiempo{margin:12px 0 18px;font-size:88px;line-height:1;font-weight:300;font-stretch:75%;letter-spacing:-.02em}
+#medidor{width:300px;height:48px;display:block;margin-bottom:18px}
+.aviso{margin-top:28px;display:flex;gap:10px;align-items:flex-start}
+.botones{display:flex;gap:12px}
+.botones button{flex:1;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid var(--tinta)}
+.botones .fin{background:var(--rec);border-color:var(--rec);color:var(--sobreRec)}
+/* Reunión */
+.pestanas{position:relative;display:flex;margin:0 20px 8px;flex:none}
+.pestanas button{flex:1;height:52px;padding-bottom:6px;text-align:center;color:var(--tinta2)}
+.pestanas button[aria-selected=true]{color:var(--tinta)}
+.pestanas .marca{position:absolute;left:0;bottom:6px;width:50%;display:grid;place-items:center;transition:transform .3s var(--llegada);pointer-events:none}
+.pestanas.dos .marca{transform:translateX(100%)}
+.pagina{padding:8px 0 16px}
+.parte{padding:18px 20px}
+.parte .cab{margin-bottom:8px}.parte .cab h3{flex:1}
+.item{padding:6px 0}.item.con{padding:0}
+.hora{display:inline-grid;place-items:center;height:48px;min-width:48px;vertical-align:middle;color:var(--c)}
+.hora span.v{height:24px;padding:0 6px;border-radius:8px;background:var(--fondo);display:flex;align-items:center;gap:2px}
+.hora .ms{font-size:16px}
+.hora[aria-pressed=true] .v{background:var(--c);color:var(--fondo)}
+.tarea{display:flex;align-items:flex-start}
+.tarea .iman{margin:12px 10px 0 0}
+.tarea .txt{flex:1;padding-bottom:8px}.tarea .txt.sin{padding-top:12px}
+.tarea b{font-weight:400;background:linear-gradient(var(--tar),var(--tar)) 0 55%/0 2.5px no-repeat;transition:background-size .4s var(--llegada)}
+.tarea.hecha b{background-size:100% 2.5px;color:var(--tinta2)}
+.estad{margin:32px 20px 0;border-top:1px solid var(--divisor);min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:800;font-stretch:80%;letter-spacing:.07em}
+.guia{margin:0 20px 8px;padding:8px 12px;border-radius:8px;background:var(--riel);display:flex;justify-content:space-between;gap:12px}
+.seg{margin:0 20px;padding:2px 8px 10px;display:flex;gap:12px;border-radius:8px}
+.seg .iman{margin-top:11px}.seg>div{flex:1}
+.seg .quien{height:48px;display:flex;align-items:center;gap:4px;padding-left:4px}.seg .quien .ms{font-size:14px}.seg .quien>:last-child{margin-left:auto}
+.repro{flex:none;background:var(--riel);border-top:1px solid var(--divisor);padding:10px 20px 10px 16px;display:flex;align-items:center;gap:12px}
+.repro button{width:48px;height:48px;border-radius:50%;background:var(--tinta);color:var(--fondo);display:grid;place-items:center;flex:none}
+.pista{flex:1;height:4px;border-radius:2px;background:var(--divisor);position:relative}
+.pista i{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--tinta)}
+.pista i:after{content:"";position:absolute;right:-8px;top:-6px;width:16px;height:16px;border-radius:50%;background:var(--tinta)}
+@media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Reuniones: pizarra viva</h1>
+  <button id="tema" class="etiqL">Modo oscuro</button>
+  <button id="repetir" class="etiqL">Repetir animación</button>
+</header>
+<main id="m"></main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const ms=(n,c='')=>'<span class="ms '+c+'" aria-hidden="true">'+n+'</span>';
+const trazo=(w,h)=>'<svg class="trazo" width="'+w+'" height="'+h+'" viewBox="0 0 28 8" preserveAspectRatio="none" aria-hidden="true"><path d="M1.2 4.6C5 2.4 11 1.9 17 2.3c4 .3 7.6.6 9.8 1.5.9.4.7 2.2-.3 2.4-3.2.6-8.6-.1-13.6.3-4.6.4-8.8 1.4-11 .8-1.1-.3-1.3-2-.7-2.7z"/></svg>';
+const punto=(t,late=true)=>'<span class="punto'+(late?' late':'')+'" style="width:'+t+'px;height:'+t+'px"></span>';
+const iman=(n,i,c='etiqM')=>'<span class="iman '+c+'" style="--m:var(--h'+n+')">'+i+'</span>';
+const reloj=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+const segs=t=>t.split(':').reduce((a,b)=>a*60+ +b,0);
+const casilla=t=>'<button class="casilla" role="checkbox" aria-checked="false" aria-label="Marcar como hecha: '+t+'"><i><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5 6.5 12.5 13.5 4"/></svg></i></button>';
+const hora=t=>t?' <button class="hora etiqM" data-t="'+t+'" aria-pressed="false" aria-label="Escuchar desde '+t+'"><span class="v">'+ms('play_arrow','lleno')+t+'</span></button>':'';
+
+const abierta=(t,quien,n,i,h)=>'<div class="abierta">'+casilla(t)+iman(n,i,'etiqS')+'<div class="txt"><div>'+t+hora(h)+'</div><div class="etiqM t2 corta">'+quien+'</div></div></div>';
+const cuentas=a=>{const total=a.reduce((x,y)=>x+y);return '<div class="cuentas">'+['tem','dec','tar','pen'].map((k,i)=>a[i]?'<span class="etiqM '+k+'" style="--n:'+(a[i]+total*.15)+'" aria-label="'+a[i]+' '+['Temas','Decisiones','Tareas','Pendientes'][i]+'">'+a[i]+'</span>':'').join('')+'</div>'};
+const fila=(t,meta,a,gente,costo)=>'<button class="fila"><div class="arriba"><span class="tituloM corta">'+t+'</span><span class="cuerpoM t2">'+meta+'</span></div>'+cuentas(a)+'<div class="quienes">'+gente.map((x,i)=>iman(i+1,x,'etiqS')).join('')+'<span class="etiqS t2 n">'+gente.length+' Hablantes</span><span class="etiqS t2">'+costo+'</span></div></button>';
+const grupo=(t,filas,cuantas,abierto=true)=>'<button class="grupo etiqM t2" aria-expanded="'+abierto+'" data-g="'+t+'" data-n="'+cuantas+'"><i style="color:var(--tinta)">'+trazo(20,6)+'</i><span></span>'+ms('keyboard_arrow_down')+'</button><div'+(abierto?'':' hidden')+'>'+filas+'</div>';
+
+const parte=(k,i,t,n,b)=>'<section class="parte franja '+k+'" style="--i:'+i+'"><div class="cab">'+trazo(34,10)+'<h3 class="tituloL">'+t+'</h3><span class="etiqL">'+n+'</span></div>'+b+'</section>';
+const item=(t,h)=>'<div class="item'+(h?' con':'')+'">'+t+hora(h)+'</div>';
+const tarea=(t,quien,n,i,h)=>'<div class="tarea">'+casilla(t)+iman(n,i)+'<div class="txt'+(h?'':' sin')+'"><div><b>'+t+'</b>'+hora(h)+'</div><div class="etiqM t2" style="margin-top:2px">'+quien+'</div></div></div>';
+const seg=(n,i,quien,h,t)=>'<div class="seg">'+iman(n,i)+'<div><div class="quien"><span class="etiqL">'+quien+'</span>'+ms('edit','t2')+'<span class="etiqM t2">'+h+'</span></div><div>'+t+'</div></div></div>';
+
+const TOTAL=2832;let pausada=false,grabado=2832,niveles=[],suena=false,pos=760,actual=null;
+
+function dibujar(){
+m.innerHTML=
+'<figure><div class="tel"><div class="barra"><h2 class="tituloL medio solo">Reuniones</h2><button class="ico" aria-label="Ajustes">'+ms('settings','lleno')+'</button></div>'
++'<div class="rollo pinta" style="padding-bottom:176px"><div class="buscador t2">'+ms('search')+'<span class="corta">Buscar en títulos y Resúmenes</span></div>'
++'<section class="abiertas franja tar"><div class="cab">'+trazo(34,10)+'<h3 class="tituloL" id="cuantas"></h3></div>'
++abierta('Pedir tres presupuestos de pintura','Marta · vie 9 ene · Obra del segundo piso',1,'M','14:39')
++abierta('Mandar los planos al arquitecto','Juan · lun 28 dic · Obra del segundo piso',2,'J','21:05')+'</section>'
++grupo('Hoy','<button class="fila viva" id="viva"><div class="arriba"><span class="tituloM corta">Reunión de consorcio</span><span class="cuerpoM t2" id="vmeta"></span></div><div class="crono etiqM" id="vcrono">'+punto(12)+'<span id="vt"></span></div></button>'
++fila('Obra del segundo piso','09:00 · 47:12 · grabada',[3,2,3,2],['M','J','H'],'US$ 0,19'),2)
++grupo('Esta semana',fila('Presupuesto 2027','21 dic · 32:40 · grabada',[5,4,2,0],['A','M'],'US$ 0,13'),1)
++grupo('Este mes',fila('Reunión con el contador','20 dic · 25:08 · cargada',[2,1,4,2],['C','M'],'US$ 0,10'),1)
++'</div><div class="flotan"><button class="cargar etiqL">'+ms('upload_file')+'Cargar audio</button><button class="grabar etiqL">'+punto(16,false)+'Grabar</button></div></div><figcaption class="etiqL">Lista</figcaption></figure>'
+
++'<figure><div class="tel graba" id="graba"><div class="barra"><button class="ico" aria-label="Volver">'+ms('arrow_back')+'</button><h2 class="tituloL medio" data-estado></h2></div>'
++'<div class="cuerpo"><div class="centro"><div class="linea etiqL" id="estado" style="gap:10px"></div><div class="tiempo" id="tiempo"></div><canvas id="medidor" aria-hidden="true"></canvas>'
++'<div class="linea cuerpoM t2" style="gap:6px"><span class="ms lleno" style="font-size:18px" aria-hidden="true">check_circle</span>Guardado hace 8 s</div>'
++'<div class="aviso cuerpoM t2"><span class="ms lleno" style="font-size:20px" aria-hidden="true">lock</span><span>Podés apagar la pantalla. La Grabación sigue y la controlás desde la notificación.</span></div></div>'
++'<div class="botones etiqL"><button id="pausar"></button><button class="fin">'+ms('stop','lleno')+'Terminar</button></div></div></div><figcaption class="etiqL">Grabando (tocá Pausar)</figcaption></figure>'
+
++'<figure><div class="tel"><div class="barra"><button class="ico" aria-label="Volver">'+ms('arrow_back')+'</button><div class="medio"><h2 class="tituloL corta">Obra del segundo piso</h2><div class="cuerpoM t2 corta">mar 22 dic · 09:00 · 47:12 · US$ 0,19</div></div><button class="ico" aria-label="Compartir">'+ms('share','lleno')+'</button><button class="ico" aria-label="Más opciones">'+ms('more_vert')+'</button></div>'
++'<div class="pestanas etiqL" role="tablist"><button role="tab" aria-selected="true">Resumen</button><button role="tab" aria-selected="false">Transcripción</button><span class="marca">'+trazo(64,7)+'</span></div>'
++'<div class="rollo pinta"><div class="pagina">'
++parte('tem',0,'Temas',3,item('Costo final de la obra del segundo piso')+item('Humedad en el baño de arriba')+item('Entrega de los planos'))
++parte('dec',1,'Decisiones',2,item('Se pinta en enero, después de las fiestas.','12:40')+item('El techo se impermeabiliza antes de pintar.','18:22'))
++parte('tar',2,'Tareas',3,tarea('Pedir tres presupuestos de pintura','Marta · vie 9 ene',1,'M','14:39')+tarea('Mandar los planos al arquitecto','Juan · lun 28 dic',2,'J','21:05')+tarea('Revisar la humedad del baño de arriba','Hablante 3',3,'H'))
++parte('pen',3,'Pendientes',2,item('¿Quién paga la reparación de la membrana?','33:10')+item('¿Hace falta un permiso para el andamio?'))
++'<div class="estad t2">ESTADÍSTICAS'+ms('keyboard_arrow_down')+'</div></div>'
++'<div class="pagina" hidden><div class="guia etiqM"><span class="t2">0:00 – 47:12</span><span>Marta, Juan, Hablante 3</span></div>'
++seg(1,'M','Marta','12:40','Entonces quedamos en pintar en enero, cuando pasen las fiestas.')
++seg(2,'J','Juan','13:02','Me parece bien. Pero antes hay que arreglar el techo, si no se mancha todo de nuevo.')
++seg(1,'M','Marta','14:39','Dale. Yo pido tres presupuestos de pintura y los vemos juntos.')
++'<div class="estad t2">ESTADÍSTICAS'+ms('keyboard_arrow_down')+'</div></div></div>'
++'<div class="repro"><button id="play"></button><div class="pista"><i id="avance"></i></div><span class="etiqM t2" id="donde"></span></div></div><figcaption class="etiqL">Reunión (tocá una Tarea o una hora)</figcaption></figure>';
+
+$$('.tarea .casilla').forEach(b=>b.onclick=()=>b.closest('.tarea').classList.toggle('hecha',marcar(b)));
+// En la Lista, una Tarea hecha sale de «Tareas abiertas».
+$$('.abierta .casilla').forEach(b=>b.onclick=()=>{marcar(b);setTimeout(()=>{b.closest('.abierta').remove();contar()},300)});
+$$('.grupo').forEach(b=>{rotular(b);b.onclick=()=>{const a=b.getAttribute('aria-expanded')!='true';b.setAttribute('aria-expanded',a);b.nextElementSibling.hidden=!a;rotular(b)}});
+$$('.hora').forEach(b=>b.onclick=()=>{if(actual==b&&suena)suena=false;else{actual=b;pos=segs(b.dataset.t);suena=true}audio()});
+$('#play').onclick=()=>{suena=!suena;audio()};
+$$('[role=tab]').forEach((b,i,t)=>b.onclick=()=>{t.forEach(x=>x.setAttribute('aria-selected',x==b));$('.pestanas').classList.toggle('dos',i==1);$$('.pagina').forEach((p,j)=>p.hidden=i!=j)});
+$('#pausar').onclick=()=>{pausada=!pausada;estado()};
+actual=null;contar();estado();audio();
+}
+const marcar=b=>{const si=b.getAttribute('aria-checked')!='true';b.setAttribute('aria-checked',si);return si};
+const rotular=b=>{const n=+b.dataset.n;b.children[1].textContent=b.dataset.g+(b.getAttribute('aria-expanded')=='true'?'':' · '+n+(n==1?' Reunión':' Reuniones'))};
+function contar(){const n=$$('.abierta').length;$('#cuantas').textContent='Tareas abiertas · '+n;$('.abiertas').hidden=!n}
+function estado(){
+const t=pausada?'Pausada':'Grabando';$('[data-estado]').textContent=t;$('#graba').classList.toggle('pausada',pausada);
+$('#estado').innerHTML=pausada?'<span class="ms t2" style="font-size:20px" aria-hidden="true">pause_circle</span><span class="t2">Pausada</span>':punto(14)+'<span style="color:var(--rec)">Grabando</span>';
+$('#pausar').innerHTML=pausada?ms('play_arrow','lleno')+'Seguir':ms('pause','lleno')+'Pausar';
+$('#viva').className='fila '+(pausada?'quieta':'viva');$('#vmeta').textContent='10:30 · '+(pausada?'en pausa':'grabando');$('#vcrono').hidden=pausada}
+function audio(){
+$$('.hora').forEach(b=>{const si=b==actual&&suena;b.setAttribute('aria-pressed',si);b.querySelector('.ms').textContent=si?'pause':'play_arrow'});
+$('#play').innerHTML=ms(suena?'pause':'play_arrow','lleno');$('#play').setAttribute('aria-label',suena?'Pausar':'Reproducir');barra()}
+function barra(){$('#avance').style.width=pos/TOTAL*100+'%';$('#donde').textContent=reloj(pos)+' / '+reloj(TOTAL)}
+
+const quieto=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const nivel=t=>Math.min(1,Math.abs(Math.sin(t*1.9)*Math.sin(t*.63))*.75+Math.random()*.25);
+for(let i=0;i<50;i++)niveles.push(nivel(i*.3));
+let antes=performance.now(),paso=0,k=50;
+function medir(){
+const cv=$('#medidor'),r=devicePixelRatio||1;if(cv.width!=300*r){cv.width=300*r;cv.height=48*r}
+const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,300,48);
+c.globalAlpha=pausada?.25:1;c.fillStyle=getComputedStyle(document.body).getPropertyValue(pausada?'--tinta':'--rec');
+niveles.forEach((n,i)=>{const h=Math.max(6,n*48);c.beginPath();c.roundRect(i*6,(48-h)/2,3,h,1.5);c.fill()})}
+function cuadro(ahora){
+const d=Math.min(1000,ahora-antes)/1000;antes=ahora;
+if(!pausada){grabado+=d;paso+=d;if(paso>.1&&!quieto){paso=0;niveles.push(nivel(k++*.3));niveles.shift()}}
+if(suena){pos+=d;if(pos>=TOTAL){pos=TOTAL;suena=false;audio()}barra()}
+$('#tiempo').textContent=$('#vt').textContent=reloj(grabado);medir();requestAnimationFrame(cuadro)}
+
+$('#tema').onclick=()=>{$('#tema').textContent=document.body.classList.toggle('oscuro')?'Modo claro':'Modo oscuro'};
+$('#repetir').onclick=dibujar;
+dibujar();
+if(location.hash.includes('d'))$('#tema').click();
+if(location.hash.includes('p'))$('#pausar').click();
+requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>
