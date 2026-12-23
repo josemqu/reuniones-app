@@ -1,3 +1,5 @@
+<img src="design/logo.svg" alt="Logo de Reuniones" width="96" height="96">
+
 # Reuniones
 
 App para Android que graba reuniones presenciales, las transcribe y resume lo más importante.

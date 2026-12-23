@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="18 18 72 72" role="img" aria-label="Logo de Reuniones">
+  <!-- Mismo dibujo que app/src/main/res/drawable/ic_launcher_foreground.xml, recortado a los 72 dp visibles. -->
+  <rect x="18" y="18" width="72" height="72" rx="16" fill="#1E2226"/>
+  <circle cx="54" cy="38" r="11" fill="#D3352B"/>
+  <path fill="#F6F7F4" d="M35.4,66.4C41.9,62.6 52.1,61.8 62.3,62.5c6.8,0.5 12.9,1 16.7,2.6 1.5,0.7 1.2,3.7 -0.5,4.1 -5.4,1 -14.6,-0.2 -23.1,0.5 -7.8,0.7 -15,2.4 -18.7,1.4 -1.9,-0.5 -2.2,-3.4 -1.2,-4.6z"/>
+</svg>
