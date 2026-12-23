@@ -1,6 +1,7 @@
 package app.reuniones.ui.reunion
 
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -65,7 +66,6 @@ import app.reuniones.reuniones.hablanteDeResponsable
 import app.reuniones.reuniones.tituloPropuesto
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import app.reuniones.ui.TituloDialog
 import androidx.compose.material3.DropdownMenu
@@ -155,6 +155,9 @@ import app.reuniones.ui.EscuchaDeMenciones
 import app.reuniones.ui.TextoConMencion
 import app.reuniones.ui.formatoDuracion
 import app.reuniones.ui.formatoHora
+import app.reuniones.ui.Llegada
+import app.reuniones.ui.franja
+import app.reuniones.ui.sangrar
 import app.reuniones.ui.theme.Pizarra
 import java.time.Duration
 import kotlinx.coroutines.delay
@@ -404,10 +407,9 @@ fun ReunionScreen(
         Column(Modifier.fillMaxSize()) {
         // Las pestañas quedan fuera de las listas: fijas arriba mientras el contenido se desplaza.
         if (hayTranscripcion) Box(Modifier.padding(horizontal = 20.dp)) {
-            Pestanas(pestana) { alcance.launch { paginas.animateScrollToPage(it) } }
+            Pestanas(pestana, { paginas.currentPage + paginas.currentPageOffsetFraction }) { alcance.launch { paginas.animateScrollToPage(it) } }
         }
-        // Un respiro fijo bajo el divisor de las pestañas: el contenido que sube se corta 8 dp más abajo,
-        // no pegado al trazo de la pestaña activa.
+        // Un respiro fijo bajo las pestañas: el contenido que sube se corta 8 dp más abajo, no pegado al trazo.
         if (hayTranscripcion) Spacer(Modifier.height(8.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // Deslizar a los lados cambia de pestaña. El reproductor está fuera, en la barra de abajo,
@@ -698,40 +700,41 @@ private fun PartesDelResumen(
 ) {
     val resumen = guardado.conNombres(nombres)
     val colores = Pizarra.colores
-    Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
-        Parte(stringResource(R.string.resumen_temas), colores.temas, resumen.temas.size) {
+    // Franjas de color de borde a borde, una pegada a la otra.
+    Column(Modifier.sangrar(20.dp)) {
+        Parte(0, stringResource(R.string.resumen_temas), colores.temas, colores.fondoTemas, resumen.temas.size) {
             resumen.temas.forEach { FilaDePunto(it) }
         }
-        Parte(stringResource(R.string.resumen_decisiones), colores.decisiones, resumen.decisiones.size) {
+        Parte(1, stringResource(R.string.resumen_decisiones), colores.decisiones, colores.fondoDecisiones, resumen.decisiones.size) {
             resumen.decisiones.forEach { FilaDePunto(it.texto, it.mencion, colores.decisiones, escucha) }
         }
-        Parte(stringResource(R.string.resumen_tareas), colores.tareas, resumen.tareas.size) {
+        Parte(2, stringResource(R.string.resumen_tareas), colores.tareas, colores.fondoTareas, resumen.tareas.size) {
             // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
             guardado.tareas.zip(resumen.tareas).forEachIndexed { i, (original, conNombre) ->
                 FilaTarea(original, conNombre, nombres, escucha) { onMarcarTarea(i, original, it) }
             }
         }
-        Parte(stringResource(R.string.resumen_pendientes), colores.pendientes, resumen.pendientes.size) {
+        Parte(3, stringResource(R.string.resumen_pendientes), colores.pendientes, colores.fondoPendientes, resumen.pendientes.size) {
             resumen.pendientes.forEach { FilaDePunto(it.texto, it.mencion, colores.pendientes, escucha) }
         }
     }
 }
 
-/** Título de la parte con su trazo y la cuenta a la derecha; abajo, su contenido o que no hay nada. */
+/** Una franja del color de la parte. Título con su trazo y la cuenta a la derecha; abajo, su contenido o que no hay nada. */
 @Composable
-private fun Parte(nombre: String, tinta: Color, cuenta: Int, contenido: @Composable () -> Unit) {
+private fun Parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta: Int, contenido: @Composable () -> Unit) {
     val colores = Pizarra.colores
-    Column {
+    Column(Modifier.fillMaxWidth().franja(fondo, orden).padding(horizontal = 20.dp, vertical = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Trazo(tinta)
+            Trazo(tinta, ancho = 34.dp, alto = 10.dp)
             Spacer(Modifier.width(12.dp))
             Text(
-                nombre.uppercase(),
-                style = MaterialTheme.typography.titleSmall,
-                color = colores.tinta,
+                nombre,
+                style = MaterialTheme.typography.titleLarge,
+                color = tinta,
                 modifier = Modifier.weight(1f),
             )
-            Text(cuenta.toString(), style = MaterialTheme.typography.labelLarge, color = colores.tinta2)
+            Text(cuenta.toString(), style = MaterialTheme.typography.labelLarge, color = tinta)
         }
         Spacer(Modifier.height(8.dp))
         if (cuenta == 0) {
@@ -765,14 +768,16 @@ private fun FilaDePunto(texto: String, mencion: Mencion? = null, tinta: Color = 
 @Composable
 private fun FilaTarea(original: Tarea, tarea: Tarea, nombres: Map<Int, String>, escucha: EscuchaDeMenciones?, onCambio: (Boolean) -> Unit) {
     val colores = Pizarra.colores
+    // Al marcarla, el fibrón la tacha de izquierda a derecha.
+    val tachado by animateFloatAsState(if (tarea.hecha) 1f else 0f, tween(400, easing = Llegada), label = "tachado")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Checkbox(
             checked = tarea.hecha,
             onCheckedChange = onCambio,
             colors = CheckboxDefaults.colors(
-                checkedColor = colores.tinta,
-                checkmarkColor = colores.fondo,
-                uncheckedColor = colores.tinta2,
+                checkedColor = colores.tareas,
+                checkmarkColor = colores.fondoTareas,
+                uncheckedColor = colores.tareas,
             ),
         )
         val numero = hablanteDeResponsable(original.responsable)
@@ -793,7 +798,7 @@ private fun FilaTarea(original: Tarea, tarea: Tarea, nombres: Map<Int, String>, 
                 tarea.descripcion, original.mencion, colores.tareas, escucha,
                 estilo = MaterialTheme.typography.bodyLarge,
                 color = if (tarea.hecha) colores.tinta2 else colores.tinta,
-                textDecoration = if (tarea.hecha) TextDecoration.LineThrough else null,
+                tachado = tachado,
             )
             val detalle = listOfNotNull(tarea.responsable, tarea.fecha).joinToString(" · ")
             if (detalle.isNotEmpty()) {
@@ -1096,19 +1101,23 @@ private fun FilaSegmentoSinHablante(segmento: Segmento, resaltado: Boolean, onEs
 private const val PESTANA_RESUMEN = 0
 private const val PESTANA_TRANSCRIPCION = 1
 
-/** Pestañas Resumen / Transcripción: áreas de 52 dp y el trazo de 64×7 dp 6 dp por encima del divisor, bajo la activa. */
+/**
+ * Pestañas Resumen / Transcripción: áreas de 52 dp, sin divisor. El trazo de 64×7 dp marca la activa
+ * y acompaña al dedo mientras se desliza la página. [posicion] va de 0 a 1 entre las dos pestañas.
+ */
 @Composable
-private fun Pestanas(seleccionada: Int, onElegir: (Int) -> Unit) {
+private fun Pestanas(seleccionada: Int, posicion: () -> Float, onElegir: (Int) -> Unit) {
     val colores = Pizarra.colores
     val titulos = listOf(R.string.pestana_resumen, R.string.transcripcion_titulo)
-    Column {
-        Row(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
             titulos.forEachIndexed { i, titulo ->
                 val activa = i == seleccionada
                 Box(
                     Modifier
                         .weight(1f)
                         .heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) })
                         .padding(bottom = 6.dp),
                     contentAlignment = Alignment.Center,
@@ -1118,11 +1127,20 @@ private fun Pestanas(seleccionada: Int, onElegir: (Int) -> Unit) {
                         style = MaterialTheme.typography.labelLarge,
                         color = if (activa) colores.tinta else colores.tinta2,
                     )
-                    if (activa) Trazo(colores.tinta, Modifier.align(Alignment.BottomCenter), ancho = 64.dp, alto = 7.dp)
                 }
             }
         }
-        HorizontalDivider(color = colores.divisor)
+        // Mide lo mismo que una pestaña: correrlo su propio ancho lo lleva a la siguiente.
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth(1f / titulos.size)
+                .graphicsLayer { translationX = size.width * posicion() }
+                .padding(bottom = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Trazo(colores.tinta, ancho = 64.dp, alto = 7.dp)
+        }
     }
 }
 

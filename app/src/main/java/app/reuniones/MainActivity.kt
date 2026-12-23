@@ -14,7 +14,23 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
+import app.reuniones.ui.Llegada
+import app.reuniones.ui.theme.Pizarra
 import app.reuniones.reuniones.Tema
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -139,6 +155,29 @@ class MainActivity : ComponentActivity() {
 
 private const val NINGUNA = -1L
 
+/** Las pantallas de la app. [profundidad] dice hacia dónde se mueve el cambio: más hondo, hacia adelante. */
+private sealed class Pantalla(val profundidad: Int) {
+    data object Lista : Pantalla(0)
+    data object Permisos : Pantalla(1)
+    data object Grabando : Pantalla(1)
+    data class DeReunion(val id: Long) : Pantalla(1)
+    data object Ajustes : Pantalla(2)
+}
+
+/** Grabando sube desde abajo, donde está el botón Grabar; las demás entran de costado. Volver hace el camino inverso. */
+private fun cambioDePantalla(desde: Pantalla, hacia: Pantalla): ContentTransform {
+    val sentido = if (hacia.profundidad >= desde.profundidad) 1 else -1
+    val entrada = tween<IntOffset>(350, easing = Llegada)
+    val salida = tween<IntOffset>(200, easing = Llegada)
+    val aparece = fadeIn(tween(250, delayMillis = 50))
+    val desaparece = fadeOut(tween(150))
+    return if (hacia == Pantalla.Grabando || desde == Pantalla.Grabando) {
+        (slideInVertically(entrada) { it / 8 * sentido } + aparece) togetherWith (slideOutVertically(salida) { -it / 8 * sentido } + desaparece)
+    } else {
+        (slideInHorizontally(entrada) { it / 6 * sentido } + aparece) togetherWith (slideOutHorizontally(salida) { -it / 6 * sentido } + desaparece)
+    }
+}
+
 /** Velos de la barra de navegación de 3 botones, los mismos que usa enableEdgeToEdge por defecto. */
 private val VELO_CLARO = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val VELO_OSCURO = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
@@ -250,143 +289,160 @@ private fun AppReuniones(
     // Primer uso: sin Reuniones se muestra sola. Con Reuniones, solo cuando se toca Grabar sin permisos.
     val mostrarPermisos = permisos.hayQueMostrarla && (filas.isEmpty() || verPermisos)
 
-    when {
-        enAjustes -> {
-            val estadisticasGlobales by remember { reuniones.estadisticasGlobales() }.collectAsState(initial = EstadisticasGlobales())
-            AjustesScreen(
-                ajustes = ajustes,
-                anthropicSinSaldo = reuniones.anthropicSinSaldo(),
-                estadisticas = estadisticasGlobales,
-                tema = tema,
-                onTema = onTema,
-                onVolver = {
-                    enAjustes = false
-                    // Con una Grabación en curso, Volver lleva a Grabando: Ajustes no la deja sin camino.
-                    if (enCurso != null) verGrabando = true
-                    // Una Reunión que falló por falta de clave solo ofrece «Ir a Ajustes»: al volver con las claves, sigue sola.
-                    val id = abierta
-                    if (id != NINGUNA && ajustes.faltantes().isEmpty()) {
-                        scope.launch { reuniones.reintentarSiFaltabaLaClave(id) }
-                    }
-                },
-                onCambio = { clavesListas = ajustes.faltantes().isEmpty() },
-            )
-        }
-        verGrabando && enCurso != null -> {
-            var tiempo by remember { mutableStateOf(Duration.ZERO) }
-            var guardadoHace by remember { mutableStateOf<Duration?>(null) }
-            var niveles by remember { mutableStateOf(emptyList<Float>()) }
-            LaunchedEffect(Unit) {
-                while (true) {
-                    tiempo = reuniones.tiempoGrabado()
-                    guardadoHace = reuniones.guardadoHace()
-                    niveles = (niveles + reuniones.nivelDeSonido()).takeLast(BARRAS_DEL_MEDIDOR)
-                    delay(100)
-                }
-            }
-            BackHandler { verGrabando = false }
-            GrabandoScreen(
-                tiempo = tiempo,
-                pausada = enCurso?.estado == EstadoReunion.PAUSADA,
-                porLlamada = pausadaPorLlamada,
-                niveles = niveles,
-                guardadoHace = guardadoHace,
-                onPausar = pausar,
-                onSeguir = reanudar,
-                onTerminar = {
-                    terminar()
-                    verGrabando = false
-                },
-                onVolver = { verGrabando = false },
-            )
-        }
-        abierta != NINGUNA -> {
-            val reunion by remember(abierta) { reuniones.reunion(abierta) }.collectAsState(initial = null)
-            val transcripcion by remember(abierta) { reuniones.transcripcion(abierta) }.collectAsState(initial = null)
-            val resumen by remember(abierta) { reuniones.resumen(abierta) }.collectAsState(initial = null)
-            val nombres by remember(abierta) { reuniones.nombresHablantes(abierta) }.collectAsState(initial = emptyMap())
-            val nombresParaElegir by remember(abierta) { reuniones.nombresParaElegir(abierta) }.collectAsState(initial = emptyList())
-            val estadisticas by remember(abierta) { reuniones.estadisticas(abierta) }.collectAsState(initial = Estadisticas())
-            val avance by remember(abierta) { reuniones.avance(abierta) }.collectAsState(initial = null)
-            val descargaDelModelo by remember(abierta) { reuniones.descargaQueEspera(abierta) }.collectAsState(initial = null)
-            // Se vuelve a calcular cuando cambia lo que decide si se puede rehacer o qué se pierde.
-            val avisoDeRehacer by produceState<AvisoDeRehacer?>(null, abierta, reunion?.estado, resumen, transcripcion) {
-                value = reuniones.avisoDeRehacer(abierta)
-            }
-            val avisoDeLaNube by produceState<AvisoDeTranscribirEnLaNube?>(null, abierta, reunion?.estado, reunion?.forma, resumen) {
-                value = reuniones.avisoDeTranscribirEnLaNube(abierta)
-            }
-            BackHandler { abierta = NINGUNA }
-            reunion?.let {
-                ReunionScreen(
-                    reunion = it,
-                    transcripcion = transcripcion,
-                    resumen = resumen,
-                    nombres = nombres,
-                    nombresParaElegir = nombresParaElegir,
-                    estadisticas = estadisticas,
-                    avance = avance,
-                    descargaDelModelo = descargaDelModelo,
-                    onCambiarTitulo = { titulo -> scope.launch { reuniones.cambiarTitulo(it.id, titulo) } },
-                    onNombrarHablante = { hablante, nombre, todasSusVoces -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre, todasSusVoces) } },
-                    onVolver = { abierta = NINGUNA },
-                    onAjustes = { enAjustes = true },
-                    onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
-                    onTranscribir = { scope.launch { reuniones.preguntarSiTranscribir(it.id) } },
-                    avisoDeRehacer = avisoDeRehacer,
-                    onRehacerResumen = { scope.launch { reuniones.rehacerResumen(it.id) } },
-                    avisoDeTranscribirEnLaNube = avisoDeLaNube,
-                    onTranscribirEnLaNube = { scope.launch { reuniones.transcribirEnLaNube(it.id) } },
-                    onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
-                    reproduccion = reproduccion,
-                    mencionInicial = if (mencionAlAbrirMs == NINGUNA) null else Mencion(Duration.ofMillis(mencionAlAbrirMs)),
-                    onMencionAtendida = { mencionAlAbrirMs = NINGUNA },
-                    onBorrarGrabacion = { scope.launch { reuniones.borrarGrabacion(it.id) } },
-                    onBorrarReunion = {
-                        abierta = NINGUNA
-                        scope.launch { reuniones.borrar(it.id) }
+    val pantalla = when {
+        enAjustes -> Pantalla.Ajustes
+        verGrabando && enCurso != null -> Pantalla.Grabando
+        abierta != NINGUNA -> Pantalla.DeReunion(abierta)
+        mostrarPermisos && enCurso == null -> Pantalla.Permisos
+        else -> Pantalla.Lista
+    }
+    AnimatedContent(
+        pantalla,
+        Modifier.fillMaxSize().background(Pizarra.colores.fondo),
+        transitionSpec = { cambioDePantalla(initialState, targetState) },
+        label = "pantalla",
+    ) { actual ->
+        when (actual) {
+            Pantalla.Ajustes -> {
+                val estadisticasGlobales by remember { reuniones.estadisticasGlobales() }.collectAsState(initial = EstadisticasGlobales())
+                AjustesScreen(
+                    ajustes = ajustes,
+                    anthropicSinSaldo = reuniones.anthropicSinSaldo(),
+                    estadisticas = estadisticasGlobales,
+                    tema = tema,
+                    onTema = onTema,
+                    onVolver = {
+                        enAjustes = false
+                        // Con una Grabación en curso, Volver lleva a Grabando: Ajustes no la deja sin camino.
+                        if (enCurso != null) verGrabando = true
+                        // Una Reunión que falló por falta de clave solo ofrece «Ir a Ajustes»: al volver con las claves, sigue sola.
+                        val id = abierta
+                        if (id != NINGUNA && ajustes.faltantes().isEmpty()) {
+                            scope.launch { reuniones.reintentarSiFaltabaLaClave(id) }
+                        }
                     },
+                    onCambio = { clavesListas = ajustes.faltantes().isEmpty() },
                 )
             }
-        }
-        mostrarPermisos && enCurso == null -> {
-            BackHandler(enabled = filas.isNotEmpty()) { verPermisos = false }
-            AntesDeGrabarScreen(
-                estado = permisos,
-                onMicrofono = { pedir(it, Manifest.permission.RECORD_AUDIO, pedirMicrofono::launch) },
-                onNotificaciones = { pedir(it, Manifest.permission.POST_NOTIFICATIONS, pedirNotificaciones::launch) },
-                clavesListas = clavesListas,
+            Pantalla.Grabando -> {
+                var tiempo by remember { mutableStateOf(Duration.ZERO) }
+                var guardadoHace by remember { mutableStateOf<Duration?>(null) }
+                var niveles by remember { mutableStateOf(emptyList<Float>()) }
+                LaunchedEffect(Unit) {
+                    // Al terminar, la pantalla se va con el último tiempo puesto.
+                    while (enCurso != null) {
+                        tiempo = reuniones.tiempoGrabado()
+                        guardadoHace = reuniones.guardadoHace()
+                        niveles = (niveles + reuniones.nivelDeSonido()).takeLast(BARRAS_DEL_MEDIDOR)
+                        delay(100)
+                    }
+                }
+                BackHandler { verGrabando = false }
+                GrabandoScreen(
+                    tiempo = tiempo,
+                    pausada = enCurso?.estado == EstadoReunion.PAUSADA,
+                    porLlamada = pausadaPorLlamada,
+                    niveles = niveles,
+                    guardadoHace = guardadoHace,
+                    onPausar = pausar,
+                    onSeguir = reanudar,
+                    onTerminar = {
+                        terminar()
+                        verGrabando = false
+                    },
+                    onVolver = { verGrabando = false },
+                )
+            }
+            is Pantalla.DeReunion -> {
+                // El id sale de la pantalla y no de «abierta»: al salir, la Reunión se sigue viendo mientras se va.
+                val id = actual.id
+                val reunion by remember(id) { reuniones.reunion(id) }.collectAsState(initial = null)
+                val transcripcion by remember(id) { reuniones.transcripcion(id) }.collectAsState(initial = null)
+                val resumen by remember(id) { reuniones.resumen(id) }.collectAsState(initial = null)
+                val nombres by remember(id) { reuniones.nombresHablantes(id) }.collectAsState(initial = emptyMap())
+                val nombresParaElegir by remember(id) { reuniones.nombresParaElegir(id) }.collectAsState(initial = emptyList())
+                val estadisticas by remember(id) { reuniones.estadisticas(id) }.collectAsState(initial = Estadisticas())
+                val avance by remember(id) { reuniones.avance(id) }.collectAsState(initial = null)
+                val descargaDelModelo by remember(id) { reuniones.descargaQueEspera(id) }.collectAsState(initial = null)
+                // Se vuelve a calcular cuando cambia lo que decide si se puede rehacer o qué se pierde.
+                val avisoDeRehacer by produceState<AvisoDeRehacer?>(null, id, reunion?.estado, resumen, transcripcion) {
+                    value = reuniones.avisoDeRehacer(id)
+                }
+                val avisoDeLaNube by produceState<AvisoDeTranscribirEnLaNube?>(null, id, reunion?.estado, reunion?.forma, resumen) {
+                    value = reuniones.avisoDeTranscribirEnLaNube(id)
+                }
+                BackHandler { abierta = NINGUNA }
+                reunion?.let {
+                    ReunionScreen(
+                        reunion = it,
+                        transcripcion = transcripcion,
+                        resumen = resumen,
+                        nombres = nombres,
+                        nombresParaElegir = nombresParaElegir,
+                        estadisticas = estadisticas,
+                        avance = avance,
+                        descargaDelModelo = descargaDelModelo,
+                        onCambiarTitulo = { titulo -> scope.launch { reuniones.cambiarTitulo(it.id, titulo) } },
+                        onNombrarHablante = { hablante, nombre, todasSusVoces -> scope.launch { reuniones.nombrarHablante(it.id, hablante, nombre, todasSusVoces) } },
+                        onVolver = { abierta = NINGUNA },
+                        onAjustes = { enAjustes = true },
+                        onReintentar = { scope.launch { reuniones.reintentar(it.id) } },
+                        onTranscribir = { scope.launch { reuniones.preguntarSiTranscribir(it.id) } },
+                        avisoDeRehacer = avisoDeRehacer,
+                        onRehacerResumen = { scope.launch { reuniones.rehacerResumen(it.id) } },
+                        avisoDeTranscribirEnLaNube = avisoDeLaNube,
+                        onTranscribirEnLaNube = { scope.launch { reuniones.transcribirEnLaNube(it.id) } },
+                        onMarcarTarea = { indice, tarea, hecha -> scope.launch { reuniones.marcarTarea(it.id, indice, tarea, hecha) } },
+                        reproduccion = reproduccion,
+                        mencionInicial = if (mencionAlAbrirMs == NINGUNA) null else Mencion(Duration.ofMillis(mencionAlAbrirMs)),
+                        onMencionAtendida = { mencionAlAbrirMs = NINGUNA },
+                        onBorrarGrabacion = { scope.launch { reuniones.borrarGrabacion(it.id) } },
+                        onBorrarReunion = {
+                            abierta = NINGUNA
+                            scope.launch { reuniones.borrar(it.id) }
+                        },
+                    )
+                }
+            }
+            Pantalla.Permisos -> {
+                BackHandler(enabled = filas.isNotEmpty()) { verPermisos = false }
+                AntesDeGrabarScreen(
+                    estado = permisos,
+                    onMicrofono = { pedir(it, Manifest.permission.RECORD_AUDIO, pedirMicrofono::launch) },
+                    onNotificaciones = { pedir(it, Manifest.permission.POST_NOTIFICATIONS, pedirNotificaciones::launch) },
+                    clavesListas = clavesListas,
+                    onAjustes = { enAjustes = true },
+                    onGrabar = grabar,
+                    onVolver = if (filas.isNotEmpty()) ({ verPermisos = false }) else null,
+                )
+            }
+            Pantalla.Lista -> ListaScreen(
+                filas = filas,
+                tareasAbiertas = tareasAbiertas,
+                tiempoGrabado = tiempoLista,
+                avisosDeSaldo = avisosDeSaldo,
+                onMarcarTarea = { tarea -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) } },
                 onAjustes = { enAjustes = true },
-                onGrabar = grabar,
-                onVolver = if (filas.isNotEmpty()) ({ verPermisos = false }) else null,
+                onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
+                onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },
+                onAbrir = { reunion ->
+                    if (enCurso?.id == reunion.id) {
+                        verGrabando = true
+                    } else if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
+                        mencionAlAbrirMs = NINGUNA
+                        abierta = reunion.id
+                    }
+                },
+                onAbrirMencion = { reunion, mencion ->
+                    if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
+                        mencionAlAbrirMs = mencion.inicio.toMillis()
+                        abierta = reunion.id
+                    }
+                },
+                onReintentar = { reunion -> scope.launch { reuniones.reintentar(reunion.id) } },
+                snackbar = snackbar,
             )
         }
-        else -> ListaScreen(
-            filas = filas,
-            tareasAbiertas = tareasAbiertas,
-            tiempoGrabado = tiempoLista,
-            avisosDeSaldo = avisosDeSaldo,
-            onMarcarTarea = { tarea -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) } },
-            onAjustes = { enAjustes = true },
-            onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
-            onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },
-            onAbrir = { reunion ->
-                if (enCurso?.id == reunion.id) {
-                    verGrabando = true
-                } else if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
-                    mencionAlAbrirMs = NINGUNA
-                    abierta = reunion.id
-                }
-            },
-            onAbrirMencion = { reunion, mencion ->
-                if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
-                    mencionAlAbrirMs = mencion.inicio.toMillis()
-                    abierta = reunion.id
-                }
-            },
-            onReintentar = { reunion -> scope.launch { reuniones.reintentar(reunion.id) } },
-            snackbar = snackbar,
-        )
     }
 
     porConfirmar?.let { pregunta ->

@@ -15,7 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import app.reuniones.ui.Llegada
+import app.reuniones.ui.franja
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +50,9 @@ import app.reuniones.ui.theme.Pizarra
 /** Cuántas Tareas abiertas se ven antes de «Ver las N Tareas». */
 private const val TAREAS_VISIBLES = 3
 
+/** La franja se pinta una vez por apertura de la app, no cada vez que se vuelve a la Lista. */
+private var franjaPintada = false
+
 /** «Tareas abiertas · N» con 3 Tareas y «Ver las N Tareas». */
 @Composable
 internal fun TareasAbiertasBloque(
@@ -56,12 +64,18 @@ internal fun TareasAbiertasBloque(
     onAbrirMencion: (Reunion, Mencion) -> Unit = { reunion, _ -> onAbrir(reunion) },
 ) {
     val colores = Pizarra.colores
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Trazo(colores.tareas)
+    val pintar = remember { !franjaPintada }
+    SideEffect { franjaPintada = true }
+    // Al marcar una Tarea, la franja se achica con suavidad.
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).franja(colores.fondoTareas, animar = pintar)
+            .animateContentSize(tween(300, easing = Llegada)).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Trazo(colores.tareas, ancho = 34.dp, alto = 10.dp)
             Text(
-                stringResource(R.string.tareas_abiertas, tareas.size).uppercase(),
-                style = MaterialTheme.typography.labelMedium,
+                stringResource(R.string.tareas_abiertas, tareas.size),
+                style = MaterialTheme.typography.titleLarge,
                 color = colores.tareas,
             )
         }
@@ -79,7 +93,6 @@ internal fun TareasAbiertasBloque(
                 )
             }
         }
-        HorizontalDivider(color = colores.divisor, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -93,7 +106,7 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
             checked = false,
             onCheckedChange = { onMarcar() },
             modifier = Modifier.semantics { contentDescription = marcarHecha },
-            colors = CheckboxDefaults.colors(uncheckedColor = colores.tinta2, checkedColor = colores.tareas),
+            colors = CheckboxDefaults.colors(uncheckedColor = colores.tareas, checkedColor = colores.tareas),
         )
         if (abierta.tarea.responsable != null) {
             ImanDeResponsable(abierta.tarea.responsable, tarea.responsable.orEmpty(), Modifier.padding(end = 10.dp))
