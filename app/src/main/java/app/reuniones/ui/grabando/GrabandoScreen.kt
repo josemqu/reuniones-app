@@ -1,8 +1,6 @@
 package app.reuniones.ui.grabando
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,16 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
@@ -35,14 +29,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
+import app.reuniones.ui.PuntoGrabando
 import app.reuniones.ui.formatoDuracion
 import app.reuniones.ui.theme.Pizarra
 import app.reuniones.ui.theme.ReunionesTheme
@@ -73,8 +75,11 @@ fun GrabandoScreen(
 ) {
     val colores = Pizarra.colores
     val estado = stringResource(if (pausada) R.string.pausada else R.string.grabando)
+    // En pausa, la pizarra entera pasa a amarillo: se nota desde la mesa.
+    val fondo by animateColorAsState(if (pausada) colores.fondoTemas else colores.fondo, tween(400), label = "fondo")
     Scaffold(
-        containerColor = colores.fondo,
+        containerColor = fondo,
+        contentColor = colores.tinta,
         topBar = {
             TopAppBar(
                 title = { Text(estado, style = MaterialTheme.typography.titleLarge) },
@@ -83,7 +88,7 @@ fun GrabandoScreen(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.volver))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colores.fondo),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = fondo),
             )
         },
     ) { padding ->
@@ -105,7 +110,7 @@ fun GrabandoScreen(
                             modifier = Modifier.size(20.dp),
                         )
                     } else {
-                        Box(Modifier.size(14.dp).background(colores.grabando, CircleShape))
+                        PuntoGrabando(14.dp)
                     }
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -162,8 +167,8 @@ fun GrabandoScreen(
                     onClick = if (pausada) onSeguir else onPausar,
                     modifier = Modifier.weight(1f).height(56.dp),
                     shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, colores.divisor),
-                    colors = ButtonDefaults.buttonColors(containerColor = colores.riel, contentColor = colores.tinta),
+                    border = BorderStroke(2.dp, colores.tinta),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colores.tinta),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp),
                 ) {
@@ -191,10 +196,11 @@ fun GrabandoScreen(
     }
 }
 
-/** Barras de nivel de sonido, la más nueva a la derecha. En pausa se ven apagadas. */
+/** Barras de nivel de sonido, la más nueva a la derecha: rojo de grabación al grabar; en pausa, tinta apagada. */
 @Composable
 private fun Medidor(niveles: List<Float>, activo: Boolean) {
-    val color = Pizarra.colores.tinta
+    val colores = Pizarra.colores
+    val color = if (activo) colores.grabando else colores.tinta
     Canvas(
         Modifier.width(300.dp).height(48.dp).alpha(if (activo) 1f else 0.25f),
     ) {

@@ -25,6 +25,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.reuniones.ui.PuntoGrabando
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
@@ -69,7 +73,12 @@ internal fun FilaReunion(
     val hora = remember(reunion.inicio) {
         fechaCortaSiNoEsHoy(reunion.inicio, Instant.now(), ZoneId.systemDefault()) ?: formatoHora(reunion.inicio)
     }
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    val fondo = when {
+        grabando -> colores.fondoPendientes
+        pausada -> colores.fondoTemas
+        else -> Color.Transparent
+    }
+    Column(Modifier.fillMaxWidth().background(fondo).clickable(onClick = onClick)) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 72.dp)
                 .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 12.dp),
@@ -158,49 +167,45 @@ internal fun FilaReunion(
 private fun ChipGrabando(tiempo: Duration, modifier: Modifier = Modifier) {
     val colores = Pizarra.colores
     Row(
-        modifier.height(28.dp).background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp),
+        modifier.height(28.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(8.dp).background(colores.grabando, CircleShape))
+        PuntoGrabando(12.dp)
         Text(formatoDuracion(tiempo), style = MaterialTheme.typography.labelMedium, color = colores.grabando)
     }
 }
 
-/** Una barrita de 14×5 dp por cada parte del Resumen que tiene ítems, con su cuenta. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Una tira partida en los colores del Resumen: cada tramo crece con la cantidad de ítems de su parte y lleva su número. */
 @Composable
 private fun Cuentas(cuentas: CuentasDelResumen) {
     val colores = Pizarra.colores
     val partes = listOf(
-        Triple(cuentas.temas, colores.temas, R.plurals.cuenta_temas),
-        Triple(cuentas.decisiones, colores.decisiones, R.plurals.cuenta_decisiones),
-        Triple(cuentas.tareas, colores.tareas, R.plurals.cuenta_tareas),
-        Triple(cuentas.pendientes, colores.pendientes, R.plurals.cuenta_pendientes),
-    ).filter { it.first > 0 }
-    // Una sola línea: si no entra, la última cuenta se corta con puntos suspensivos.
-    val estilo = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp)
-    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        partes.forEachIndexed { i, (cantidad, color, plural) ->
-            val ultima = i == partes.lastIndex
-            Row(
-                if (ultima) Modifier.weight(1f, fill = false) else Modifier,
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Box(Modifier.size(14.dp, 5.dp).background(color, RoundedCornerShape(3.dp)))
-                Text(
-                    pluralStringResource(plural, cantidad, cantidad),
-                    style = estilo,
-                    color = colores.tinta2,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        ParteContada(cuentas.temas, colores.temas, colores.fondoTemas, R.plurals.cuenta_temas),
+        ParteContada(cuentas.decisiones, colores.decisiones, colores.fondoDecisiones, R.plurals.cuenta_decisiones),
+        ParteContada(cuentas.tareas, colores.tareas, colores.fondoTareas, R.plurals.cuenta_tareas),
+        ParteContada(cuentas.pendientes, colores.pendientes, colores.fondoPendientes, R.plurals.cuenta_pendientes),
+    ).filter { it.cantidad > 0 }
+    if (partes.isEmpty()) return
+    // Un piso igual para todas: con 1 ítem contra 20, el número todavía entra.
+    val piso = partes.sumOf { it.cantidad } * 0.15f
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).clip(RoundedCornerShape(8.dp))) {
+        partes.forEach { parte ->
+            val leida = pluralStringResource(parte.plural, parte.cantidad, parte.cantidad)
+            Text(
+                parte.cantidad.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = parte.tinta,
+                maxLines = 1,
+                modifier = Modifier.weight(parte.cantidad + piso).background(parte.fondo)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                    .clearAndSetSemantics { contentDescription = leida },
+            )
         }
     }
 }
+
+private class ParteContada(val cantidad: Int, val tinta: Color, val fondo: Color, val plural: Int)
 
 /** Imanes superpuestos de los Hablantes, cuántos son y, a la derecha de la misma línea, el Costo. */
 @Composable

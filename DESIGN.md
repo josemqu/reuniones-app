@@ -6,14 +6,14 @@ colors:
   surface-light: "#FFFFFF"
   rail-light: "#ECEEE9"
   ink-light: "#1E2226"
-  ink-2-light: "#565D64"
+  ink-2-light: "#4F565C"
   divider-light: "#E1E4DE"
   on-ink-light: "#F6F7F4"
   ink-temas-light: "#1E2226"
-  ink-decisiones-light: "#1E7A4C"
+  ink-decisiones-light: "#17693F"
   ink-tareas-light: "#1F4FB8"
-  ink-pendientes-light: "#C8312B"
-  recording-light: "#D3352B"
+  ink-pendientes-light: "#B82A24"
+  recording-light: "#BC2A22"
   error-container-light: "#FBE9E7"
   ok-container-light: "#E3F0E7"
   chip-light: "#ECEEE9"
@@ -27,14 +27,14 @@ colors:
   surface-dark: "#222D29"
   rail-dark: "#27332E"
   ink-dark: "#E9ECE6"
-  ink-2-dark: "#A6B0AA"
+  ink-2-dark: "#B4BEB8"
   divider-dark: "#33413B"
   on-ink-dark: "#1C2622"
   ink-temas-dark: "#E9ECE6"
-  ink-decisiones-dark: "#7CCB98"
-  ink-tareas-dark: "#93B2F2"
-  ink-pendientes-dark: "#F2897C"
-  recording-dark: "#F2675B"
+  ink-decisiones-dark: "#8BD9A7"
+  ink-tareas-dark: "#A6C0F7"
+  ink-pendientes-dark: "#F7A095"
+  recording-dark: "#F68A7F"
   error-container-dark: "#3A2925"
   ok-container-dark: "#25382D"
   chip-dark: "#2C3934"
@@ -203,15 +203,15 @@ Dos esquemas completos (claro y oscuro), ambos de primera clase. Neutros verde-g
 - **Esmalte de pizarra** (`#F6F7F4` / `#1C2622`): fondo de pantalla.
 - **Superficie** (`#FFFFFF` / `#222D29`): campos de texto.
 - **Riel** (`#ECEEE9` / `#27332E`): reproductor, barra de palabras guía, botones tonales, chips de estado.
-- **Tinta secundaria** (`#565D64` / `#A6B0AA`): metadatos, subtítulos, etiquetas, aviso de "guardado".
-- **Divisor** (`#E1E4DE` / `#33413B`): líneas de 1 dp entre filas, bajo pestañas, contorno de campos.
+- **Tinta secundaria** (`#4F565C` / `#B4BEB8`): metadatos, subtítulos, etiquetas, aviso de "guardado".
+- **Divisor** (`#E1E4DE` / `#33413B`): líneas de 1 dp entre filas, contorno de campos.
 
 ### Tintas del Resumen (un código por dimensión)
 - **Temas**: igual que la tinta principal (`#1E2226` / `#E9ECE6`).
-- **Decisiones**: verde (`#1E7A4C` / `#7CCB98`). El verde está reservado para esta parte.
-- **Tareas**: azul (`#1F4FB8` / `#93B2F2`). También acciones de texto y "poner nombre".
-- **Pendientes**: rojo (`#C8312B` / `#F2897C`). También error.
-- **Grabando**: rojo de grabación (`#D3352B` / `#F2675B`), para el punto, el estado y el botón Terminar.
+- **Decisiones**: verde (`#17693F` / `#8BD9A7`). El verde está reservado para esta parte.
+- **Tareas**: azul (`#1F4FB8` / `#A6C0F7`). También acciones de texto y "poner nombre".
+- **Pendientes**: rojo (`#B82A24` / `#F7A095`). También error.
+- **Grabando**: rojo de grabación (`#BC2A22` / `#F68A7F`), para el punto, el estado y el botón Terminar.
 - **Sobre rojo** (`sobreGrabando`, `sobrePendientes`): blanco en claro y `#1C2622` en oscuro. Texto e ícono sobre un relleno rojo (botón Terminar, paso con fallo). En oscuro el rojo es claro y el blanco no se lee.
 
 ### Imanes de Hablante
@@ -237,6 +237,8 @@ Las tintas de las partes, la paleta de imanes, `recording`, `okContainer` y `sha
 
 ### Named Rules
 **La regla de una tinta por parte.** Temas, Decisiones, Tareas y Pendientes tienen cada una su tinta, y no cambia entre pantallas. Una tinta nunca se reutiliza para otra cosa.
+
+**La regla de la franja.** Cada parte tiene también un fondo suave, que llena una franja de borde a borde. Claro / oscuro: Temas `#F6E8A6` / `#4D4519`, Decisiones `#D3EEDC` / `#1F4A33`, Tareas `#D8E4FC` / `#263C68`, Pendientes `#FBDCD6` / `#5B2C28`. El texto va en tinta y el título en la tinta de la parte. El fondo de Temas también marca una Grabación en pausa; el de Pendientes, una Grabación en curso en la Lista.
 
 **La regla del rojo.** Rojo significa atención (grabando, error, Pendientes) y siempre va con ícono o texto. No es decoración.
 
@@ -282,13 +284,23 @@ Escala corta: chips 8, campos y botones pequeños 12, botones, FAB y caja de err
 ## Components
 
 ### Trazo de fibrón (firma)
-Trazo cónico dibujado a mano de 28×8 dp, relleno con la tinta de la parte, antes del título de cada sección del Resumen (12 dp de espacio). También abre el primer uso, a 28×8. El mismo trazo, ahusado y de 64×7 dp, es el indicador de la pestaña activa, centrado y pegado al divisor.
+Trazo cónico dibujado a mano de 28×8 dp, relleno con la tinta de la parte, antes del título de cada sección del Resumen (12 dp de espacio). También abre el primer uso, a 28×8.
 - **Movimiento:** la primera vez que una sección aparece, el trazo se dibuja de izquierda a derecha en unos 250 ms con easing enfatizado de desaceleración. Con "Quitar animaciones" activado, aparece de golpe. No se repite al volver a la pestaña.
+
+### Movimiento
+Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebote). Con "Quitar animaciones", todo aparece de golpe.
+- **Franjas:** el color se pinta de izquierda a derecha en 550 ms, 90 ms después de la anterior. El texto se lee desde el principio.
+- **Tarea hecha:** una raya de fibrón la tacha en 400 ms.
+- **Grabando:** el nivel de sonido son 50 barras de 3 dp en rojo de grabación, la más nueva a la derecha, en 300×48 dp. En pausa quedan en tinta al 25 % y el fondo pasa a amarillo. El punto rojo late.
+- **Cambio de pantalla:** 350 ms de costado; Grabando sube desde abajo.
+
+### Pestañas
+Áreas de 52 dp, sin fondo ni divisor. La activa va en tinta, con el trazo ahusado de 64×7 dp debajo, centrado. La otra va en tinta secundaria. El trazo acompaña al dedo al deslizar la página.
 
 ### Botones
 - **Relleno tinta:** 56 dp, radio 16, fondo tinta, texto on-ink. Acción principal.
 - **Relleno grabación:** rojo de grabación, texto blanco. Terminar.
-- **Tonal:** fondo riel con borde de divisor de 1 dp.
+- **Contorno:** sin relleno, borde de tinta de 2 dp. Pausar y Seguir.
 - **Texto:** color tinta Tareas.
 - **Pequeño:** 40 dp de alto, radio 12.
 - **FAB extendido «Grabar»:** 56 dp, radio 16, fondo tinta, punto rojo de 16 dp y texto. Solo en la Lista.
@@ -297,10 +309,10 @@ Trazo cónico dibujado a mano de 28×8 dp, relleno con la tinta de la parte, ant
 28 dp, radio 8, fondo chip, texto de 13 dp, ícono de 16 dp. Error: fondo error-container con texto Pendientes. Grabando: error-container con rojo de grabación y punto.
 
 ### Fila de Reunión
-Alto mínimo 72 dp, título, metadatos en tinta secundaria, chip a la derecha, divisor inferior. Procesando agrega una barra de 4 dp. Cuentas por parte con barritas de 14×5 dp en la tinta de cada parte.
+Alto mínimo 72 dp, título, metadatos en tinta secundaria, chip a la derecha, divisor inferior. Procesando agrega una barra de 4 dp. Cuentas en una tira partida en los colores de cada parte: el tramo crece con la cantidad y lleva su número. Grabando o en pausa, la fila entera toma color.
 
 ### Resumen
-Cada sección: trazo, título de sección, cuenta a la derecha, lista con divisor de 1 dp. Tareas: imán del responsable de 26–30 dp, texto, "quién · fecha" en tinta secundaria.
+Cuatro franjas de color pegadas, en el orden Temas, Decisiones, Tareas, Pendientes. Cada una: trazo de 34×10 dp, título en Title Large con la tinta de la parte, cuenta a la derecha y su lista, sin divisores. Tareas: imán del responsable de 26–30 dp, texto, "quién · fecha" en tinta secundaria.
 
 ### Transcripción
 Cabecera de palabras guía sobre el riel. Cada segmento: imán de 26 dp, nombre del Hablante, hora a la derecha, texto de 16 dp. "Poner nombre" es una acción de texto en tinta Tareas dentro de 48 dp de alto táctil.
