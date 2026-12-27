@@ -290,7 +290,8 @@ Trazo cónico dibujado a mano de 28×8 dp, relleno con la tinta de la parte, ant
 ### Movimiento
 Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebote). Con "Quitar animaciones", todo aparece de golpe.
 - **Franjas:** el color se pinta de izquierda a derecha en 550 ms, 90 ms después de la anterior. El texto se lee desde el principio.
-- **Tarea hecha:** una raya de fibrón la tacha en 400 ms.
+- **Tarea hecha:** el tilde se dibuja en 260 ms y, cuando está por terminar, una raya de fibrón tacha el texto en 450 ms, renglón por renglón. En la Lista, la Tarea espera 900 ms antes de irse.
+- **Casilla:** cuadrado de fibrón de 24 dp, línea de 2,2 dp, con el tilde de 3,4 dp que se pasa del borde; no se rellena. Hay cuatro cuadrados y tres tildes casi iguales.
 - **Grabando:** el nivel de sonido son 50 barras de 3 dp en rojo de grabación, la más nueva a la derecha, en 300×48 dp. En pausa quedan en tinta al 25 % y el fondo pasa a amarillo. El punto rojo late.
 - **Cambio de pantalla:** 350 ms de costado; Grabando sube desde abajo.
 
@@ -312,7 +313,7 @@ Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebo
 Abre con una hoja de calendario de 72 dp (radio 12): banda de 20 dp con el mes y el día en 38 sp. La banda es `mesActual` (#1A6F8C claro, #6CC3E0 oscuro) en las Reuniones del mes actual, tinta en las demás y rojo de grabación al grabar. La hoja lleva 12 dp a la izquierda, arriba, abajo y hasta el texto; el borde derecho de la fila es de 20 dp. Hoja y texto van centrados en el alto. Tres líneas: título (un renglón, cortado con «…»); ícono de origen, hora y duración, con los imanes a la derecha; y una línea de 24 dp con el estado o las cuentas. Procesando, la barra de 4 dp va al lado del chip. Divisor inferior. Cuentas en una tira partida en los colores de cada parte: el tramo crece con la cantidad y lleva su número. Grabando o en pausa, la fila entera toma color.
 
 ### Resumen
-Cuatro franjas de color pegadas, en el orden Temas, Decisiones, Tareas, Pendientes. Cada una: trazo de 34×10 dp, título en Title Large con la tinta de la parte, cuenta a la derecha y su lista, sin divisores. Tareas: imán del responsable de 26–30 dp, texto, "quién · fecha" en tinta secundaria.
+Cuatro franjas de color pegadas, en el orden Temas, Decisiones, Tareas, Pendientes. Cada una: trazo de 34×10 dp, título en Title Large con la tinta de la parte, cuenta a la derecha y su lista, sin divisores. Temas, Decisiones y Pendientes: cada ítem abre con un puntito de fibrón (unos 5,6 dp, en una caja de 12 dp) con la tinta de la parte; hay seis variantes casi iguales y dos seguidas nunca se repiten. Va a 8 dp del texto y centrado con su primer renglón. Entre ítems hay 16 dp, con o sin chip de hora (24 dp de alto). Tareas: imán del responsable de 26–30 dp; a su lado, "quién · fecha" en tinta secundaria y, debajo, el texto con su chip.
 
 ### Transcripción
 Cabecera de palabras guía sobre el riel. Cada segmento: imán de 26 dp, nombre del Hablante, hora a la derecha, texto de 16 dp. "Poner nombre" es una acción de texto en tinta Tareas dentro de 48 dp de alto táctil.

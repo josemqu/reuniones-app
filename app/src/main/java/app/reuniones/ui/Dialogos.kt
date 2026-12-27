@@ -3,8 +3,6 @@ package app.reuniones.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import app.reuniones.reuniones.claveDeNombre
@@ -344,11 +342,7 @@ fun NombreHablanteHoja(
                         .toggleable(value = todasSusVoces, role = Role.Checkbox, onValueChange = { todasSusVoces = it }),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(
-                        checked = todasSusVoces,
-                        onCheckedChange = null,
-                        colors = CheckboxDefaults.colors(checkedColor = colores.tinta, checkmarkColor = colores.fondo, uncheckedColor = colores.tinta2),
-                    )
+                    Casilla(todasSusVoces, colores.tinta, onCambio = null)
                     Spacer(Modifier.width(12.dp))
                     Text(
                         pluralStringResource(R.plurals.cambiar_en_sus_voces, voces, voces),

@@ -1,5 +1,6 @@
 package app.reuniones.ui
 
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -13,7 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -40,7 +42,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -53,7 +54,7 @@ class EscuchaDeMenciones(val suena: (Mencion) -> Boolean, val onTocar: (Mencion)
 
 /**
  * Un texto con el chip de su Mención en línea, al final de la última línea. Sin Mención (o sin [escucha]) es solo el texto.
- * El chip mide 24 dp de alto y su área táctil, 48 dp: la última línea queda de ese alto.
+ * El chip mide 24 dp de alto, casi como un renglón: no separa ni junta las líneas. Su área táctil llega a 48 dp sin ocupar lugar.
  */
 @Composable
 fun TextoConMencion(
@@ -92,34 +93,44 @@ fun TextoConMencion(
         appendInlineContent(CHIP, hora)
     }
     val chip = mapOf(
-        CHIP to InlineTextContent(Placeholder(ancho, with(densidad) { 48.dp.toSp() }, PlaceholderVerticalAlign.TextCenter)) {
+        CHIP to InlineTextContent(Placeholder(ancho, with(densidad) { 24.dp.toSp() }, PlaceholderVerticalAlign.TextCenter)) {
             ChipHora(mencion, tinta, escucha.suena(mencion), escucha.conAudio) { escucha.onTocar(mencion) }
         },
     )
     Text(marcado, conTachado, color, style = estilo, inlineContent = chip, maxLines = maxLines, overflow = overflow, onTextLayout = { trazado = it })
 }
 
-/** Raya de fibrón sobre los primeros [largo] caracteres, renglón por renglón, hasta la fracción [avance]. */
+/**
+ * Raya de fibrón sobre los primeros [largo] caracteres, renglón por renglón, hasta la fracción [avance].
+ * Hecha a mano: se pasa un poco del texto, ondula apenas y cada renglón sale distinto.
+ */
 private fun DrawScope.tachar(trazado: TextLayoutResult, largo: Int, avance: Float, tinta: Color) {
     if (avance <= 0f || largo == 0) return
     val ultimo = trazado.getLineForOffset(largo).coerceAtMost(trazado.lineCount - 1)
+    val sobra = 2.dp.toPx()
     val tramos = (0..ultimo).map { i ->
-        trazado.getLineLeft(i) to if (i == ultimo) trazado.getHorizontalPosition(largo, true) else trazado.getLineRight(i)
+        val hasta = if (i == ultimo) trazado.getHorizontalPosition(largo, true) else trazado.getLineRight(i)
+        trazado.getLineLeft(i) - sobra to hasta + sobra
     }
     var falta = tramos.sumOf { (desde, hasta) -> (hasta - desde).toDouble() }.toFloat() * avance
     val subir = trazado.layoutInput.style.fontSize.toPx() * 0.3f
     tramos.forEachIndexed { i, (desde, hasta) ->
         if (falta <= 0f) return
         val y = trazado.getLineBaseline(i) - subir
-        drawLine(tinta, Offset(desde, y), Offset(desde + minOf(falta, hasta - desde), y), 2.5.dp.toPx(), StrokeCap.Round)
-        falta -= hasta - desde
+        val ancho = hasta - desde
+        val pulso = largo + i * 3
+        val inclina = if (pulso % 2 == 0) 1.dp.toPx() else -0.8f.dp.toPx()
+        trazoDeFibron(minOf(falta, ancho), ancho, 4.dp.toPx(), tinta, 2.8.dp.toPx(), pulso) { x ->
+            Offset(desde + x, y + inclina * (0.5f - x / ancho) + 0.8.dp.toPx() * sin(x / 34.dp.toPx() + pulso))
+        }
+        falta -= ancho
     }
 }
 
 private const val CHIP = "mencion"
 
 /**
- * «▶ 14:39»: la hora de la Mención sobre el fondo de la pizarra, con la tinta de la parte. Alto visible 24 dp, área táctil 48 dp.
+ * «▶ 14:39»: la hora de la Mención sobre el fondo de la pizarra, con la tinta de la parte. Se ve de 24 dp de alto; su área táctil es de 48 dp.
  * Mientras suena, el fondo es la tinta y el ícono, pausa. Sin audio ([conAudio] falso), el ícono es el de la Transcripción.
  * Lo usan el Resumen y «Tareas abiertas».
  */
@@ -138,7 +149,9 @@ fun ChipHora(mencion: Mencion, tinta: Color, suena: Boolean, conAudio: Boolean, 
     val fuente = remember { MutableInteractionSource() }
     Box(
         Modifier
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            // Sobresale 12 dp arriba y abajo del lugar de 24 dp que le da el texto.
+            .requiredHeight(48.dp)
+            .widthIn(min = 48.dp)
             .clickable(fuente, null, role = Role.Button, onClickLabel = accion) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
