@@ -81,16 +81,19 @@ fun List<FilaDeLista>.buscar(texto: String): List<FilaDeLista> {
 
 private val MESES_CORTOS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
-/**
- * La fecha corta de una Reunión que no es de hoy: "18 dic", o "18 dic 2025" si no es del año actual.
- * Si es de hoy devuelve null: la Lista muestra la hora.
- */
-fun fechaCortaSiNoEsHoy(inicio: Instant, ahora: Instant, zona: ZoneId): String? {
-    val hoy = ahora.atZone(zona).toLocalDate()
+/** Lo que dice la hoja de calendario de una Reunión: [dia] "18" y [mes] "DIC". La del mes actual se destaca. */
+data class HojaDeCalendario(val dia: String, val mes: String, val esDelMesActual: Boolean)
+
+/** La hoja del día en que empezó la Reunión. Si no es del año actual, el mes lleva el año: "DIC 25". */
+fun hojaDeCalendario(inicio: Instant, ahora: Instant, zona: ZoneId): HojaDeCalendario {
     val dia = inicio.atZone(zona).toLocalDate()
-    if (!dia.isBefore(hoy)) return null
-    val base = "${dia.dayOfMonth} ${MESES_CORTOS[dia.monthValue - 1]}"
-    return if (dia.year == hoy.year) base else "$base ${dia.year}"
+    val mes = MESES_CORTOS[dia.monthValue - 1].uppercase()
+    val hoy = ahora.atZone(zona).toLocalDate()
+    return HojaDeCalendario(
+        dia = dia.dayOfMonth.toString(),
+        mes = if (dia.year == hoy.year) mes else "$mes ${"%02d".format(dia.year % 100)}",
+        esDelMesActual = dia.year == hoy.year && dia.month == hoy.month,
+    )
 }
 
 /**

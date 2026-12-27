@@ -36,6 +36,9 @@ private fun AssetManager.estilo(peso: Int, ancho: Int, tamano: Int, alto: Float,
     fontFeatureSettings = TNUM,
 )
 
+/** El número del día en la hoja de calendario de la Lista. */
+fun estiloDiaDeCalendario(assets: AssetManager) = assets.estilo(800, 80, 38, 1f, -0.02f)
+
 /** Títulos angostos (wdth 80) y pesados; cuerpo y etiquetas a ancho normal; cronómetro muy angosto. */
 fun reunionesTypography(assets: AssetManager) = with(assets) {
     Typography(

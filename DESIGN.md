@@ -158,8 +158,8 @@ components:
   list-row:
     backgroundColor: "{colors.bg-light}"
     textColor: "{colors.ink-light}"
-    padding: "12px 20px"
-    height: "72px"
+    padding: "12px 20px 12px 12px"
+    height: "96px"
   speaker-magnet:
     backgroundColor: "{colors.magnet-1-light}"
     textColor: "#FFFFFF"
@@ -309,7 +309,7 @@ Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebo
 28 dp, radio 8, fondo chip, texto de 13 dp, ícono de 16 dp. Error: fondo error-container con texto Pendientes. Grabando: error-container con rojo de grabación y punto.
 
 ### Fila de Reunión
-Alto mínimo 72 dp, título, metadatos en tinta secundaria, chip a la derecha, divisor inferior. Procesando agrega una barra de 4 dp. Cuentas en una tira partida en los colores de cada parte: el tramo crece con la cantidad y lleva su número. Grabando o en pausa, la fila entera toma color.
+Abre con una hoja de calendario de 72 dp (radio 12): banda de 20 dp con el mes y el día en 38 sp. La banda es `mesActual` (#1A6F8C claro, #6CC3E0 oscuro) en las Reuniones del mes actual, tinta en las demás y rojo de grabación al grabar. La hoja lleva 12 dp a la izquierda, arriba, abajo y hasta el texto; el borde derecho de la fila es de 20 dp. Hoja y texto van centrados en el alto. Tres líneas: título (un renglón, cortado con «…»); ícono de origen, hora y duración, con los imanes a la derecha; y una línea de 24 dp con el estado o las cuentas. Procesando, la barra de 4 dp va al lado del chip. Divisor inferior. Cuentas en una tira partida en los colores de cada parte: el tramo crece con la cantidad y lleva su número. Grabando o en pausa, la fila entera toma color.
 
 ### Resumen
 Cuatro franjas de color pegadas, en el orden Temas, Decisiones, Tareas, Pendientes. Cada una: trazo de 34×10 dp, título en Title Large con la tinta de la parte, cuenta a la derecha y su lista, sin divisores. Tareas: imán del responsable de 26–30 dp, texto, "quién · fecha" en tinta secundaria.

@@ -5,58 +5,70 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import app.reuniones.ui.PuntoGrabando
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reuniones.R
 import app.reuniones.reuniones.CuentasDelResumen
+import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FilaDeLista
-import app.reuniones.reuniones.fechaCortaSiNoEsHoy
 import app.reuniones.reuniones.HablanteDeFila
+import app.reuniones.reuniones.Reunion
+import app.reuniones.reuniones.hojaDeCalendario
 import app.reuniones.ui.ChipEstado
+import app.reuniones.ui.PuntoGrabando
 import app.reuniones.ui.detalleError
 import app.reuniones.ui.esDeClave
-import app.reuniones.ui.formatoDolares
+import app.reuniones.ui.formatoDia
 import app.reuniones.ui.formatoDuracion
 import app.reuniones.ui.formatoHora
 import app.reuniones.ui.procesando
 import app.reuniones.ui.sePuedeReintentar
 import app.reuniones.ui.theme.Pizarra
+import app.reuniones.ui.theme.estiloDiaDeCalendario
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
+/**
+ * Una fila de la Lista: la hoja de calendario y, a su lado, tres líneas (título, datos y estado o cuentas).
+ * La hoja y el texto van centrados en el alto, así el aire de arriba y el de abajo son siempre iguales.
+ */
 @Composable
 internal fun FilaReunion(
     fila: FilaDeLista,
@@ -67,118 +79,185 @@ internal fun FilaReunion(
 ) {
     val colores = Pizarra.colores
     val reunion = fila.reunion
+    val fondo = when (reunion.estado) {
+        EstadoReunion.GRABANDO -> colores.fondoPendientes
+        EstadoReunion.PAUSADA -> colores.fondoTemas
+        else -> colores.fondo
+    }
+    Row(
+        Modifier.fillMaxWidth().background(fondo).clickable(onClick = onClick)
+            .padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Hoja(reunion)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                reunion.titulo ?: stringResource(R.string.reunion_sin_titulo),
+                style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Datos(reunion, fila.hablantes, fondo)
+            TerceraLinea(fila, tiempoGrabado)
+        }
+        if (reunion.estado == EstadoReunion.CON_ERROR) AccionDelError(reunion, onReintentar, onAjustes)
+    }
+}
+
+/** Hoja de calendario de 72 dp: el mes en la banda y el día en grande. La banda tiene color propio en el mes actual y es roja grabando. */
+@Composable
+private fun Hoja(reunion: Reunion) {
+    val colores = Pizarra.colores
+    val assets = LocalContext.current.assets
+    val estiloDia = remember(assets) { estiloDiaDeCalendario(assets) }
+    val hoja = hojaDeCalendario(reunion.inicio, Instant.now(), ZoneId.systemDefault())
+    val leida = formatoDia(reunion.inicio)
     val grabando = reunion.estado == EstadoReunion.GRABANDO
-    val pausada = reunion.estado == EstadoReunion.PAUSADA
-    // De hoy: la hora. De otro día: la fecha corta.
-    val hora = remember(reunion.inicio) {
-        fechaCortaSiNoEsHoy(reunion.inicio, Instant.now(), ZoneId.systemDefault()) ?: formatoHora(reunion.inicio)
+    val enCurso = grabando || reunion.estado == EstadoReunion.PAUSADA
+    val banda = when {
+        grabando -> colores.grabando
+        hoja.esDelMesActual -> colores.mesActual
+        else -> colores.tinta
     }
-    val fondo = when {
-        grabando -> colores.fondoPendientes
-        pausada -> colores.fondoTemas
-        else -> Color.Transparent
-    }
-    Column(Modifier.fillMaxWidth().background(fondo).clickable(onClick = onClick)) {
+    // El cuadrado no crece con el tamaño de letra del teléfono: su texto tampoco. La fecha se lee entera con TalkBack.
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 72.dp)
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (reunion.estado == EstadoReunion.CON_ERROR) 0.dp else 12.dp),
+            Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)).background(if (enCurso) colores.fondo else colores.chip)
+                .clearAndSetSemantics { contentDescription = leida },
         ) {
-            // Arriba, en una línea: el título toma lo que queda y los datos de tiempo van a la derecha.
-            Row {
+            Box(
+                Modifier.fillMaxWidth().height(20.dp).background(banda),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    reunion.titulo ?: stringResource(R.string.reunion_sin_titulo),
-                    style = MaterialTheme.typography.titleMedium,
+                    hoja.mes,
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 14.sp),
+                    color = if (grabando) colores.sobreGrabando else colores.fondo,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).alignByBaseline(),
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    when {
-                        grabando -> stringResource(R.string.lista_meta_grabando, hora)
-                        pausada -> stringResource(R.string.lista_meta_pausada, hora)
-                        reunion.cargada -> stringResource(R.string.lista_meta_cargada, hora, formatoDuracion(reunion.duracion))
-                        else -> stringResource(R.string.lista_meta_grabada, hora, formatoDuracion(reunion.duracion))
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colores.tinta2,
-                    maxLines = 1,
-                    modifier = Modifier.alignByBaseline(),
                 )
             }
-            // El chip de estado ocupa la línea de las cuentas: mientras se graba o se procesa todavía no hay Resumen.
-            // Con error no hay chip: la línea roja del error, con su ícono, ya lo dice.
-            if (grabando) {
-                ChipGrabando(tiempoGrabado, Modifier.padding(top = 6.dp))
-            } else if (reunion.estado != EstadoReunion.CON_ERROR) {
-                ChipEstado(reunion.estado, Modifier.padding(top = 6.dp))
-            }
-            fila.cuentas?.let { Cuentas(it) }
-            if (fila.sinVoz) {
-                Text(stringResource(R.string.lista_sin_voz), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
-            }
-            if (fila.hablantes.isNotEmpty()) Hablantes(fila.hablantes, fila.costoDolares)
-        }
-        if (reunion.estado == EstadoReunion.CON_ERROR) {
-            val error = reunion.error
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (error != null) {
-                    Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = colores.pendientes, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        detalleError(error),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colores.pendientes,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-                // Una sola acción: la que arregla el error.
-                if (error?.esDeClave() == true) {
-                    TextButton(onClick = onAjustes, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.ir_a_ajustes), color = colores.tareas)
-                    }
-                } else if (error?.sePuedeReintentar() != false) {
-                    TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, tint = colores.tareas)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.reintentar), color = colores.tareas)
-                    }
-                }
-            }
-        }
-        if (reunion.estado.procesando()) {
-            val quieta = reunion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO
-            val modificador = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp).height(4.dp)
-            if (quieta) {
-                // Esperando internet no avanza: la barra no se mueve.
-                LinearProgressIndicator(progress = { 0.3f }, modifier = modificador, color = colores.tinta2, trackColor = colores.divisor, strokeCap = StrokeCap.Round)
-            } else {
-                LinearProgressIndicator(modifier = modificador, color = colores.tinta, trackColor = colores.divisor, strokeCap = StrokeCap.Round)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(hoja.dia, style = estiloDia, color = colores.tinta, maxLines = 1)
             }
         }
     }
 }
 
+/** Segunda línea: de dónde salió el audio, hora y duración; a la derecha, los imanes de los Hablantes. */
 @Composable
-private fun ChipGrabando(tiempo: Duration, modifier: Modifier = Modifier) {
+private fun Datos(reunion: Reunion, hablantes: List<HablanteDeFila>, fondo: Color) {
     val colores = Pizarra.colores
-    Row(
-        modifier.height(28.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        PuntoGrabando(12.dp)
-        Text(formatoDuracion(tiempo), style = MaterialTheme.typography.labelMedium, color = colores.grabando)
+    val hora = formatoHora(reunion.inicio)
+    val enCurso = reunion.estado == EstadoReunion.GRABANDO || reunion.estado == EstadoReunion.PAUSADA
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!enCurso) {
+            Icon(
+                painterResource(if (reunion.cargada) R.drawable.ic_upload_file else R.drawable.ic_mic),
+                contentDescription = stringResource(if (reunion.cargada) R.string.lista_cargada else R.string.lista_grabada),
+                tint = colores.tinta2,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            when (reunion.estado) {
+                EstadoReunion.GRABANDO -> stringResource(R.string.lista_meta_grabando, hora)
+                EstadoReunion.PAUSADA -> stringResource(R.string.lista_meta_pausada, hora)
+                else -> stringResource(R.string.lista_meta, hora, formatoDuracion(reunion.duracion))
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = colores.tinta2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (hablantes.isNotEmpty()) Imanes(hablantes, fondo)
+    }
+}
+
+/** Tercera línea, de 24 dp: el estado mientras no hay Resumen; después, sus cuentas. */
+@Composable
+private fun TerceraLinea(fila: FilaDeLista, tiempoGrabado: Duration) {
+    val colores = Pizarra.colores
+    val estado = fila.reunion.estado
+    val error = fila.reunion.error
+    val cuentas = fila.cuentas
+    val modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 24.dp)
+    when {
+        estado == EstadoReunion.GRABANDO -> Row(
+            modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PuntoGrabando(12.dp)
+            Text(formatoDuracion(tiempoGrabado), style = MaterialTheme.typography.labelMedium, color = colores.grabando)
+        }
+        estado == EstadoReunion.CON_ERROR -> if (error != null) DetalleDelError(error, modifier)
+        estado == EstadoReunion.SIN_TRANSCRIBIR || estado.procesando() -> Row(
+            modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ChipEstado(estado, Modifier.height(24.dp))
+            if (estado.procesando()) Avance(quieto = estado == EstadoReunion.ESPERANDO_PROCESAMIENTO, Modifier.weight(1f))
+        }
+        cuentas != null -> Cuentas(cuentas, modifier)
+        fila.sinVoz -> Text(
+            stringResource(R.string.lista_sin_voz),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colores.tinta2,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun DetalleDelError(error: ErrorProcesamiento, modifier: Modifier) {
+    val colores = Pizarra.colores
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = colores.pendientes, modifier = Modifier.size(16.dp))
+        Text(
+            detalleError(error),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colores.pendientes,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Una sola acción: la que arregla el error. El ícono, no su área táctil, queda alineado con el borde de 20 dp. */
+@Composable
+private fun AccionDelError(reunion: Reunion, onReintentar: () -> Unit, onAjustes: () -> Unit) {
+    val colores = Pizarra.colores
+    val error = reunion.error
+    val modifier = Modifier.offset(x = 12.dp).size(48.dp)
+    if (error?.esDeClave() == true) {
+        IconButton(onClick = onAjustes, modifier = modifier) {
+            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.ir_a_ajustes), tint = colores.tareas)
+        }
+    } else if (error?.sePuedeReintentar() != false) {
+        IconButton(onClick = onReintentar, modifier = modifier) {
+            Icon(painterResource(R.drawable.ic_refresh), contentDescription = stringResource(R.string.reintentar), tint = colores.tareas)
+        }
+    }
+}
+
+/** Barra de 4 dp al lado del chip. Esperando internet no avanza: queda [quieto]. */
+@Composable
+private fun Avance(quieto: Boolean, modifier: Modifier) {
+    val colores = Pizarra.colores
+    if (quieto) {
+        LinearProgressIndicator(progress = { 0.3f }, modifier = modifier.height(4.dp), color = colores.tinta2, trackColor = colores.divisor, strokeCap = StrokeCap.Round)
+    } else {
+        LinearProgressIndicator(modifier = modifier.height(4.dp), color = colores.tinta, trackColor = colores.divisor, strokeCap = StrokeCap.Round)
     }
 }
 
 /** Una tira partida en los colores del Resumen: cada tramo crece con la cantidad de ítems de su parte y lleva su número. */
 @Composable
-private fun Cuentas(cuentas: CuentasDelResumen) {
+private fun Cuentas(cuentas: CuentasDelResumen, modifier: Modifier) {
     val colores = Pizarra.colores
     val partes = listOf(
         ParteContada(cuentas.temas, colores.temas, colores.fondoTemas, R.plurals.cuenta_temas),
@@ -189,56 +268,33 @@ private fun Cuentas(cuentas: CuentasDelResumen) {
     if (partes.isEmpty()) return
     // Un piso igual para todas: con 1 ítem contra 20, el número todavía entra.
     val piso = partes.sumOf { it.cantidad } * 0.15f
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).clip(RoundedCornerShape(8.dp))) {
+    Row(modifier.clip(RoundedCornerShape(8.dp))) {
         partes.forEach { parte ->
             val leida = pluralStringResource(parte.plural, parte.cantidad, parte.cantidad)
-            Text(
-                parte.cantidad.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = parte.tinta,
-                maxLines = 1,
-                modifier = Modifier.weight(parte.cantidad + piso).background(parte.fondo)
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            Box(
+                Modifier.weight(parte.cantidad + piso).heightIn(min = 24.dp).background(parte.fondo).padding(horizontal = 10.dp)
                     .clearAndSetSemantics { contentDescription = leida },
-            )
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(parte.cantidad.toString(), style = MaterialTheme.typography.labelSmall, color = parte.tinta, maxLines = 1)
+            }
         }
     }
 }
 
 private class ParteContada(val cantidad: Int, val tinta: Color, val fondo: Color, val plural: Int)
 
-/** Imanes superpuestos de los Hablantes, cuántos son y, a la derecha de la misma línea, el Costo. */
+/** Imanes superpuestos de los Hablantes, hasta 4. TalkBack lee cuántos son. */
 @Composable
-private fun Hablantes(hablantes: List<HablanteDeFila>, costoDolares: Double?) {
-    val colores = Pizarra.colores
-    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Cada imán de 20 dp se mete 4 dp bajo el anterior; el borde del color del fondo los separa.
-        Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
-            hablantes.take(4).forEach { hablante ->
-                ImanDeNumero(
-                    hablante.numero,
-                    hablante.nombre.firstOrNull()?.uppercase().orEmpty(),
-                    tamano = 20.dp,
-                    borde = colores.fondo,
-                )
-            }
-        }
-        Text(
-            pluralStringResource(R.plurals.cuenta_hablantes, hablantes.size, hablantes.size),
-            style = MaterialTheme.typography.labelSmall,
-            color = colores.tinta2,
-            maxLines = 1,
-            modifier = Modifier.padding(start = 10.dp),
-        )
-        if (costoDolares != null) {
-            Spacer(Modifier.weight(1f))
-            Text(
-                formatoDolares(costoDolares),
-                style = MaterialTheme.typography.labelSmall,
-                color = colores.tinta2,
-                maxLines = 1,
-                modifier = Modifier.padding(start = 8.dp),
-            )
+private fun Imanes(hablantes: List<HablanteDeFila>, fondo: Color) {
+    val leida = pluralStringResource(R.plurals.cuenta_hablantes, hablantes.size, hablantes.size)
+    // Cada imán de 20 dp se mete 4 dp bajo el anterior; el borde del color del fondo los separa.
+    Row(
+        Modifier.padding(start = 8.dp).clearAndSetSemantics { contentDescription = leida },
+        horizontalArrangement = Arrangement.spacedBy((-4).dp),
+    ) {
+        hablantes.take(4).forEach { hablante ->
+            ImanDeNumero(hablante.numero, hablante.nombre.firstOrNull()?.uppercase().orEmpty(), tamano = 20.dp, borde = fondo)
         }
     }
 }
