@@ -1,59 +1,29 @@
 package app.reuniones.ui.ajustes
 
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.ApplicationInfo
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import app.reuniones.reuniones.EstadisticasGlobales
-import app.reuniones.reuniones.Precios
-import app.reuniones.reuniones.Tema
-import app.reuniones.ui.reunion.CostosPorServicio
-import androidx.compose.ui.res.pluralStringResource
-import app.reuniones.ui.Trazo
-
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import app.reuniones.claves.ProbadorDeClaves
-import android.content.Context
-import app.reuniones.reuniones.ConsultaDeSaldo
-import app.reuniones.reuniones.EstadoDeSaldo
-import androidx.compose.runtime.LaunchedEffect
-import app.reuniones.claves.PruebaDeClave
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,35 +32,72 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.claves.Ajustes
+import app.reuniones.claves.ProbadorDeClaves
 import app.reuniones.claves.Proveedor
+import app.reuniones.reuniones.AvisoDeSaldo
+import app.reuniones.reuniones.Configuracion
+import app.reuniones.reuniones.ConsultaDeSaldo
+import app.reuniones.reuniones.EstadisticasGlobales
+import app.reuniones.reuniones.EstadoDeClave
+import app.reuniones.reuniones.EstadoDeSaldo
+import app.reuniones.reuniones.EstadoDelModelo
+import app.reuniones.reuniones.PasoDeAjustes
+import app.reuniones.reuniones.Precios
+import app.reuniones.reuniones.Reuniones
+import app.reuniones.reuniones.Tema
+import app.reuniones.reuniones.TituloDeAjustes
+import app.reuniones.ui.Trazo
+import app.reuniones.ui.formatoDolares
+import app.reuniones.ui.reunion.CostosPorServicio
 import app.reuniones.ui.theme.Pizarra
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Ajustes como lista de pasos: arriba, cuánto falta para que la app transcriba y resuma; el paso que sigue, abierto.
+ * Los pasos hechos se achican a una fila. Tema, Costo y versión van abajo, en «Otros ajustes».
+ * Acá vive lo que habla con el teléfono y los servicios (portapapeles, probar claves, Saldo); lo que se ve, en [ContenidoDeAjustes].
+ */
 @Composable
 fun AjustesScreen(
     ajustes: Ajustes,
+    configuracion: Configuracion,
+    /** Null hasta que se lee por primera vez. */
+    modelo: EstadoDelModelo?,
+    avisosDeSaldo: List<AvisoDeSaldo>,
     estadisticas: EstadisticasGlobales,
     tema: Tema,
     onTema: (Tema) -> Unit,
     onVolver: () -> Unit,
+    /** Cambió una clave, o lo que se sabe de ella: hay que volver a leer la configuración. */
     onCambio: () -> Unit,
-    /** Anthropic rechazó el último Resumen por falta de crédito. */
-    anthropicSinSaldo: Boolean = false,
     probador: ProbadorDeClaves = remember { ProbadorDeClaves() },
     contexto: Context = LocalContext.current,
     consultaDeSaldo: ConsultaDeSaldo = (contexto.applicationContext as app.reuniones.ReunionesApp).consultaDeSaldo,
-    reuniones: app.reuniones.reuniones.Reuniones = (contexto.applicationContext as app.reuniones.ReunionesApp).reuniones,
+    reuniones: Reuniones = (contexto.applicationContext as app.reuniones.ReunionesApp).reuniones,
 ) {
-    // El Saldo se pide al abrir Ajustes y cada vez que cambia una clave. Sin clave de ElevenLabs no hay bloque.
+    val scope = rememberCoroutineScope()
+    // El Saldo se pide al abrir Ajustes y cada vez que cambia la clave. Sin clave de ElevenLabs no hay bloque.
     var cambios by remember { mutableStateOf(0) }
     var saldo by remember { mutableStateOf<EstadoDeSaldo?>(null) }
     LaunchedEffect(cambios) {
@@ -99,14 +106,89 @@ fun AjustesScreen(
             consultaDeSaldo.consultar()
         }
     }
-    // Otra clave de ElevenLabs es otra cuenta: la lectura guardada ya no sirve.
-    val alCambiarElevenLabs = { consultaDeSaldo.descartar(); cambios++; onCambio() }
+    val avisos = remember { mutableStateMapOf<Proveedor, AvisoDeClave>() }
+
+    suspend fun probar(proveedor: Proveedor) {
+        val clave = ajustes.clave(proveedor) ?: return
+        val resultado = probador.probar(proveedor, clave)
+        // Si mientras tanto se pegó otra clave, este resultado ya no dice nada.
+        if (ajustes.clave(proveedor) != clave) return
+        ajustes.anotar(proveedor, clave, resultado)
+        avisos[proveedor] = AvisoDeClave.Prueba(resultado)
+        onCambio()
+    }
+
+    fun pegar(proveedor: Proveedor) {
+        val portapapeles = contexto.getSystemService(ClipboardManager::class.java)
+        val pegado = portapapeles?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        if (pegado.isNullOrBlank()) {
+            avisos[proveedor] = AvisoDeClave.PortapapelesVacio
+        } else if (ajustes.guardar(proveedor, pegado)) {
+            avisos[proveedor] = AvisoDeClave.Probando
+            // Otra clave de ElevenLabs es otra cuenta: la lectura guardada ya no sirve.
+            if (proveedor == Proveedor.ELEVENLABS) {
+                consultaDeSaldo.descartar()
+                cambios++
+            }
+            onCambio()
+            // Recién guardada: se prueba sola, así se sabe enseguida si sirve.
+            scope.launch { probar(proveedor) }
+        } else {
+            avisos[proveedor] = AvisoDeClave.NoSeGuardo
+        }
+    }
+
+    // Al abrir, se prueban las claves guardadas: pudieron vencer desde la última vez. No gasta Saldo.
+    LaunchedEffect(Unit) { Proveedor.entries.forEach { launch { probar(it) } } }
+
+    ContenidoDeAjustes(
+        // Mientras se prueba una clave recién pegada, su paso sigue abierto: todavía no se sabe si sirve.
+        configuracion = configuracion.copy(
+            elevenLabs = if (avisos[Proveedor.ELEVENLABS] == AvisoDeClave.Probando) EstadoDeClave.FALTA else configuracion.elevenLabs,
+            anthropic = if (avisos[Proveedor.ANTHROPIC] == AvisoDeClave.Probando) EstadoDeClave.FALTA else configuracion.anthropic,
+        ),
+        modelo = modelo,
+        vista = ajustes::vista,
+        avisos = avisos,
+        saldo = saldo,
+        avisosDeSaldo = avisosDeSaldo,
+        estadisticas = estadisticas,
+        tema = tema,
+        onTema = onTema,
+        onVolver = onVolver,
+        onPegar = ::pegar,
+        onAbrir = contexto::abrirUrl,
+        onBajarModelo = reuniones::descargarModelo,
+        reunionesQueUsanElModelo = { reuniones.reunionesQueUsanElModelo().size },
+        onBorrarModelo = { reuniones.borrarModelo() },
+    )
+}
+
+/** Lo que se ve de Ajustes. No guarda claves ni habla con nadie. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ContenidoDeAjustes(
+    configuracion: Configuracion,
+    modelo: EstadoDelModelo?,
+    /** La clave oculta de cada servicio, o null si no hay. */
+    vista: (Proveedor) -> String?,
+    avisos: Map<Proveedor, AvisoDeClave>,
+    saldo: EstadoDeSaldo?,
+    avisosDeSaldo: List<AvisoDeSaldo>,
+    estadisticas: EstadisticasGlobales,
+    tema: Tema,
+    onTema: (Tema) -> Unit,
+    onVolver: () -> Unit,
+    onPegar: (Proveedor) -> Unit,
+    onAbrir: (String) -> Unit,
+    onBajarModelo: () -> Unit,
+    reunionesQueUsanElModelo: suspend () -> Int,
+    onBorrarModelo: suspend () -> Unit,
+) {
     val colores = Pizarra.colores
-    val snackbar = remember { SnackbarHostState() }
     BackHandler(onBack = onVolver)
     Scaffold(
         containerColor = colores.fondo,
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.ajustes), style = MaterialTheme.typography.titleLarge) },
@@ -119,57 +201,92 @@ fun AjustesScreen(
             )
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-        ) {
-            Seccion(stringResource(R.string.ajustes_apariencia))
-            SelectorDeTema(tema, onTema)
-            Spacer(Modifier.height(32.dp))
-            Seccion(stringResource(R.string.ajustes_claves))
+        // Sin saber si está el Modelo no se sabe qué falta: se espera un instante en vez de mostrar un título equivocado.
+        if (modelo == null) return@Scaffold
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            Encabezado(configuracion)
+            Pasos(
+                configuracion, modelo, vista, avisos, saldo, avisosDeSaldo,
+                onPegar, onAbrir, onBajarModelo, reunionesQueUsanElModelo, onBorrarModelo,
+            )
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                if (configuracion.faltan.size < 2) {
+                    Spacer(Modifier.height(16.dp))
+                    Ayuda(stringResource(R.string.claves_cifradas))
+                }
+                Spacer(Modifier.height(32.dp))
+                Seccion(stringResource(R.string.ajustes_otros))
+                Text(
+                    stringResource(R.string.ajustes_tema),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colores.tinta,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                SelectorDeTema(tema, onTema)
+                Spacer(Modifier.height(16.dp))
+            }
+            HorizontalDivider(color = colores.divisor)
+            CostoDeTodas(estadisticas)
+            HorizontalDivider(color = colores.divisor)
             Text(
-                stringResource(R.string.ajustes_claves_texto),
-                style = MaterialTheme.typography.bodyLarge,
+                stringResource(R.string.ajustes_version_de, versionDeLaApp()),
+                style = MaterialTheme.typography.bodyMedium,
                 color = colores.tinta2,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 40.dp),
             )
-            Spacer(Modifier.height(16.dp))
-            CampoClave(
-                titulo = stringResource(R.string.clave_elevenlabs),
-                proveedor = Proveedor.ELEVENLABS,
-                ajustes = ajustes,
-                probador = probador,
-                snackbar = snackbar,
-                onCambio = alCambiarElevenLabs,
-                debajo = {
-                    saldo?.let {
-                        BloqueSaldo(it, onAbrirClaves = { contexto.abrirUrl(CLAVES_ELEVENLABS) })
-                    }
-                },
-            )
-            Spacer(Modifier.height(20.dp))
-            CampoClave(
-                titulo = stringResource(R.string.clave_anthropic),
-                proveedor = Proveedor.ANTHROPIC,
-                ajustes = ajustes,
-                probador = probador,
-                snackbar = snackbar,
-                onCambio = onCambio,
-                sinSaldo = anthropicSinSaldo,
-                debajo = {
-                    if (ajustes.clave(Proveedor.ANTHROPIC) != null) BloqueSaldoAnthropic()
-                },
-            )
-            Spacer(Modifier.height(32.dp))
-            Seccion(stringResource(R.string.ajustes_modelo))
-            BloqueModelo(reuniones)
-            Spacer(Modifier.height(32.dp))
-            SeccionEstadisticasGlobales(estadisticas)
-            Spacer(Modifier.height(32.dp))
-            Seccion(stringResource(R.string.ajustes_acerca))
-            Text(stringResource(R.string.ajustes_version), style = MaterialTheme.typography.titleMedium, color = colores.tinta)
-            Text(versionDeLaApp(), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
-            Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+/** Cuánto falta, en grande, y qué puede hacer la app mientras tanto. */
+@Composable
+private fun Encabezado(configuracion: Configuracion) {
+    val (titulo, texto) = when (configuracion.titulo) {
+        TituloDeAjustes.LISTA -> R.string.ajustes_lista to R.string.ajustes_lista_texto
+        TituloDeAjustes.FALTAN_DOS -> R.string.ajustes_faltan_dos to R.string.ajustes_faltan_dos_texto
+        TituloDeAjustes.FALTA_UNO -> R.string.ajustes_falta_uno to
+            if (configuracion.transcribe) R.string.ajustes_falta_resumir_texto else R.string.ajustes_falta_transcribir_texto
+        TituloDeAjustes.ARREGLAR_UNA_CLAVE -> R.string.ajustes_arreglar_clave to when {
+            configuracion.transcribe -> R.string.ajustes_no_resume_texto
+            configuracion.resume -> R.string.ajustes_no_transcribe_texto
+            else -> R.string.ajustes_no_hace_nada_texto
+        }
+    }
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)) {
+        Text(
+            stringResource(titulo),
+            style = MaterialTheme.typography.headlineLarge,
+            color = Pizarra.colores.tinta,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(texto), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta2)
+    }
+}
+
+/** El Costo de todas las Reuniones: una fila con el total que se abre con el detalle por servicio. */
+@Composable
+private fun CostoDeTodas(estadisticas: EstadisticasGlobales) {
+    var abierto by rememberSaveable { mutableStateOf(false) }
+    FilaPlegable(
+        abierta = abierto,
+        titulo = stringResource(R.string.ajustes_costo),
+        onClick = { abierto = !abierto },
+        detalle = {
+            Ayuda(
+                estadisticas.totalDolares?.let { stringResource(R.string.ajustes_costo_total, formatoDolares(it)) }
+                    ?: stringResource(R.string.ajustes_costo_vacio),
+            )
+        },
+    )
+    if (!abierto) return
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+        CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
+        if (estadisticas.reunionesSinDatos > 0) {
+            Ayuda(pluralStringResource(R.plurals.ajustes_estadisticas_sin_datos, estadisticas.reunionesSinDatos, estadisticas.reunionesSinDatos))
+            Spacer(Modifier.height(8.dp))
+        }
+        Ayuda(stringResource(R.string.estadisticas_nota, Precios.REVISADOS))
     }
 }
 
@@ -181,36 +298,6 @@ private fun versionDeLaApp(): String {
         val debug = contexto.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         info.versionName.orEmpty() + if (debug) " (debug)" else ""
     }
-}
-
-/**
- * Lo que se gastó en ElevenLabs y en Claude sumando todas las Reuniones, con las mismas filas
- * que las estadísticas de una Reunión. Las Reuniones sin datos de Costo no suman: una nota lo dice.
- */
-@Composable
-private fun SeccionEstadisticasGlobales(estadisticas: EstadisticasGlobales) {
-    val colores = Pizarra.colores
-    Seccion(stringResource(R.string.estadisticas_titulo))
-    Text(
-        stringResource(R.string.ajustes_estadisticas_texto),
-        style = MaterialTheme.typography.bodyLarge,
-        color = colores.tinta2,
-    )
-    Spacer(Modifier.height(4.dp))
-    CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
-    if (estadisticas.reunionesSinDatos > 0) {
-        Text(
-            pluralStringResource(R.plurals.ajustes_estadisticas_sin_datos, estadisticas.reunionesSinDatos, estadisticas.reunionesSinDatos),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colores.tinta2,
-        )
-        Spacer(Modifier.height(8.dp))
-    }
-    Text(
-        stringResource(R.string.estadisticas_nota, Precios.REVISADOS),
-        style = MaterialTheme.typography.bodyMedium,
-        color = colores.tinta2,
-    )
 }
 
 /** Título de sección con su trazo, como en el diseño. */
@@ -260,142 +347,5 @@ private fun SelectorDeTema(tema: Tema, onTema: (Tema) -> Unit) {
                 Text(stringResource(nombre), style = MaterialTheme.typography.labelMedium, color = contenido)
             }
         }
-    }
-}
-
-/** Lo que se muestra debajo del campo de una clave. */
-private sealed interface Aviso {
-    data object NoSeGuardo : Aviso
-    data object PortapapelesVacio : Aviso
-    data object Probando : Aviso
-    data class Prueba(val resultado: PruebaDeClave) : Aviso
-}
-
-@Composable
-private fun CampoClave(
-    titulo: String,
-    proveedor: Proveedor,
-    ajustes: Ajustes,
-    probador: ProbadorDeClaves,
-    snackbar: SnackbarHostState,
-    onCambio: () -> Unit,
-    sinSaldo: Boolean = false,
-    debajo: @Composable () -> Unit = {},
-) {
-    val colores = Pizarra.colores
-    val scope = rememberCoroutineScope()
-    val contexto = LocalContext.current
-    var guardada by remember { mutableStateOf(ajustes.vista(proveedor)) }
-    var aviso by remember { mutableStateOf<Aviso?>(null) }
-    val textoGuardada = stringResource(R.string.clave_guardada_aviso)
-
-    fun probar() {
-        val clave = ajustes.clave(proveedor) ?: return
-        aviso = Aviso.Probando
-        scope.launch { aviso = Aviso.Prueba(probador.probar(proveedor, clave)) }
-    }
-
-    fun pegar() {
-        val portapapeles = contexto.getSystemService(ClipboardManager::class.java)
-        val pegado = portapapeles?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-        if (pegado.isNullOrBlank()) {
-            aviso = Aviso.PortapapelesVacio
-        } else if (ajustes.guardar(proveedor, pegado)) {
-            guardada = ajustes.vista(proveedor)
-            onCambio()
-            scope.launch { snackbar.showSnackbar(textoGuardada) }
-            // Recién guardada: se prueba sola, así se sabe enseguida si sirve.
-            probar()
-        } else {
-            aviso = Aviso.NoSeGuardo
-        }
-    }
-
-    val conError = sinSaldo || guardada == null || aviso == Aviso.NoSeGuardo || aviso == Aviso.PortapapelesVacio ||
-        (aviso as? Aviso.Prueba)?.resultado == PruebaDeClave.NO_ES_VALIDA
-    Text(titulo, style = MaterialTheme.typography.titleMedium, color = colores.tinta)
-    Spacer(Modifier.height(8.dp))
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(colores.riel)
-            .border(
-                width = if (conError) 2.dp else 1.dp,
-                color = if (conError) colores.pendientes else colores.divisor,
-                shape = MaterialTheme.shapes.small,
-            )
-            .padding(start = 14.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(R.drawable.ic_key), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(
-            guardada ?: stringResource(R.string.clave_campo_vacio),
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (guardada != null) colores.tinta else colores.tinta2,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = { pegar() }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(
-                stringResource(if (guardada != null) R.string.clave_cambiar_boton else R.string.clave_pegar_boton),
-                style = MaterialTheme.typography.labelMedium,
-                color = colores.tinta,
-            )
-        }
-    }
-    when (val a = aviso) {
-        Aviso.Probando -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        ) {
-            CircularProgressIndicator(Modifier.size(18.dp), color = colores.tinta, strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.clave_probando), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
-        }
-        Aviso.NoSeGuardo -> Linea(ok = false, texto = stringResource(R.string.clave_no_se_guardo), color = colores.pendientes)
-        Aviso.PortapapelesVacio -> Linea(ok = false, texto = stringResource(R.string.clave_portapapeles_vacio), color = colores.pendientes)
-        is Aviso.Prueba -> {
-            val funciona = a.resultado == PruebaDeClave.FUNCIONA
-            Linea(
-                ok = funciona,
-                texto = stringResource(
-                    when (a.resultado) {
-                        PruebaDeClave.FUNCIONA -> R.string.clave_funciona
-                        PruebaDeClave.NO_ES_VALIDA -> R.string.clave_no_es_valida
-                        PruebaDeClave.SIN_CREDITOS -> R.string.clave_sin_creditos
-                        PruebaDeClave.SIN_PERMISO -> R.string.clave_sin_permiso
-                        PruebaDeClave.RECHAZADA -> R.string.clave_rechazada
-                        PruebaDeClave.SIN_CONEXION -> R.string.clave_sin_conexion
-                        PruebaDeClave.NO_RESPONDIO -> R.string.clave_no_respondio
-                    },
-                ),
-                color = if (funciona) colores.tinta else colores.pendientes,
-            )
-        }
-        null -> if (guardada != null) {
-            Linea(ok = true, texto = stringResource(R.string.clave_guardada_estado), color = colores.tinta2)
-        } else {
-            Linea(ok = false, texto = stringResource(if (proveedor == Proveedor.ELEVENLABS) R.string.clave_falta_transcripcion else R.string.clave_falta_resumen), color = colores.pendientes)
-        }
-    }
-    if (sinSaldo) Linea(ok = false, texto = stringResource(R.string.saldo_anthropic_sin_saldo), color = colores.pendientes)
-    debajo()
-}
-
-/** Una línea de estado con ícono: tilde si está bien, advertencia (en rojo) si pide atención. */
-@Composable
-private fun Linea(ok: Boolean, texto: String, color: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = 8.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Icon(
-            if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(texto, style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }

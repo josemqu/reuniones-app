@@ -1,5 +1,6 @@
 package app.reuniones.claves
 
+import app.reuniones.reuniones.EstadoDeClave
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -91,5 +92,37 @@ class AjustesTest {
         ajustes.guardar(Proveedor.ELEVENLABS, "nueva-clave-3333")
         assertEquals("••••3333", ajustes.vista(Proveedor.ELEVENLABS))
         assertEquals("••••2222", ajustes.vista(Proveedor.ANTHROPIC))
+    }
+
+    @Test
+    fun unaClaveInvalidaSeRecuerda() {
+        val invalidas = AlmacenDeClavesInvalidasEnMemoria()
+        Ajustes(claves, invalidas).apply {
+            guardar(Proveedor.ANTHROPIC, "clave-1111")
+            anotar(Proveedor.ANTHROPIC, "clave-1111", PruebaDeClave.NO_ES_VALIDA)
+        }
+        assertEquals(EstadoDeClave.INVALIDA, Ajustes(claves, invalidas).estado(Proveedor.ANTHROPIC))
+    }
+
+    @Test
+    fun sinConexionNoCambiaLoQueSeSabeDeLaClave() {
+        ajustes.guardar(Proveedor.ANTHROPIC, "clave-1111")
+        ajustes.anotar(Proveedor.ANTHROPIC, "clave-1111", PruebaDeClave.SIN_CONEXION)
+        assertEquals(EstadoDeClave.GUARDADA, ajustes.estado(Proveedor.ANTHROPIC))
+        ajustes.anotar(Proveedor.ANTHROPIC, "clave-1111", PruebaDeClave.NO_ES_VALIDA)
+        ajustes.anotar(Proveedor.ANTHROPIC, "clave-1111", PruebaDeClave.NO_RESPONDIO)
+        assertEquals(EstadoDeClave.INVALIDA, ajustes.estado(Proveedor.ANTHROPIC))
+        ajustes.anotar(Proveedor.ANTHROPIC, "clave-1111", PruebaDeClave.FUNCIONA)
+        assertEquals(EstadoDeClave.GUARDADA, ajustes.estado(Proveedor.ANTHROPIC))
+    }
+
+    @Test
+    fun unaClaveNuevaBorraElResultadoDeLaAnterior() {
+        ajustes.guardar(Proveedor.ANTHROPIC, "clave-1111")
+        ajustes.anotar(Proveedor.ANTHROPIC, "clave-1111", PruebaDeClave.NO_ES_VALIDA)
+        ajustes.guardar(Proveedor.ANTHROPIC, "clave-2222")
+        // El resultado de la vieja llega tarde: no es de la clave actual.
+        ajustes.anotar(Proveedor.ANTHROPIC, "clave-1111", PruebaDeClave.NO_ES_VALIDA)
+        assertEquals(EstadoDeClave.GUARDADA, ajustes.estado(Proveedor.ANTHROPIC))
     }
 }

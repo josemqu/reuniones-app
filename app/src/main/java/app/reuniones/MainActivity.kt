@@ -49,6 +49,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.reuniones.claves.Ajustes
+import app.reuniones.datos.AlmacenDeClavesInvalidasPreferencias
+import app.reuniones.reuniones.EstadoDelModelo
 import app.reuniones.grabacion.AudioDeUri
 import app.reuniones.grabacion.ServicioGrabacion
 import app.reuniones.reuniones.EstadoPermiso
@@ -85,7 +87,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private val reuniones: Reuniones by lazy { (application as ReunionesApp).reuniones }
-    private val ajustes by lazy { Ajustes((application as ReunionesApp).claves) }
+    private val ajustes by lazy { Ajustes((application as ReunionesApp).claves, AlmacenDeClavesInvalidasPreferencias(this)) }
     private val preferenciaDeTema by lazy { (application as ReunionesApp).tema }
     private val reproduccion: Reproduccion by viewModels()
 
@@ -220,8 +222,10 @@ private fun AppReuniones(
             mencionAlAbrirMs = NINGUNA
         }
     }
-    // La fila Claves de «Antes de grabar»: se vuelve a leer cada vez que se guarda una clave en Ajustes.
-    var clavesListas by remember { mutableStateOf(ajustes.faltantes().isEmpty()) }
+    // Lo que muestran Ajustes y «Antes de grabar». Las claves se vuelven a leer cada vez que algo cambia en Ajustes.
+    val modelo by remember { reuniones.estadoDelModelo() }.collectAsState(initial = null)
+    var cambiosDeClaves by remember { mutableStateOf(0) }
+    val configuracion = remember(cambiosDeClaves, modelo) { ajustes.configuracion(modeloListo = modelo is EstadoDelModelo.Listo) }
     // El tiempo del chip rojo de la Lista, mientras haya una Grabación en curso.
     var tiempoLista by remember { mutableStateOf(Duration.ZERO) }
     LaunchedEffect(enCurso?.id) {
@@ -307,7 +311,9 @@ private fun AppReuniones(
                 val estadisticasGlobales by remember { reuniones.estadisticasGlobales() }.collectAsState(initial = EstadisticasGlobales())
                 AjustesScreen(
                     ajustes = ajustes,
-                    anthropicSinSaldo = reuniones.anthropicSinSaldo(),
+                    configuracion = configuracion,
+                    modelo = modelo,
+                    avisosDeSaldo = avisosDeSaldo,
                     estadisticas = estadisticasGlobales,
                     tema = tema,
                     onTema = onTema,
@@ -315,13 +321,13 @@ private fun AppReuniones(
                         enAjustes = false
                         // Con una Grabación en curso, Volver lleva a Grabando: Ajustes no la deja sin camino.
                         if (enCurso != null) verGrabando = true
-                        // Una Reunión que falló por falta de clave solo ofrece «Ir a Ajustes»: al volver con las claves, sigue sola.
+                        // Una Reunión que falló por falta de clave solo ofrece «Ir a Ajustes»: al volver con esa clave, sigue sola.
                         val id = abierta
-                        if (id != NINGUNA && ajustes.faltantes().isEmpty()) {
-                            scope.launch { reuniones.reintentarSiFaltabaLaClave(id) }
+                        if (id != NINGUNA) {
+                            scope.launch { reuniones.reintentarSiFaltabaLaClave(id, configuracion) }
                         }
                     },
-                    onCambio = { clavesListas = ajustes.faltantes().isEmpty() },
+                    onCambio = { cambiosDeClaves++ },
                 )
             }
             Pantalla.Grabando -> {
@@ -410,7 +416,7 @@ private fun AppReuniones(
                     estado = permisos,
                     onMicrofono = { pedir(it, Manifest.permission.RECORD_AUDIO, pedirMicrofono::launch) },
                     onNotificaciones = { pedir(it, Manifest.permission.POST_NOTIFICATIONS, pedirNotificaciones::launch) },
-                    clavesListas = clavesListas,
+                    configuracion = configuracion,
                     onAjustes = { enAjustes = true },
                     onGrabar = grabar,
                     onVolver = if (filas.isNotEmpty()) ({ verPermisos = false }) else null,
