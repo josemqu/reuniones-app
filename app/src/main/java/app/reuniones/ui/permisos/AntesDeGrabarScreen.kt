@@ -41,11 +41,14 @@ import app.reuniones.reuniones.AccionDePermiso
 import app.reuniones.reuniones.AntesDeGrabar
 import app.reuniones.reuniones.EstadoPermiso
 import app.reuniones.ui.Trazo
+import app.reuniones.reuniones.Configuracion
+import app.reuniones.reuniones.PasoDeAjustes
+import app.reuniones.reuniones.TituloDeAjustes
 import app.reuniones.ui.theme.Pizarra
 
 /**
- * Primer uso: Micrófono, Notificaciones y Claves, cada una con su botón.
- * Se muestra hasta que los permisos estén dados; las claves pueden faltar.
+ * Primer uso: Micrófono, Notificaciones y «Transcribir y resumir», cada una con su botón.
+ * Se muestra hasta que los permisos estén dados; la configuración de Ajustes puede faltar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,7 +56,7 @@ fun AntesDeGrabarScreen(
     estado: AntesDeGrabar,
     onMicrofono: (AccionDePermiso) -> Unit,
     onNotificaciones: (AccionDePermiso) -> Unit,
-    clavesListas: Boolean,
+    configuracion: Configuracion,
     onAjustes: () -> Unit,
     onGrabar: () -> Unit,
     onVolver: (() -> Unit)?,
@@ -107,7 +110,7 @@ fun AntesDeGrabarScreen(
             FilaPermiso(
                 icono = R.drawable.ic_mic,
                 nombre = R.string.permiso_microfono,
-                para = if (microfonoBloqueado) R.string.permiso_microfono_bloqueado else R.string.permiso_microfono_para,
+                para = stringResource(if (microfonoBloqueado) R.string.permiso_microfono_bloqueado else R.string.permiso_microfono_para),
                 boton = if (microfonoBloqueado) R.string.abrir_ajustes_del_telefono else R.string.permitir,
                 concedido = estado.microfono == EstadoPermiso.CONCEDIDO,
                 principal = true,
@@ -117,11 +120,10 @@ fun AntesDeGrabarScreen(
             FilaPermiso(
                 icono = R.drawable.ic_notificaciones,
                 nombre = R.string.permiso_notificaciones,
-                para = if (estado.notificaciones == EstadoPermiso.BLOQUEADO) {
-                    R.string.permiso_notificaciones_bloqueado
-                } else {
-                    R.string.permiso_notificaciones_para
-                },
+                para = stringResource(
+                    if (estado.notificaciones == EstadoPermiso.BLOQUEADO) R.string.permiso_notificaciones_bloqueado
+                    else R.string.permiso_notificaciones_para,
+                ),
                 boton = if (estado.notificaciones == EstadoPermiso.BLOQUEADO) R.string.abrir_ajustes_del_telefono else R.string.permitir,
                 concedido = estado.notificaciones == EstadoPermiso.CONCEDIDO,
                 principal = false,
@@ -130,10 +132,10 @@ fun AntesDeGrabarScreen(
             HorizontalDivider(color = colores.divisor)
             FilaPermiso(
                 icono = R.drawable.ic_key,
-                nombre = R.string.permiso_claves,
-                para = R.string.permiso_claves_para,
+                nombre = R.string.permiso_configuracion,
+                para = textoDeConfiguracion(configuracion),
                 boton = R.string.ajustes,
-                concedido = clavesListas,
+                concedido = configuracion.lista,
                 principal = false,
                 onClick = onAjustes,
             )
@@ -141,11 +143,25 @@ fun AntesDeGrabarScreen(
     }
 }
 
+/** Qué falta en Ajustes para transcribir y resumir. Dice lo mismo que el título de Ajustes. */
+@Composable
+private fun textoDeConfiguracion(configuracion: Configuracion): String = when (configuracion.titulo) {
+    TituloDeAjustes.LISTA -> stringResource(R.string.configuracion_lista)
+    TituloDeAjustes.ARREGLAR_UNA_CLAVE -> stringResource(
+        R.string.configuracion_clave_invalida,
+        if (configuracion.conClaveInvalida(PasoDeAjustes.TRANSCRIPCION)) "ElevenLabs" else "Anthropic",
+    )
+    TituloDeAjustes.FALTAN_DOS -> stringResource(R.string.configuracion_faltan_dos)
+    TituloDeAjustes.FALTA_UNO -> stringResource(
+        if (configuracion.transcribe) R.string.configuracion_falta_resumir else R.string.configuracion_falta_transcribir,
+    )
+}
+
 @Composable
 private fun FilaPermiso(
     icono: Int,
     nombre: Int,
-    para: Int,
+    para: String,
     boton: Int,
     concedido: Boolean,
     principal: Boolean,
@@ -157,7 +173,7 @@ private fun FilaPermiso(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(nombre), style = MaterialTheme.typography.titleMedium, color = colores.tinta)
-            Text(stringResource(para), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+            Text(para, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
         }
         Spacer(Modifier.width(12.dp))
         if (concedido) {

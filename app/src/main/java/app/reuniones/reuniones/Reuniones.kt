@@ -726,12 +726,13 @@ class Reuniones(
     }
 
     /**
-     * Al volver de Ajustes: si la Reunión falló por falta de clave, la vuelve a procesar.
+     * Al volver de Ajustes: si la Reunión falló por falta de clave y esa clave ya está, la vuelve a procesar.
+     * Alcanza con la clave del paso que falló: una Reunión transcrita en el teléfono no espera la de ElevenLabs.
      * Sin clave solo se ofrece «Ir a Ajustes», así que el usuario no tiene botón para reintentar.
      */
-    suspend fun reintentarSiFaltabaLaClave(id: Long) {
-        val reunion = repositorio.buscar(id) ?: return
-        if (reunion.error?.tipo == TipoFallo.FALTA_CLAVE) reintentar(id)
+    suspend fun reintentarSiFaltabaLaClave(id: Long, configuracion: Configuracion) {
+        val error = repositorio.buscar(id)?.error ?: return
+        if (error.tipo == TipoFallo.FALTA_CLAVE && configuracion.hayClavePara(error.paso)) reintentar(id)
     }
 
     /**

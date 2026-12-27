@@ -120,9 +120,29 @@ class PasosTest {
         val reprogramadasAntes = cola.reprogramadas.size
 
         transcriptor.falla = null
-        reuniones.reintentarSiFaltabaLaClave(reunion.id)
+        reuniones.reintentarSiFaltabaLaClave(reunion.id, SOLO_ELEVENLABS)
 
         assertEquals(reprogramadasAntes + 1, cola.reprogramadas.size)
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reuniones.reunion(reunion.id).first()?.estado)
+    }
+
+    @Test
+    fun siFaltaLaClaveDelResumenAlcanzaConEsaClave() = runTest {
+        val reloj = RelojFalso(Instant.parse("2026-12-18T10:05:00Z"))
+        val resumidor = ResumidorFalso().apply { falla = TipoFallo.FALTA_CLAVE }
+        val reuniones = Reuniones(RepositorioEnMemoria(), GrabadorFalso(), reloj, TranscriptorFalso(), resumidor, ColaFalsa())
+        val reunion = reuniones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        reuniones.terminarYTranscribir()
+        reuniones.procesar(reunion.id)
+        assertEquals(PasoProcesamiento.RESUMIR, reuniones.reunion(reunion.id).first()?.error?.paso)
+
+        // Con la clave del otro servicio no sigue: el Resumen volvería a fallar.
+        reuniones.reintentarSiFaltabaLaClave(reunion.id, SOLO_ELEVENLABS)
+        assertEquals(EstadoReunion.CON_ERROR, reuniones.reunion(reunion.id).first()?.estado)
+
+        // Sin la clave de ElevenLabs, como quien transcribe en el teléfono.
+        reuniones.reintentarSiFaltabaLaClave(reunion.id, Configuracion(EstadoDeClave.FALTA, EstadoDeClave.GUARDADA, modeloListo = true))
         assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, reuniones.reunion(reunion.id).first()?.estado)
     }
 
@@ -137,8 +157,10 @@ class PasosTest {
         reuniones.terminarYTranscribir()
         reuniones.procesar(reunion.id)
 
-        reuniones.reintentarSiFaltabaLaClave(reunion.id)
+        reuniones.reintentarSiFaltabaLaClave(reunion.id, SOLO_ELEVENLABS)
 
         assertEquals(EstadoReunion.CON_ERROR, reuniones.reunion(reunion.id).first()?.estado)
     }
 }
+
+private val SOLO_ELEVENLABS = Configuracion(EstadoDeClave.GUARDADA, EstadoDeClave.FALTA, modeloListo = false)

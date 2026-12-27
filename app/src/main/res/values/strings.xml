@@ -11,20 +11,12 @@
     <string name="lista_vacia_texto">Tocá Grabar cuando empiece una reunión. Podés dejar el teléfono en la mesa con la pantalla apagada.</string>
     <string name="volver">Volver</string>
     <string name="guardar">Guardar</string>
-    <string name="ajustes_claves_texto">Las claves quedan cifradas en este teléfono. No se mandan a ningún otro lado.</string>
-    <string name="ajustes_claves">Claves</string>
-    <string name="ajustes_apariencia">Apariencia</string>
-    <string name="ajustes_modelo">Transcripción en el teléfono</string>
-    <string name="modelo_texto">La Transcripción en el teléfono usa un modelo que se baja una vez. No gasta Saldo de ElevenLabs.</string>
-    <string name="modelo_falta">El modelo no está en el teléfono. Pesa %1$s y se baja solo con wifi.</string>
     <string name="modelo_descarga_fallo">La última descarga falló: %1$s</string>
-    <string name="modelo_descargar">Descargar el modelo</string>
-    <string name="modelo_descargando">Descargando el modelo</string>
     <string name="modelo_esperando_wifi">Esperando wifi para seguir</string>
     <string name="modelo_avance">%1$d %%</string>
-    <string name="modelo_listo">Modelo listo · ocupa %1$s</string>
-    <string name="modelo_borrar">Borrar modelo</string>
-    <string name="modelo_borrar_titulo">¿Borrar el modelo?</string>
+    <string name="modelo_listo">Modelo listo. Ocupa %1$s.</string>
+    <string name="modelo_borrar">Borrar el Modelo</string>
+    <string name="modelo_borrar_titulo">¿Borrar el Modelo?</string>
     <string name="modelo_borrar_texto">Se libera el espacio. Para transcribir en el teléfono hay que bajarlo de nuevo.</string>
     <plurals name="modelo_borrar_reuniones">
         <item quantity="one">%1$d Reunión lo está esperando o usando: vuelve a Sin transcribir.</item>
@@ -33,36 +25,25 @@
     <string name="paso_descargando_modelo">Descargando el modelo</string>
     <string name="paso_descargando_modelo_texto">La Transcripción empieza sola al terminar</string>
     <string name="paso_descargando_modelo_wifi">Sigue sola cuando haya wifi</string>
-    <string name="ajustes_acerca">Acerca de</string>
     <string name="grupo_abierto">Abierto</string>
     <string name="grupo_plegado">Plegado</string>
     <plurals name="grupo_cantidad"><item quantity="one">%1$d Reunión</item><item quantity="other">%1$d Reuniones</item></plurals>
-    <string name="ajustes_estadisticas_texto">Lo que se gastó en cada servicio, sumando todas las Reuniones.</string>
     <plurals name="ajustes_estadisticas_sin_datos"><item quantity="one">%1$d Reunión no tiene datos de costo y no suma.</item><item quantity="other">%1$d Reuniones no tienen datos de costo y no suman.</item></plurals>
-    <string name="ajustes_version">Versión</string>
     <string name="tema_sistema">Sistema</string>
     <string name="tema_claro">Claro</string>
     <string name="tema_oscuro">Oscuro</string>
-    <string name="clave_campo_vacio">Pegá tu clave acá</string>
-    <string name="clave_pegar_boton">Pegar</string>
     <string name="clave_cambiar_boton">Cambiar</string>
     <string name="clave_portapapeles_vacio">No hay nada copiado. Copiá la clave y tocá Pegar.</string>
-    <string name="clave_falta_transcripcion">Falta la clave. Sin ella no se hace la Transcripción.</string>
-    <string name="clave_falta_resumen">Falta la clave. Sin ella no se hace el Resumen.</string>
-    <string name="clave_guardada_estado">Guardada</string>
-    <string name="clave_elevenlabs">ElevenLabs (Transcripción)</string>
-    <string name="clave_anthropic">Anthropic (Resumen)</string>
-    <string name="clave_guardada_aviso">Clave guardada</string>
+    <string name="clave_guardada_estado">Clave guardada</string>
     <string name="clave_no_se_guardo">No se pudo guardar la clave. Probá de nuevo.</string>
     <string name="clave_probando">Probando la clave…</string>
     <string name="saldo_rotulo">Saldo</string>
     <string name="saldo_rotulo_bajo">Saldo bajo</string>
-    <string name="saldo_anthropic_no_informa">Anthropic no le informa el Saldo a la app.</string>
-    <string name="saldo_anthropic_enlace">Ver Saldo en la consola de Anthropic</string>
+    <string name="saldo_anthropic_enlace">Ver Saldo en Anthropic</string>
     <string name="saldo_anthropic_sin_saldo">Sin Saldo. Anthropic rechazó el último Resumen.</string>
-    <string name="saldo_renueva">Se renueva el %1$s</string>
+    <string name="saldo_renueva">Se renueva el %1$s.</string>
     <string name="saldo_de_audio">de audio</string>
-    <string name="saldo_quedan">Quedan %1$s de %2$s créditos</string>
+    <string name="saldo_quedan">Quedan %1$s de %2$s créditos.</string>
     <string name="saldo_sin_permiso">La clave no puede leer el Saldo. Activá el permiso `user_read` en ElevenLabs y pegá la clave de nuevo.</string>
     <string name="saldo_abrir_claves">Abrir las claves en ElevenLabs</string>
     <string name="saldo_sin_conexion_dato">Sin conexión · dato de %1$s</string>
@@ -70,8 +51,6 @@
     <string name="saldo_no_disponible">No se pudo leer el Saldo.</string>
     <string name="clave_funciona">La clave funciona</string>
     <string name="clave_no_es_valida">La clave no es válida</string>
-    <string name="clave_sin_conexion">Sin conexión</string>
-    <string name="clave_no_respondio">El servicio no respondió</string>
     <string name="ir_a_ajustes">Ir a Ajustes</string>
     <string name="reunion_sin_titulo">Reunión sin título</string>
     <string name="lista_meta_grabando">%1$s · grabando</string>
@@ -103,8 +82,6 @@
     <string name="permiso_microfono_bloqueado">Está negado. Dale permiso en los ajustes del teléfono.</string>
     <string name="permiso_notificaciones_bloqueado">Están negadas. Dale permiso en los ajustes del teléfono.</string>
     <string name="abrir_ajustes_del_telefono">Abrir ajustes</string>
-    <string name="permiso_claves">Claves</string>
-    <string name="permiso_claves_para">ElevenLabs y Anthropic. Podés grabar sin ellas: la Reunión se procesa cuando las pegues.</string>
     <string name="permiso_dado">Permiso dado</string>
     <string name="permitir">Permitir</string>
 
@@ -283,4 +260,54 @@
     <plurals name="cuenta_tareas"><item quantity="one">%1$d Tarea</item><item quantity="other">%1$d Tareas</item></plurals>
     <plurals name="cuenta_pendientes"><item quantity="one">%1$d Pendiente</item><item quantity="other">%1$d Pendientes</item></plurals>
     <plurals name="cuenta_hablantes"><item quantity="one">%1$d Hablante</item><item quantity="other">%1$d Hablantes</item></plurals>
+    <!-- Ajustes: lista de pasos -->
+    <string name="ajustes_faltan_dos">Faltan 2 pasos</string>
+    <string name="ajustes_faltan_dos_texto">Después, la app transcribe y resume tus Reuniones.</string>
+    <string name="ajustes_falta_uno">Falta 1 paso de 2</string>
+    <string name="ajustes_falta_resumir_texto">La app ya transcribe. Falta que resuma.</string>
+    <string name="ajustes_falta_transcribir_texto">La app ya puede resumir. Falta que transcriba.</string>
+    <string name="ajustes_arreglar_clave">Hay que arreglar una clave</string>
+    <string name="ajustes_no_resume_texto">La Transcripción sigue funcionando. El Resumen no.</string>
+    <string name="ajustes_no_transcribe_texto">El Resumen sigue funcionando. La Transcripción no.</string>
+    <string name="ajustes_no_hace_nada_texto">La app todavía no puede transcribir ni resumir.</string>
+    <string name="ajustes_lista">La app está lista</string>
+    <string name="ajustes_lista_texto">Transcribe y resume tus Reuniones.</string>
+    <string name="ajustes_paso_transcribir">Elegí cómo transcribir</string>
+    <string name="ajustes_paso_transcribir_texto">En la nube o en el teléfono</string>
+    <string name="ajustes_paso_transcribir_hecho">Transcripción</string>
+    <string name="ajustes_paso_transcribir_revisar">Revisá la clave de ElevenLabs</string>
+    <string name="ajustes_paso_resumir">Pegá la clave de Anthropic</string>
+    <string name="ajustes_paso_resumir_texto">Para escribir el Resumen</string>
+    <string name="ajustes_paso_resumir_hecho">Resumen</string>
+    <string name="ajustes_paso_resumir_usa">Con Claude, de Anthropic</string>
+    <string name="ajustes_paso_resumir_revisar">Revisá la clave de Anthropic</string>
+    <string name="ajustes_paso_resumir_explicacion">Con esta clave, Claude escribe el Resumen de cada Reunión.</string>
+    <string name="ajustes_forma_nube">En la nube</string>
+    <string name="ajustes_forma_nube_saldo">En la nube, %1$s de Saldo</string>
+    <string name="ajustes_forma_nube_texto">Separa Hablantes. Gasta Saldo.</string>
+    <string name="ajustes_forma_telefono">En el teléfono</string>
+    <string name="ajustes_forma_telefono_texto">Gratis y sin internet. Sin Hablantes.</string>
+    <string name="ajustes_forma_alcanza_una">Alcanza con una. Podés sumar la otra después.</string>
+    <string name="clave_pegar_de">Pegar la clave de %1$s</string>
+    <string name="clave_pegar_de_nuevo">Pegar de nuevo</string>
+    <string name="clave_conseguir">Conseguir la clave</string>
+    <string name="clave_no_es_valida_texto">La clave no es válida. Copiala otra vez en %1$s y pegala acá.</string>
+    <string name="clave_no_se_probo">Clave guardada. No se pudo probar</string>
+    <string name="claves_cifradas">Las claves quedan cifradas en este teléfono.</string>
+    <string name="modelo_bajar">Bajar el Modelo (%1$s)</string>
+    <string name="modelo_bajar_texto">Se baja una sola vez, y solo con wifi.</string>
+    <string name="modelo_bajando">Bajando el Modelo</string>
+    <string name="modelo_bajando_texto">Podés salir de esta pantalla. Sigue solo.</string>
+    <string name="ajustes_otros">Otros ajustes</string>
+    <string name="ajustes_tema">Tema</string>
+    <string name="ajustes_costo">Costo de todas las Reuniones</string>
+    <string name="ajustes_costo_total">%1$s en total</string>
+    <string name="ajustes_costo_vacio">Todavía no hay Costo</string>
+    <string name="ajustes_version_de">Reuniones, versión %1$s</string>
+    <string name="permiso_configuracion">Transcribir y resumir</string>
+    <string name="configuracion_lista">La app está lista para transcribir y resumir.</string>
+    <string name="configuracion_faltan_dos">Falta elegir cómo transcribir y la clave de Anthropic. Podés grabar igual.</string>
+    <string name="configuracion_falta_resumir">Falta la clave de Anthropic, para el Resumen. Podés grabar igual.</string>
+    <string name="configuracion_falta_transcribir">Falta elegir cómo transcribir. Podés grabar igual.</string>
+    <string name="configuracion_clave_invalida">La clave de %1$s no es válida. Podés grabar igual.</string>
 </resources>
