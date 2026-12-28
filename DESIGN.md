@@ -291,7 +291,7 @@ Trazo cónico dibujado a mano de 28×8 dp, relleno con la tinta de la parte, ant
 Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebote). Con "Quitar animaciones", todo aparece de golpe.
 - **Franjas:** el color se pinta de izquierda a derecha en 550 ms, 90 ms después de la anterior. El texto se lee desde el principio.
 - **Tarea hecha:** el tilde se dibuja en 260 ms y, cuando está por terminar, una raya de fibrón tacha el texto en 450 ms, renglón por renglón. En la Lista, la Tarea espera 900 ms antes de irse.
-- **Casilla:** cuadrado de fibrón de 24 dp, línea de 2,2 dp, con el tilde de 3,4 dp que se pasa del borde; no se rellena. Hay cuatro cuadrados y tres tildes casi iguales.
+- **Casilla:** cuadrado de fibrón de 20 dp, línea de 2,2 dp, con el tilde de 3 dp que se pasa del borde; no se rellena. Hay cuatro cuadrados y tres tildes casi iguales. En las filas, su centro va en la misma vertical que los puntitos y el texto empieza a 8 dp, como el de ellos.
 - **Grabando:** el nivel de sonido son 50 barras de 3 dp en rojo de grabación, la más nueva a la derecha, en 300×48 dp. En pausa quedan en tinta al 25 % y el fondo pasa a amarillo. El punto rojo late.
 - **Cambio de pantalla:** 350 ms de costado; Grabando sube desde abajo.
 

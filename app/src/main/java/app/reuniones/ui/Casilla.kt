@@ -1,5 +1,8 @@
 package app.reuniones.ui
 
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.State
 import androidx.compose.animation.core.animateFloatAsState
@@ -44,7 +47,7 @@ private val TILDES = listOf(
 private const val MS_TILDE = 260
 
 /**
- * Casilla dibujada con fibrón: 24 dp visibles y 48 dp para tocar. Al marcarla, el tilde se dibuja de izquierda a derecha.
+ * Casilla dibujada con fibrón: 20 dp visibles y 48 dp para tocar. Al marcarla, el tilde se dibuja de izquierda a derecha.
  * Cada [orden] seguido usa otro cuadrado y otro tilde. Con [onCambio] nulo no se toca sola: la marca quien la contiene.
  */
 @Composable
@@ -59,10 +62,21 @@ fun Casilla(marcada: Boolean, tinta: Color, modifier: Modifier = Modifier, orden
         Modifier.size(48.dp).toggleable(marcada, fuente, ripple(bounded = false, radius = 24.dp), role = Role.Checkbox, onValueChange = onCambio)
     }
     Box(modifier.then(alTocar), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(24.dp)) {
+        Canvas(Modifier.size(20.dp)) {
             fibron(cuadrado, 1f, tinta, 2.2.dp, orden)
-            fibron(tilde, avance, tinta, 3.4.dp, orden)
+            fibron(tilde, avance, tinta, 3.dp, orden)
         }
+    }
+}
+
+/**
+ * La casilla al principio de una fila: su centro cae en la misma vertical que los puntitos de [Vineta] y el texto
+ * empieza donde el de ellos. El área para tocar sigue siendo de 48 dp: se sale del hueco y va por encima de lo de al lado.
+ */
+@Composable
+fun CasillaDeFila(marcada: Boolean, tinta: Color, modifier: Modifier = Modifier, orden: Int = 0, onCambio: (Boolean) -> Unit) {
+    Box(Modifier.zIndex(1f).padding(end = 8.dp).size(width = 12.dp, height = 48.dp), contentAlignment = Alignment.Center) {
+        Casilla(marcada, tinta, modifier.requiredSize(48.dp), orden, onCambio)
     }
 }
 

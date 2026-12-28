@@ -1,7 +1,7 @@
 package app.reuniones.ui.reunion
 
 import app.reuniones.ui.avanceDelTachado
-import app.reuniones.ui.Casilla
+import app.reuniones.ui.CasillaDeFila
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
@@ -778,7 +778,7 @@ private fun FilaTarea(orden: Int, original: Tarea, tarea: Tarea, nombres: Map<In
     val colores = Pizarra.colores
     val tachado by avanceDelTachado(tarea.hecha)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Casilla(tarea.hecha, colores.tareas, orden = orden, onCambio = onCambio)
+        CasillaDeFila(tarea.hecha, colores.tareas, orden = orden, onCambio = onCambio)
         val numero = hablanteDeResponsable(original.responsable)
         if (tarea.responsable != null) {
             Box(Modifier.padding(top = 12.dp, end = 10.dp)) {

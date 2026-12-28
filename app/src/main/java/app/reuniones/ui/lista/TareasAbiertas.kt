@@ -8,7 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import app.reuniones.ui.avanceDelTachado
-import app.reuniones.ui.Casilla
+import app.reuniones.ui.CasillaDeFila
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -128,7 +128,7 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
         }
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.Top) {
-        Casilla(
+        CasillaDeFila(
             tildada, colores.tareas,
             Modifier.semantics { contentDescription = marcarHecha },
             orden = abierta.indice,
@@ -137,7 +137,7 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
         if (abierta.tarea.responsable != null) {
             ImanDeResponsable(abierta.tarea.responsable, tarea.responsable.orEmpty(), Modifier.padding(top = 13.dp, end = 10.dp))
         }
-        Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onAbrir).padding(start = 4.dp, end = 4.dp, top = 15.dp, bottom = 8.dp)) {
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onAbrir).padding(start = if (abierta.tarea.responsable != null) 4.dp else 0.dp, end = 4.dp, top = 15.dp, bottom = 8.dp)) {
             // Como en el Resumen: quién, cuándo y de qué Reunión, arriba; abajo quedaban pegados al chip de la hora.
             val reunion = abierta.reunion.titulo ?: stringResource(R.string.reunion_sin_titulo)
             Text(
