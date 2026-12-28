@@ -17,8 +17,8 @@ android {
         applicationId = "app.reuniones"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.0.0"
         // sherpa-onnx trae las librerías nativas de todas las arquitecturas (58 MB); el teléfono es arm64.
         ndk { abiFilters += "arm64-v8a" }
     }
