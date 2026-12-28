@@ -1,9 +1,20 @@
 package app.reuniones.ui.lista
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import app.reuniones.ui.avanceDelTachado
+import app.reuniones.ui.CasillaDeFila
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.SideEffect
@@ -49,6 +58,9 @@ import app.reuniones.ui.theme.Pizarra
 
 /** Cuántas Tareas abiertas se ven antes de «Ver las N Tareas». */
 private const val TAREAS_VISIBLES = 3
+
+/** Lo que tardan el tilde y la raya, más un momento para verlos. */
+private const val ESPERA_AL_TILDAR_MS = 900L
 
 /** La franja se pinta una vez por apertura de la app, no cada vez que se vuelve a la Lista. */
 private var franjaPintada = false
@@ -101,17 +113,41 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
     val colores = Pizarra.colores
     val tarea = abierta.conNombres
     val marcarHecha = stringResource(R.string.tarea_marcar_hecha, tarea.descripcion)
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(
-            checked = false,
-            onCheckedChange = { onMarcar() },
-            modifier = Modifier.semantics { contentDescription = marcarHecha },
-            colors = CheckboxDefaults.colors(uncheckedColor = colores.tareas, checkedColor = colores.tareas),
+    // La Tarea se va de la lista al guardarse como hecha: antes se ve el tilde y la raya. Destildarla en ese rato lo deshace.
+    var tildada by remember { mutableStateOf(false) }
+    val tachado by avanceDelTachado(tildada)
+    val marcar by rememberUpdatedState(onMarcar)
+    if (tildada) {
+        DisposableEffect(Unit) {
+            // Si la fila deja de verse antes de tiempo, se guarda igual.
+            onDispose { if (tildada) marcar() }
+        }
+        LaunchedEffect(Unit) {
+            delay(ESPERA_AL_TILDAR_MS)
+            marcar()
+        }
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.Top) {
+        CasillaDeFila(
+            tildada, colores.tareas,
+            Modifier.semantics { contentDescription = marcarHecha },
+            orden = abierta.indice,
+            onCambio = { tildada = it },
         )
         if (abierta.tarea.responsable != null) {
-            ImanDeResponsable(abierta.tarea.responsable, tarea.responsable.orEmpty(), Modifier.padding(end = 10.dp))
+            ImanDeResponsable(abierta.tarea.responsable, tarea.responsable.orEmpty(), Modifier.padding(top = 13.dp, end = 10.dp))
         }
-        Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onAbrir).padding(vertical = 6.dp, horizontal = 4.dp)) {
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onAbrir).padding(start = if (abierta.tarea.responsable != null) 4.dp else 0.dp, end = 4.dp, top = 15.dp, bottom = 8.dp)) {
+            // Como en el Resumen: quién, cuándo y de qué Reunión, arriba; abajo quedaban pegados al chip de la hora.
+            val reunion = abierta.reunion.titulo ?: stringResource(R.string.reunion_sin_titulo)
+            Text(
+                listOfNotNull(tarea.responsable, tarea.fecha, reunion).joinToString(" · "),
+                style = MaterialTheme.typography.labelMedium,
+                color = colores.tinta2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
             TextoConMencion(
                 tarea.descripcion, abierta.tarea.mencion, colores.tareas,
                 abierta.tarea.mencion?.let { mencion ->
@@ -122,16 +158,9 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
                     )
                 },
                 estilo = MaterialTheme.typography.bodyLarge,
-                color = colores.tinta,
+                color = if (tildada) colores.tinta2 else colores.tinta,
+                tachado = tachado,
                 maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val reunion = abierta.reunion.titulo ?: stringResource(R.string.reunion_sin_titulo)
-            Text(
-                listOfNotNull(tarea.responsable, tarea.fecha, reunion).joinToString(" · "),
-                style = MaterialTheme.typography.labelMedium,
-                color = colores.tinta2,
-                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }

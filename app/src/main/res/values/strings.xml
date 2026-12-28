@@ -252,8 +252,9 @@
     <string name="tareas_ver_todas">Ver las %1$d Tareas</string>
     <string name="tareas_ver_menos">Ver menos</string>
     <string name="tarea_marcar_hecha">Marcar como hecha: %1$s</string>
-    <string name="lista_meta_cargada">%1$s · %2$s · cargada</string>
-    <string name="lista_meta_grabada">%1$s · %2$s · grabada</string>
+    <string name="lista_meta">%1$s · %2$s</string>
+    <string name="lista_cargada">Cargada</string>
+    <string name="lista_grabada">Grabada</string>
     <string name="lista_sin_voz">Sin Resumen: no se detectó voz.</string>
     <plurals name="cuenta_temas"><item quantity="one">%1$d Tema</item><item quantity="other">%1$d Temas</item></plurals>
     <plurals name="cuenta_decisiones"><item quantity="one">%1$d Decisión</item><item quantity="other">%1$d Decisiones</item></plurals>

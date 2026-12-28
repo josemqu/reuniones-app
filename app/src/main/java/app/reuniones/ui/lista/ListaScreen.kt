@@ -95,7 +95,7 @@ fun ListaScreen(
     val buscando = busqueda.isNotBlank()
     val encontradas = remember(filas, busqueda) { filas.buscar(busqueda) }
     val grupos = remember(encontradas) { encontradas.agruparPorFecha(Instant.now(), ZoneId.systemDefault()) }
-    // Lo que el usuario abrió o plegó a mano. Sin tocar, todos están abiertos menos «Antes».
+    // Lo que el usuario abrió o plegó a mano. Sin tocar, todos están abiertos.
     var plegado by rememberSaveable(stateSaver = GruposTocados) { mutableStateOf(emptyMap<String, Boolean>()) }
 
     Scaffold(
@@ -175,7 +175,7 @@ fun ListaScreen(
                 }
                 grupos.forEach { grupo ->
                     // Mientras se busca, todos abiertos: si no, un resultado podría quedar escondido.
-                    val abierto = buscando || !(plegado[grupo.grupo.clave] ?: !grupo.grupo.abiertoSinTocar)
+                    val abierto = buscando || plegado[grupo.grupo.clave] != true
                     item(key = "grupo-${grupo.grupo.clave}") {
                         EtiquetaDeGrupo(
                             grupo.grupo,

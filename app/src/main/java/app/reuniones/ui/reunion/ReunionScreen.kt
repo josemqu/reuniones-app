@@ -1,5 +1,7 @@
 package app.reuniones.ui.reunion
 
+import app.reuniones.ui.avanceDelTachado
+import app.reuniones.ui.CasillaDeFila
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
@@ -44,6 +46,9 @@ import app.reuniones.ui.EstadoRotativo
 import app.reuniones.ui.faseDeEstado
 import app.reuniones.ui.mensajesDe
 import app.reuniones.reuniones.indiceSonandoEn
+import app.reuniones.ui.Vineta
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
 import app.reuniones.ui.Trazo
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.TextButton
@@ -64,8 +69,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.selection.selectableGroup
 import app.reuniones.reuniones.hablanteDeResponsable
 import app.reuniones.reuniones.tituloPropuesto
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.ui.text.style.TextAlign
 import app.reuniones.ui.TituloDialog
 import androidx.compose.material3.DropdownMenu
@@ -155,7 +158,6 @@ import app.reuniones.ui.EscuchaDeMenciones
 import app.reuniones.ui.TextoConMencion
 import app.reuniones.ui.formatoDuracion
 import app.reuniones.ui.formatoHora
-import app.reuniones.ui.Llegada
 import app.reuniones.ui.franja
 import app.reuniones.ui.sangrar
 import app.reuniones.ui.theme.Pizarra
@@ -703,19 +705,20 @@ private fun PartesDelResumen(
     // Franjas de color de borde a borde, una pegada a la otra.
     Column(Modifier.sangrar(20.dp)) {
         Parte(0, stringResource(R.string.resumen_temas), colores.temas, colores.fondoTemas, resumen.temas.size) {
-            resumen.temas.forEach { FilaDePunto(it) }
+            resumen.temas.forEachIndexed { i, tema -> FilaDePunto(i, tema, tinta = colores.temas) }
         }
         Parte(1, stringResource(R.string.resumen_decisiones), colores.decisiones, colores.fondoDecisiones, resumen.decisiones.size) {
-            resumen.decisiones.forEach { FilaDePunto(it.texto, it.mencion, colores.decisiones, escucha) }
+            // Cada parte empieza por otra viñeta, para que no se repita el mismo orden.
+            resumen.decisiones.forEachIndexed { i, punto -> FilaDePunto(i + 2, punto.texto, punto.mencion, colores.decisiones, escucha) }
         }
         Parte(2, stringResource(R.string.resumen_tareas), colores.tareas, colores.fondoTareas, resumen.tareas.size) {
             // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
             guardado.tareas.zip(resumen.tareas).forEachIndexed { i, (original, conNombre) ->
-                FilaTarea(original, conNombre, nombres, escucha) { onMarcarTarea(i, original, it) }
+                FilaTarea(i, original, conNombre, nombres, escucha) { onMarcarTarea(i, original, it) }
             }
         }
         Parte(3, stringResource(R.string.resumen_pendientes), colores.pendientes, colores.fondoPendientes, resumen.pendientes.size) {
-            resumen.pendientes.forEach { FilaDePunto(it.texto, it.mencion, colores.pendientes, escucha) }
+            resumen.pendientes.forEachIndexed { i, punto -> FilaDePunto(i + 4, punto.texto, punto.mencion, colores.pendientes, escucha) }
         }
     }
 }
@@ -750,36 +753,32 @@ private fun Parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta
     }
 }
 
-/** Un Tema, una Decisión o un Pendiente: el texto y, si tiene Mención, su chip al final de la última línea. El color está en el trazo de la parte. */
+/** Un Tema, una Decisión o un Pendiente: su viñeta con la [tinta] de la parte, el texto y, si tiene Mención, su chip al final de la última línea. */
 @Composable
-private fun FilaDePunto(texto: String, mencion: Mencion? = null, tinta: Color = Color.Unspecified, escucha: EscuchaDeMenciones? = null) {
-    TextoConMencion(
-        texto, mencion, tinta, escucha,
-        estilo = MaterialTheme.typography.bodyLarge,
-        color = Pizarra.colores.tinta,
-        modifier = Modifier.fillMaxWidth().padding(vertical = if (mencion != null && escucha != null) 0.dp else 6.dp),
-    )
+private fun FilaDePunto(orden: Int, texto: String, mencion: Mencion? = null, tinta: Color, escucha: EscuchaDeMenciones? = null) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Centrada con las minúsculas del primer renglón, también con letra grande.
+        val sobreLaBase = with(LocalDensity.current) { 4.5.sp.roundToPx() }
+        Vineta(tinta, orden, Modifier.alignBy { it.measuredHeight / 2 + sobreLaBase })
+        TextoConMencion(
+            texto, mencion, tinta, escucha,
+            estilo = MaterialTheme.typography.bodyLarge,
+            color = Pizarra.colores.tinta,
+            modifier = Modifier.weight(1f).alignByBaseline().padding(vertical = 8.dp),
+        )
+    }
 }
 
 /**
- * Una Tarea: casilla, imán del responsable (solo si se dijo), la descripción y "Carlos · el viernes".
+ * Una Tarea: casilla, imán del responsable (solo si se dijo), "Carlos · el viernes" y, debajo, la descripción.
  * Hecha, va tachada. [original] es la Tarea guardada, con "Hablante N"; [tarea], la misma con los nombres puestos.
  */
 @Composable
-private fun FilaTarea(original: Tarea, tarea: Tarea, nombres: Map<Int, String>, escucha: EscuchaDeMenciones?, onCambio: (Boolean) -> Unit) {
+private fun FilaTarea(orden: Int, original: Tarea, tarea: Tarea, nombres: Map<Int, String>, escucha: EscuchaDeMenciones?, onCambio: (Boolean) -> Unit) {
     val colores = Pizarra.colores
-    // Al marcarla, el fibrón la tacha de izquierda a derecha.
-    val tachado by animateFloatAsState(if (tarea.hecha) 1f else 0f, tween(400, easing = Llegada), label = "tachado")
+    val tachado by avanceDelTachado(tarea.hecha)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Checkbox(
-            checked = tarea.hecha,
-            onCheckedChange = onCambio,
-            colors = CheckboxDefaults.colors(
-                checkedColor = colores.tareas,
-                checkmarkColor = colores.fondoTareas,
-                uncheckedColor = colores.tareas,
-            ),
-        )
+        CasillaDeFila(tarea.hecha, colores.tareas, orden = orden, onCambio = onCambio)
         val numero = hablanteDeResponsable(original.responsable)
         if (tarea.responsable != null) {
             Box(Modifier.padding(top = 12.dp, end = 10.dp)) {
@@ -792,19 +791,20 @@ private fun FilaTarea(original: Tarea, tarea: Tarea, nombres: Map<Int, String>, 
                 }
             }
         }
-        // Con chip, la última línea mide 48 dp y ya deja el aire de arriba.
-        Column(Modifier.weight(1f).padding(top = if (original.mencion != null && escucha != null) 0.dp else 12.dp, bottom = 8.dp)) {
+        val detalle = listOfNotNull(tarea.responsable, tarea.fecha).joinToString(" · ")
+        // El primer renglón, sea el detalle o la descripción, va centrado con la casilla y el imán.
+        Column(Modifier.weight(1f).padding(top = if (detalle.isNotEmpty()) 15.dp else 12.dp, bottom = 12.dp)) {
+            // Quién y cuándo van arriba, al lado del imán: abajo quedaban sueltos bajo el chip de la hora.
+            if (detalle.isNotEmpty()) {
+                Text(detalle, style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
+                Spacer(Modifier.height(4.dp))
+            }
             TextoConMencion(
                 tarea.descripcion, original.mencion, colores.tareas, escucha,
                 estilo = MaterialTheme.typography.bodyLarge,
                 color = if (tarea.hecha) colores.tinta2 else colores.tinta,
                 tachado = tachado,
             )
-            val detalle = listOfNotNull(tarea.responsable, tarea.fecha).joinToString(" · ")
-            if (detalle.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
-                Text(detalle, style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
-            }
         }
     }
 }
