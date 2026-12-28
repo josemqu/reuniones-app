@@ -27,15 +27,15 @@ data class FilaDeLista(
 
 /**
  * Un grupo de la Lista por fecha de inicio. [nombre] es lo que dice la etiqueta. [clave] lo identifica y se puede
- * guardar. [abiertoSinTocar] dice si el grupo se ve abierto mientras el usuario no lo toque.
+ * guardar.
  */
-sealed class GrupoDeFecha(val nombre: String, val clave: String, val abiertoSinTocar: Boolean = true) {
+sealed class GrupoDeFecha(val nombre: String, val clave: String) {
     data object Hoy : GrupoDeFecha("Hoy", "hoy")
     data object EstaSemana : GrupoDeFecha("Esta semana", "semana")
     data object EsteMes : GrupoDeFecha("Este mes", "mes")
 
-    /** Todo lo anterior al mes actual. Viene plegado. */
-    data object Antes : GrupoDeFecha("Antes", "antes", abiertoSinTocar = false)
+    /** Todo lo anterior al mes actual. */
+    data object Antes : GrupoDeFecha("Antes", "antes")
 }
 
 data class GrupoDeFilas(val grupo: GrupoDeFecha, val filas: List<FilaDeLista>)

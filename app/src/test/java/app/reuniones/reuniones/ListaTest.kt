@@ -220,15 +220,5 @@ class ListaTest {
         assertEquals(listOf("Esta semana", "Antes"), nombres(grupos))
         assertEquals(listOf(listOf(1L, 2L), listOf(3L, 4L)), ids(grupos))
     }
-
-    @Test
-    fun sinTocarSoloAntesVienePlegado() {
-        val ahora = Instant.parse("2026-12-20T15:00:00Z")
-        val filas = listOf(filaDel("2026-12-20", 1), filaDel("2026-12-18", 2), filaDel("2026-12-02", 3), filaDel("2026-11-02", 4))
-
-        val abiertos = filas.agruparPorFecha(ahora, ZoneOffset.UTC).map { it.grupo.abiertoSinTocar }
-
-        assertEquals(listOf(true, true, true, false), abiertos)
-    }
 }
 
