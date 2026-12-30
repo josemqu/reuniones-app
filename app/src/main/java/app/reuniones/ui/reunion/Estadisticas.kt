@@ -1,7 +1,7 @@
 package app.reuniones.ui.reunion
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
+import app.reuniones.ui.giroDeFlecha
+import app.reuniones.ui.Desplegable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +49,7 @@ import app.reuniones.ui.theme.Pizarra
 fun SeccionEstadisticas(estadisticas: Estadisticas) {
     val colores = Pizarra.colores
     var abierta by rememberSaveable { mutableStateOf(false) }
-    val giro by animateFloatAsState(if (abierta) 180f else 0f, label = "flecha")
+    val giro by giroDeFlecha(abierta)
     val estado = stringResource(if (abierta) R.string.estadisticas_abiertas else R.string.estadisticas_plegadas)
     Column {
         Spacer(Modifier.height(32.dp))
@@ -70,7 +70,7 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
             )
             Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = colores.tinta2, modifier = Modifier.rotate(giro))
         }
-        AnimatedVisibility(visible = abierta) {
+        Desplegable(abierta) {
             Column {
                 CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares, estadisticas.minutosEnElTelefono)
                 // Una Transcripción en el teléfono no tiene Hablantes: no hay tiempo por Hablante.

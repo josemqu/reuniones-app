@@ -1,5 +1,6 @@
 package app.reuniones.ui.ajustes
 
+import app.reuniones.ui.BotonDeTinta
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.claves.PruebaDeClave
@@ -139,17 +137,9 @@ internal fun Ayuda(texto: String) {
     Text(texto, style = MaterialTheme.typography.bodyMedium, color = Pizarra.colores.tinta2)
 }
 
-/** El botón relleno de tinta, a todo el ancho. */
+/** El botón de tinta, a todo el ancho. */
 @Composable
-internal fun BotonPrincipal(texto: String, onClick: () -> Unit) {
-    val colores = Pizarra.colores
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
-    ) { Text(texto, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
-}
+internal fun BotonPrincipal(texto: String, onClick: () -> Unit) = BotonDeTinta(texto, onClick, Modifier.fillMaxWidth(), alto = 56.dp)
 
 /** Un botón de texto. [afuera]: abre el navegador, y lo dice con un ícono. */
 @Composable

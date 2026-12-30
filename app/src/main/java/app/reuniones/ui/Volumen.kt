@@ -47,7 +47,12 @@ fun Modifier.volumen(forma: Shape, color: Color, enTinta: Boolean = false, altur
     val claro = if (enTinta) lerp(color, Color.White, 0.28f) else colores.relieve
     return drawWithCache {
         val path = Path().apply { addOutline(forma.createOutline(size, layoutDirection, this@drawWithCache)) }
-        val relleno = Brush.linearGradient(0f to claro, 0.65f to color, start = Offset(size.width * 0.3f, 0f), end = Offset(size.width * 0.7f, size.height))
+        // La inclinación sale del alto, no del ancho: en un botón largo la luz también viene de arriba.
+        val corrida = size.height * 0.18f
+        val relleno = Brush.linearGradient(
+            0f to claro, 0.65f to color,
+            start = Offset(size.width / 2 - corrida, 0f), end = Offset(size.width / 2 + corrida, size.height),
+        )
         val filo = Brush.verticalGradient(0f to colores.luz.copy(alpha = colores.luz.alpha * if (enTinta) 0.35f else 1f), 0.5f to Color.Transparent)
         onDrawBehind {
             conSombra(path, color, colores.sombra.copy(alpha = if (enTinta) 0.32f else 0.22f), altura.toPx(), (altura * 2).toPx())

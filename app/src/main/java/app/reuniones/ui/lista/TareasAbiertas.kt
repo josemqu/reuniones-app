@@ -84,7 +84,7 @@ internal fun TareasAbiertasBloque(
     SideEffect { franjaPintada = true }
     // Un papel rasgado arriba y abajo. Al marcar una Tarea, se achica con suavidad.
     Column(
-        Modifier.fillMaxWidth().papelSuelto(colores.fondoTareas, semilla = 40, avanceDeFranja(0, pintar))
+        Modifier.fillMaxWidth().papelSuelto(colores.fondoTareas, semilla = 40, pintado = avanceDeFranja(0, pintar))
             .animateContentSize(tween(300, easing = Llegada))
             .padding(start = 20.dp, end = 20.dp, top = ARRIBA_DE_PAPEL_SUELTO + 10.dp, bottom = ABAJO_DE_PAPEL_SUELTO + 4.dp),
     ) {

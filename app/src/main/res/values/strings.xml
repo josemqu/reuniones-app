@@ -186,6 +186,7 @@
     <string name="paso_transcribiendo_texto">Separando lo que dijo cada Hablante</string>
     <string name="paso_esperando_internet">Esperando internet</string>
     <string name="paso_esperando_internet_texto">La Transcripción empieza sola cuando haya conexión</string>
+    <string name="procesando_titulo">Preparando tu Resumen</string>
     <string name="procesando_aviso">Podés cerrar la app. La Reunión se procesa igual y te avisamos cuando esté lista.</string>
     <string name="paso_transcripcion_lista">Transcripción lista</string>
     <string name="paso_resumen_listo">Resumen listo</string>
@@ -301,8 +302,8 @@
     <string name="modelo_bajando_texto">Podés salir de esta pantalla. Sigue solo.</string>
     <string name="ajustes_otros">Otros ajustes</string>
     <string name="ajustes_tema">Tema</string>
-    <string name="ajustes_costo">Costo de todas las Reuniones</string>
-    <string name="ajustes_costo_total">%1$s en total</string>
+    <string name="ajustes_costo">Costo total</string>
+    <string name="ajustes_costo_total">%1$s en todas las Reuniones</string>
     <string name="ajustes_costo_vacio">Todavía no hay Costo</string>
     <string name="ajustes_version_de">Reuniones, versión %1$s</string>
     <string name="permiso_configuracion">Transcribir y resumir</string>

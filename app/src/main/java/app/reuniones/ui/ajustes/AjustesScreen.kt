@@ -1,10 +1,19 @@
 package app.reuniones.ui.ajustes
 
+import app.reuniones.ui.Desplegable
+import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
+import app.reuniones.ui.ALTO_BORDE_RASGADO
+import app.reuniones.ui.volumen
+import app.reuniones.ui.avanceDeFranja
+import app.reuniones.ui.papelSuelto
+import app.reuniones.ui.BordeDelHeader
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,7 +71,6 @@ import app.reuniones.reuniones.EstadisticasGlobales
 import app.reuniones.reuniones.EstadoDeClave
 import app.reuniones.reuniones.EstadoDeSaldo
 import app.reuniones.reuniones.EstadoDelModelo
-import app.reuniones.reuniones.PasoDeAjustes
 import app.reuniones.reuniones.Precios
 import app.reuniones.reuniones.Reuniones
 import app.reuniones.reuniones.Tema
@@ -203,7 +211,10 @@ internal fun ContenidoDeAjustes(
     ) { padding ->
         // Sin saber si está el Modelo no se sabe qué falta: se espera un instante en vez de mostrar un título equivocado.
         if (modelo == null) return@Scaffold
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+        val recorrido = rememberScrollState()
+        val crecimientoDeSombra = with(LocalDensity.current) { 60.dp.toPx() }
+        Box(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().verticalScroll(recorrido)) {
             Encabezado(configuracion)
             Pasos(
                 configuracion, modelo, vista, avisos, saldo, avisosDeSaldo,
@@ -235,6 +246,8 @@ internal fun ContenidoDeAjustes(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 40.dp),
             )
         }
+        BordeDelHeader(desplazado = { (recorrido.value / crecimientoDeSombra).coerceIn(0f, 1f) })
+        }
     }
 }
 
@@ -252,15 +265,19 @@ private fun Encabezado(configuracion: Configuracion) {
             else -> R.string.ajustes_no_hace_nada_texto
         }
     }
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)) {
+    Column(
+        Modifier.fillMaxWidth()
+            .papelSuelto(Pizarra.colores.fondoTemas, semilla = 56, rasgadoArriba = false, pintado = avanceDeFranja(0))
+            .padding(start = 20.dp, end = 20.dp, top = ALTO_BORDE_RASGADO + 18.dp, bottom = ABAJO_DE_PAPEL_SUELTO + 14.dp),
+    ) {
         Text(
             stringResource(titulo),
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineMedium,
             color = Pizarra.colores.tinta,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(6.dp))
-        Text(stringResource(texto), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta2)
+        Text(stringResource(texto), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
     }
 }
 
@@ -279,14 +296,15 @@ private fun CostoDeTodas(estadisticas: EstadisticasGlobales) {
             )
         },
     )
-    if (!abierto) return
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
-        CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
-        if (estadisticas.reunionesSinDatos > 0) {
-            Ayuda(pluralStringResource(R.plurals.ajustes_estadisticas_sin_datos, estadisticas.reunionesSinDatos, estadisticas.reunionesSinDatos))
-            Spacer(Modifier.height(8.dp))
+    Desplegable(abierto) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+            CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
+            if (estadisticas.reunionesSinDatos > 0) {
+                Ayuda(pluralStringResource(R.plurals.ajustes_estadisticas_sin_datos, estadisticas.reunionesSinDatos, estadisticas.reunionesSinDatos))
+                Spacer(Modifier.height(8.dp))
+            }
+            Ayuda(stringResource(R.string.estadisticas_nota, Precios.REVISADOS))
         }
-        Ayuda(stringResource(R.string.estadisticas_nota, Precios.REVISADOS))
     }
 }
 
@@ -305,11 +323,11 @@ private fun versionDeLaApp(): String {
 private fun Seccion(titulo: String) {
     val colores = Pizarra.colores
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
-        Trazo(colores.tinta)
+        Trazo(colores.tinta, ancho = 34.dp, alto = 10.dp)
         Spacer(Modifier.width(12.dp))
         Text(
-            titulo.uppercase(),
-            style = MaterialTheme.typography.titleSmall,
+            titulo,
+            style = MaterialTheme.typography.titleLarge,
             color = colores.tinta,
             modifier = Modifier.semantics { heading() },
         )
@@ -320,6 +338,9 @@ private fun Seccion(titulo: String) {
 @Composable
 private fun SelectorDeTema(tema: Tema, onTema: (Tema) -> Unit) {
     val colores = Pizarra.colores
+    val forma = RoundedCornerShape(14.dp)
+    // Con letra grande el nombre no entra al lado del ícono: va abajo.
+    val letraGrande = LocalDensity.current.fontScale > 1.2f
     val opciones = listOf(
         Triple(Tema.SISTEMA, R.drawable.ic_brightness_auto, R.string.tema_sistema),
         Triple(Tema.CLARO, R.drawable.ic_light_mode, R.string.tema_claro),
@@ -335,16 +356,25 @@ private fun SelectorDeTema(tema: Tema, onTema: (Tema) -> Unit) {
             val contenido = if (activo) colores.fondo else colores.tinta
             Row(
                 Modifier.weight(1f).heightIn(min = 48.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(fondo)
+                    .volumen(forma, fondo, enTinta = activo)
+                    .clip(forma)
                     .selectable(selected = activo, role = Role.RadioButton, onClick = { onTema(valor) })
                     .padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(painterResource(icono), contentDescription = null, tint = contenido, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(nombre), style = MaterialTheme.typography.labelMedium, color = contenido)
+                val dibujo = @Composable { Icon(painterResource(icono), contentDescription = null, tint = contenido, modifier = Modifier.size(20.dp)) }
+                val texto = @Composable { Text(stringResource(nombre), style = MaterialTheme.typography.labelMedium, color = contenido, maxLines = 1) }
+                if (letraGrande) {
+                    Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        dibujo()
+                        texto()
+                    }
+                } else {
+                    dibujo()
+                    Spacer(Modifier.width(6.dp))
+                    texto()
+                }
             }
         }
     }

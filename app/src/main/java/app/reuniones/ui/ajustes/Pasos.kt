@@ -1,7 +1,9 @@
 package app.reuniones.ui.ajustes
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import app.reuniones.ui.giroDeFlecha
+import app.reuniones.ui.Desplegable
+import app.reuniones.ui.OpcionConRadio
+import app.reuniones.ui.volumen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -28,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -111,7 +111,6 @@ internal fun Pasos(
         }
     }
 
-    HorizontalDivider(color = colores.divisor)
     val transcribe = configuracion.transcribe
     val revisarElevenLabs = configuracion.conClaveInvalida(PasoDeAjustes.TRANSCRIPCION)
     Paso(
@@ -140,12 +139,12 @@ internal fun Pasos(
             else -> FormaDeTranscripcion.EN_EL_TELEFONO
         }
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Opcion(
-                R.string.ajustes_forma_nube, R.string.ajustes_forma_nube_texto, R.drawable.ic_cloud,
+            OpcionConRadio(
+                stringResource(R.string.ajustes_forma_nube), stringResource(R.string.ajustes_forma_nube_texto), R.drawable.ic_cloud,
                 elegida = forma == FormaDeTranscripcion.EN_LA_NUBE,
             ) { tocada = FormaDeTranscripcion.EN_LA_NUBE }
-            Opcion(
-                R.string.ajustes_forma_telefono, R.string.ajustes_forma_telefono_texto, R.drawable.ic_smartphone,
+            OpcionConRadio(
+                stringResource(R.string.ajustes_forma_telefono), stringResource(R.string.ajustes_forma_telefono_texto), R.drawable.ic_smartphone,
                 elegida = forma == FormaDeTranscripcion.EN_EL_TELEFONO,
             ) { tocada = FormaDeTranscripcion.EN_EL_TELEFONO }
         }
@@ -258,22 +257,15 @@ private fun Paso(
         titulo = titulo,
         onClick = onClick,
         antes = {
-            val lleno = hecho || (abierto && !conError)
-            val borde = when {
-                conError -> colores.pendientes
-                lleno -> colores.tinta
-                else -> colores.tinta2
-            }
+            val lleno = abierto && !hecho && !conError
             Box(
-                Modifier.size(32.dp).clip(CircleShape)
-                    .background(if (lleno) colores.tinta else colores.fondo)
-                    .border(2.dp, borde, CircleShape),
+                Modifier.size(36.dp).volumen(CircleShape, if (lleno) colores.tinta else colores.riel, enTinta = lleno),
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    hecho -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colores.fondo, modifier = Modifier.size(20.dp))
-                    conError -> Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = colores.pendientes, modifier = Modifier.size(18.dp))
-                    else -> Text("$numero", style = MaterialTheme.typography.labelLarge, color = if (lleno) colores.fondo else colores.tinta2)
+                    hecho -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colores.decisiones, modifier = Modifier.size(22.dp))
+                    conError -> Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = colores.pendientes, modifier = Modifier.size(20.dp))
+                    else -> Text("$numero", style = MaterialTheme.typography.labelLarge, color = if (lleno) colores.fondo else colores.tinta)
                 }
             }
         },
@@ -282,9 +274,9 @@ private fun Paso(
             if (resumido.alerta) Nota(resumido.texto, TipoDeNota.MAL) else Ayuda(resumido.texto)
         }),
     )
-    if (abierto) {
+    Desplegable(abierto) {
         Column(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) { contenido() }
     }
@@ -300,9 +292,10 @@ internal fun FilaPlegable(
     detalle: (@Composable () -> Unit)? = null,
 ) {
     val colores = Pizarra.colores
+    val giro by giroDeFlecha(abierta)
     val estado = stringResource(if (abierta) R.string.grupo_abierto else R.string.grupo_plegado)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp)
+        Modifier.fillMaxWidth().heightIn(min = 76.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { stateDescription = estado }
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -318,31 +311,7 @@ internal fun FilaPlegable(
             Icons.Filled.KeyboardArrowDown,
             contentDescription = null,
             tint = colores.tinta2,
-            modifier = Modifier.rotate(if (abierta) 180f else 0f),
+            modifier = Modifier.rotate(giro),
         )
-    }
-}
-
-/** Una forma de transcribir, con botón de radio. La elegida lleva borde de tinta. */
-@Composable
-private fun Opcion(titulo: Int, texto: Int, icono: Int, elegida: Boolean, onClick: () -> Unit) {
-    val colores = Pizarra.colores
-    val forma = MaterialTheme.shapes.small
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .clip(forma)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(if (elegida) 2.dp else 1.dp, if (elegida) colores.tinta else colores.divisor, forma)
-            .selectable(selected = elegida, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(20.dp).border(if (elegida) 6.dp else 2.dp, if (elegida) colores.tinta else colores.tinta2, CircleShape))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(titulo), style = MaterialTheme.typography.titleMedium, color = colores.tinta)
-            Ayuda(stringResource(texto))
-        }
-        Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
     }
 }

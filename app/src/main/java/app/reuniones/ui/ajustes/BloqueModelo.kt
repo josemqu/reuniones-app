@@ -1,13 +1,14 @@
 package app.reuniones.ui.ajustes
 
+import app.reuniones.ui.DialogoDePapel
+import app.reuniones.ui.BotonPlano
+import app.reuniones.ui.BotonDeTinta
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,25 +71,20 @@ internal fun BloqueModelo(
         }
     }
     porBorrar?.let { cantidad ->
-        AlertDialog(
-            onDismissRequest = { porBorrar = null },
-            containerColor = colores.fondo,
-            shape = MaterialTheme.shapes.extraLarge,
-            title = { Text(stringResource(R.string.modelo_borrar_titulo), style = MaterialTheme.typography.headlineSmall) },
-            text = {
-                val texto = stringResource(R.string.modelo_borrar_texto) +
-                    if (cantidad > 0) " " + pluralStringResource(R.plurals.modelo_borrar_reuniones, cantidad, cantidad) else ""
-                Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2)
-            },
-            confirmButton = {
-                TextButton(onClick = {
+        DialogoDePapel(
+            titulo = stringResource(R.string.modelo_borrar_titulo),
+            onCancelar = { porBorrar = null },
+            botones = {
+                BotonPlano(stringResource(R.string.cancelar), { porBorrar = null })
+                BotonDeTinta(stringResource(R.string.modelo_borrar), {
                     porBorrar = null
                     alcance.launch { onBorrar() }
-                }) { Text(stringResource(R.string.modelo_borrar), style = MaterialTheme.typography.labelLarge) }
+                }, peligro = true)
             },
-            dismissButton = {
-                TextButton(onClick = { porBorrar = null }) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
-            },
-        )
+        ) {
+            val texto = stringResource(R.string.modelo_borrar_texto) +
+                if (cantidad > 0) " " + pluralStringResource(R.plurals.modelo_borrar_reuniones, cantidad, cantidad) else ""
+            Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2)
+        }
     }
 }
