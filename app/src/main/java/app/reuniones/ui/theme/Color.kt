@@ -35,6 +35,18 @@ data class ReunionesColors(
     val mesActual: Color,
     /** Texto e ícono sobre el relleno de Pendientes (paso con fallo). */
     val sobrePendientes: Color,
+    /** Sombra de papeles, botones e imanes. Va siempre con transparencia. */
+    val sombra: Color,
+    /** Filo claro de lo que tiene volumen. */
+    val luz: Color,
+    /** El lado iluminado de lo que tiene volumen y es de papel. */
+    val relieve: Color,
+    /** La fibra que asoma en el borde rasgado de un papel. */
+    val fibra: Color,
+    /** La línea fina que separa del contenido el borde rasgado del header. */
+    val filo: Color,
+    /** El interior de una casilla. */
+    val casilla: Color,
 )
 
 val PizarraClara = ReunionesColors(
@@ -58,6 +70,12 @@ val PizarraClara = ReunionesColors(
     sobreGrabando = Color(0xFFFFFFFF),
     mesActual = Color(0xFF1A6F8C),
     sobrePendientes = Color(0xFFFFFFFF),
+    sombra = Color(0xFF141C18),
+    luz = Color(0xD9FFFFFF),
+    relieve = Color(0xFFFFFFFF),
+    fibra = Color(0xFFFFFFFF),
+    filo = Color(0x211E2226),
+    casilla = Color(0xFFFFFFFF),
 )
 
 val PizarronVerde = ReunionesColors(
@@ -81,6 +99,12 @@ val PizarronVerde = ReunionesColors(
     sobreGrabando = Color(0xFF1C2622),
     mesActual = Color(0xFF6CC3E0),
     sobrePendientes = Color(0xFF1C2622),
+    sombra = Color(0xFF000000),
+    luz = Color(0x42E9ECE6),
+    relieve = Color(0xFF33413B),
+    fibra = Color(0xFF8A9B93),
+    filo = Color(0x57E9ECE6),
+    casilla = Color(0x610C1426),
 )
 
 internal val LocalReunionesColors = staticCompositionLocalOf { PizarraClara }

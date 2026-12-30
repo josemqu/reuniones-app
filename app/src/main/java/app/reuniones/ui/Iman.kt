@@ -1,6 +1,5 @@
 package app.reuniones.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -24,12 +23,12 @@ fun colorDeHablante(hablante: Int): Color {
 }
 
 /**
- * Imán redondo de un Hablante: su color y la inicial de su nombre ("H" si todavía no tiene).
+ * Imán redondo de un Hablante, plano y con una sombra sutil: su color y la inicial de su nombre ("H" si todavía no tiene).
  * Los Hablantes con el mismo nombre son la misma persona y llevan el mismo color.
  */
 @Composable
 fun Iman(hablante: Int, nombres: Map<Int, String>, modifier: Modifier = Modifier, tamano: Dp = 26.dp) {
-    Box(modifier.size(tamano).background(colorDeHablante(personaDe(hablante, nombres)), CircleShape), contentAlignment = Alignment.Center) {
+    Box(modifier.size(tamano).planoConSombra(CircleShape, colorDeHablante(personaDe(hablante, nombres))), contentAlignment = Alignment.Center) {
         Text(inicialHablante(hablante, nombres), style = MaterialTheme.typography.labelMedium, color = Pizarra.colores.inicialIman)
     }
 }

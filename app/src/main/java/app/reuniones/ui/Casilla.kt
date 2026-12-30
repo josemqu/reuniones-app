@@ -23,10 +23,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.reuniones.ui.theme.Pizarra
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -54,6 +56,8 @@ private const val MS_TILDE = 260
 fun Casilla(marcada: Boolean, tinta: Color, modifier: Modifier = Modifier, orden: Int = 0, onCambio: ((Boolean) -> Unit)?) {
     val avance by animateFloatAsState(if (marcada) 1f else 0f, tween(if (marcada) MS_TILDE else 140), label = "tilde")
     val cuadrado = remember(orden) { medir(CUADRADOS[orden.mod(CUADRADOS.size)]) }
+    val interior = remember(orden) { PathParser().parsePathString(CUADRADOS[orden.mod(CUADRADOS.size)]).toPath() }
+    val colores = Pizarra.colores
     val tilde = remember(orden) { medir(TILDES[orden.mod(TILDES.size)]) }
     val fuente = remember { MutableInteractionSource() }
     val alTocar = if (onCambio == null) {
@@ -63,6 +67,10 @@ fun Casilla(marcada: Boolean, tinta: Color, modifier: Modifier = Modifier, orden
     }
     Box(modifier.then(alTocar), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(20.dp)) {
+            // El interior va en la escala del trazo (24×24), con una sombra que lo despega del papel.
+            scale(size.width / 24f, pivot = Offset.Zero) {
+                conSombra(interior, colores.casilla, colores.sombra.copy(alpha = 0.25f), 1.2f, 1.6f)
+            }
             fibron(cuadrado, 1f, tinta, 2.2.dp, orden)
             fibron(tilde, avance, tinta, 3.dp, orden)
         }
