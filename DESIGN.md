@@ -274,7 +274,7 @@ Pantalla Reunión: barra superior; título; fila fecha · duración · chip de e
 
 La base es plana: tres capas tonales (fondo, riel, superficie) y divisores de 1 dp. Encima hay tres recursos, y solo tres:
 
-- **Papel rasgado** (`Papel.kt`): un borde irregular, con una fibra clara de unos 3 dp que asoma y una sombra suave. La misma semilla da siempre el mismo borde. Lo usan el final del header, las partes del Resumen y «Tareas abiertas». La sombra del header crece en los primeros 60 dp de desplazamiento.
+- **Papel rasgado** (`Papel.kt`): un borde irregular, con una fibra clara de unos 3 dp que asoma y una sombra suave. La misma semilla da siempre el mismo borde. Lo usan el final del header, las partes del Resumen, «Tareas abiertas» y Grabando. La sombra del header crece en los primeros 60 dp de desplazamiento.
 - **Volumen** (`Volumen.kt`): luz desde arriba a la izquierda, filo claro y sombra corta. Lo usan las hojas de calendario, el botón de reproducir, los chips de hora, las casillas y «Volver al audio». Al apretar, el control se hunde al 95 %.
 - **Vidrio esmerilado** (`BarraDeVidrio.kt`): solo para controles que flotan sobre contenido. Desenfoque de 18 dp y fondo al 58 %. Necesita Android 12; antes, el fondo va al 96 % y no hay desenfoque.
 
@@ -299,7 +299,7 @@ Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebo
 - **Franjas y papeles:** el color se pinta de izquierda a derecha en 550 ms, 90 ms después de la anterior. El texto se lee desde el principio.
 - **Tarea hecha:** el tilde se dibuja en 260 ms y, cuando está por terminar, una raya de fibrón tacha el texto en 450 ms, renglón por renglón. En la Lista, la Tarea espera 900 ms antes de irse.
 - **Casilla:** cuadrado de fibrón de 20 dp, línea de 2,2 dp, con el tilde de 3 dp que se pasa del borde. El interior es claro (`casilla`), con una sombra corta. Hay cuatro cuadrados y tres tildes casi iguales. En las filas, su centro va en la misma vertical que los puntitos y el texto empieza a 8 dp, como el de ellos.
-- **Grabando:** el nivel de sonido son 50 barras de 3 dp en rojo de grabación, la más nueva a la derecha, en 300×48 dp. En pausa quedan en tinta al 25 % y el fondo pasa a amarillo. El punto rojo late.
+- **Grabando:** el nivel de sonido son 50 barras de 3 dp en rojo de grabación, la más nueva a la derecha, en 300×60 dp; hacia la izquierda se apagan. Van con el cronómetro en un papel rasgado rojo claro, con una luz suave detrás que crece con el sonido. En pausa, el papel pasa a amarillo, las barras quedan en tinta al 30 % y la luz se apaga. El punto rojo late.
 - **Cambio de pantalla:** 350 ms de costado; Grabando sube desde abajo.
 
 ### Pestañas
@@ -307,8 +307,7 @@ Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebo
 
 ### Botones
 - **Relleno tinta:** 56 dp, radio 16, fondo tinta, texto on-ink. Acción principal.
-- **Relleno grabación:** rojo de grabación, texto blanco. Terminar.
-- **Contorno:** sin relleno, borde de tinta de 2 dp. Pausar y Seguir.
+- **Barra de vidrio de Grabando:** a lo ancho. Pausar o Seguir va sin relleno; Terminar, en rojo de grabación. Los dos de 56 dp, radio 28.
 - **Texto:** color tinta Tareas.
 - **Pequeño:** 40 dp de alto, radio 12.
 - **Barra de vidrio de la Lista:** radio 32, 8 dp de aire. «Cargar audio» va sin relleno y «Grabar», con fondo tinta; los dos de 52 dp. El punto rojo de 16 dp es plano. Un reflejo cruza «Grabar» cada 5 s; con «Quitar animaciones», no.
