@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearEasing
@@ -453,7 +454,10 @@ fun ReunionScreen(
                 Aviso(R.drawable.ic_info, stringResource(R.string.grabacion_borrada_aviso))
                 Spacer(Modifier.height(16.dp))
             }
-            if (enPaginaTranscripcion) item { CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres, conHablantes = !reunion.enElTelefono) }
+            // Con filtro, los chips ya dicen quiénes hablan: la cabecera queda vacía, pero conserva su lugar en la cuenta de ítems.
+            if (enPaginaTranscripcion) item {
+                if (!conFiltro) CabeceraDeTranscripcion(transcripcion.orEmpty(), nombres, conHablantes = !reunion.enElTelefono)
+            }
             if (enPaginaTranscripcion && conFiltro) item {
                 FiltroDePersonas(personas, nombres, filtroActivo) { elegida ->
                     filtro = elegida
@@ -853,7 +857,12 @@ private fun Aviso(icono: Int, texto: String, brillo: Boolean = false) {
 /** Arriba de la Transcripción: "Todos" y un chip por persona. Elegir una deja ver solo lo que dijo. */
 @Composable
 private fun FiltroDePersonas(personas: List<Persona>, nombres: Map<Int, String>, elegida: Int?, onElegir: (Int?) -> Unit) {
-    LazyRow(Modifier.fillMaxWidth().selectableGroup().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // De borde a borde: un chip que no entra se corta en el borde de la pantalla, no antes.
+    LazyRow(
+        Modifier.sangrar(20.dp).fillMaxWidth().selectableGroup().padding(bottom = 4.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         item(key = "todos") { ChipParaElegir(stringResource(R.string.transcripcion_todos), elegida == null, onClick = { onElegir(null) }) }
         items(personas, key = { it.hablante }) { persona ->
             ChipParaElegir(persona.nombre, elegida == persona.hablante, onClick = { onElegir(persona.hablante) }) {
@@ -1057,49 +1066,53 @@ private fun FilaSegmento(
     }
     Row(
         Modifier
+            .sangrar(20.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (resaltado) colores.riel else Color.Transparent)
+            .background(fondoDeSegmento(resaltado))
             .semantics { selected = resaltado }
             .clickable(onClickLabel = stringResource(R.string.escuchar_desde_aqui), role = Role.Button, onClick = onEscuchar)
             .heightIn(min = 48.dp)
-            .padding(top = 2.dp, bottom = 10.dp, start = 8.dp, end = 8.dp),
+            .padding(top = 2.dp, bottom = 10.dp, start = 20.dp, end = 20.dp),
     ) {
         // Centrado con la fila del nombre, que mide 48 dp por su área táctil.
         Iman(segmento.hablante, nombres, Modifier.padding(top = 11.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (nombre != null) {
-                    // Tocar el nombre lo cambia. Al guardar, cambia en toda la Reunión.
-                    TextButton(
-                        onClick = onNombrar,
-                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = textoCambiar },
-                        contentPadding = PaddingValues(horizontal = 4.dp),
-                    ) {
-                        Text(nombre, style = MaterialTheme.typography.labelLarge, color = colores.tinta)
-                        Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = colores.tinta2)
+                // El nombre se achica o pasa de renglón antes que la hora, que va siempre entera.
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    if (nombre != null) {
+                        // Tocar el nombre lo cambia. Al guardar, cambia en toda la Reunión.
+                        TextButton(
+                            onClick = onNombrar,
+                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = textoCambiar },
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        ) {
+                            Text(nombre, style = MaterialTheme.typography.labelLarge, color = colores.tinta)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = colores.tinta2)
+                        }
+                    } else {
+                        Text(
+                            stringResource(R.string.hablante, segmento.hablante),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colores.tinta,
+                        )
                     }
-                } else {
-                    Text(
-                        stringResource(R.string.hablante, segmento.hablante),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colores.tinta,
-                    )
-                }
-                if (nombre == null) {
-                    TextButton(onClick = onNombrar, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = colores.tareas)
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.ponerle_nombre), style = MaterialTheme.typography.labelMedium, color = colores.tareas)
+                    if (nombre == null) {
+                        TextButton(onClick = onNombrar, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = colores.tareas)
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.ponerle_nombre), style = MaterialTheme.typography.labelMedium, color = colores.tareas)
+                        }
                     }
                 }
-                Spacer(Modifier.weight(1f))
                 Text(
                     formatoDuracion(segmento.inicio),
                     style = MaterialTheme.typography.labelMedium,
                     color = colores.tinta2,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
             Spacer(Modifier.height(2.dp))
@@ -1108,19 +1121,26 @@ private fun FilaSegmento(
     }
 }
 
+/** La frase que suena va en amarillo, de borde a borde, como marcada con resaltador. El color pasa de una a otra con suavidad. */
+@Composable
+private fun fondoDeSegmento(resaltado: Boolean): Color {
+    val amarillo = Pizarra.colores.fondoTemas
+    return animateColorAsState(if (resaltado) amarillo else amarillo.copy(alpha = 0f), tween(300), label = "resaltado").value
+}
+
 /** Un segmento de una Transcripción en el teléfono: una sola voz, sin rótulo de Hablante ni forma de ponerle nombre. Solo la hora y el texto. */
 @Composable
 private fun FilaSegmentoSinHablante(segmento: Segmento, resaltado: Boolean, onEscuchar: () -> Unit) {
     val colores = Pizarra.colores
     Column(
         Modifier
+            .sangrar(20.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (resaltado) colores.riel else Color.Transparent)
+            .background(fondoDeSegmento(resaltado))
             .semantics { selected = resaltado }
             .clickable(onClickLabel = stringResource(R.string.escuchar_desde_aqui), role = Role.Button, onClick = onEscuchar)
             .heightIn(min = 48.dp)
-            .padding(vertical = 10.dp, horizontal = 8.dp),
+            .padding(vertical = 10.dp, horizontal = 20.dp),
     ) {
         Text(formatoDuracion(segmento.inicio), style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
         Spacer(Modifier.height(2.dp))

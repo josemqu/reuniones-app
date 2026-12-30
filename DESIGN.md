@@ -238,7 +238,7 @@ Las tintas de las partes, la paleta de imanes, `recording`, `okContainer` y `sha
 ### Named Rules
 **La regla de una tinta por parte.** Temas, Decisiones, Tareas y Pendientes tienen cada una su tinta, y no cambia entre pantallas. Una tinta nunca se reutiliza para otra cosa.
 
-**La regla de la franja.** Cada parte tiene también un fondo suave, que llena un papel (o una franja, en la Lista) de borde a borde. Claro / oscuro: Temas `#F6E8A6` / `#4D4519`, Decisiones `#D3EEDC` / `#1F4A33`, Tareas `#D8E4FC` / `#263C68`, Pendientes `#FBDCD6` / `#5B2C28`. El texto va en tinta y el título en la tinta de la parte. El fondo de Temas también marca una Grabación en pausa; el de Pendientes, una Grabación en curso en la Lista.
+**La regla de la franja.** Cada parte tiene también un fondo suave, que llena un papel (o una franja, en la Lista) de borde a borde. Claro / oscuro: Temas `#F6E8A6` / `#4D4519`, Decisiones `#D3EEDC` / `#1F4A33`, Tareas `#D8E4FC` / `#263C68`, Pendientes `#FBDCD6` / `#5B2C28`. El texto va en tinta y el título en la tinta de la parte. El fondo de Temas también marca una Grabación en pausa y la frase que suena en la Transcripción; el de Pendientes, una Grabación en curso en la Lista.
 
 **La regla del rojo.** Rojo significa atención (grabando, error, Pendientes) y siempre va con ícono o texto. No es decoración.
 
@@ -322,7 +322,7 @@ Abre con una hoja de calendario de 72 dp (radio 12): banda de 20 dp con el mes y
 Cuatro papeles rasgados y apilados, en el orden Temas, Decisiones, Tareas, Pendientes. Cada uno: trazo de 34×10 dp, título en Title Large con la tinta de la parte, cuenta a la derecha y su lista, sin divisores. Temas, Decisiones y Pendientes: cada ítem abre con un puntito de fibrón (unos 5,6 dp, en una caja de 12 dp) con la tinta de la parte; hay seis variantes casi iguales y dos seguidas nunca se repiten. Va a 8 dp del texto y centrado con su primer renglón. Entre ítems hay 16 dp, con o sin chip de hora (24 dp de alto). Tareas: imán del responsable de 26–30 dp; a su lado, "quién · fecha" en tinta secundaria y, debajo, el texto con su chip.
 
 ### Transcripción
-Cabecera de palabras guía sobre el riel. Cada segmento: imán de 26 dp, nombre del Hablante, hora a la derecha, texto de 16 dp. "Poner nombre" es una acción de texto en tinta Tareas dentro de 48 dp de alto táctil.
+Arriba, un chip por persona para filtrar (36 dp, radio 14, con volumen), de borde a borde. Si habla una sola persona no hay chips y va la cabecera sobre el riel, con las horas y el nombre. La frase que suena, o a la que llevó una Mención, va sobre el amarillo de Temas, de borde a borde. Cada segmento: imán de 26 dp, nombre del Hablante, hora a la derecha, texto de 16 dp. "Poner nombre" es una acción de texto en tinta Tareas dentro de 48 dp de alto táctil.
 
 ### Campos
 56 dp, radio 12, borde de divisor de 1 dp sobre superficie. Foco: borde de 2 dp en tinta. Error: borde de 2 dp en tinta Pendientes y mensaje con ícono.

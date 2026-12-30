@@ -1,6 +1,5 @@
 package app.reuniones.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -27,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.reuniones.ui.theme.Pizarra
 
 /**
- * Un chip de 32 dp, radio 8, con fondo chip; elegido, con fondo tinta. El área táctil es de 48 dp.
+ * Un chip de 36 dp, radio 14, con volumen; elegido, con fondo tinta. El área táctil es de 48 dp.
  * Con [elegido] en null es un botón (no queda elegido). [adelante] va antes del texto, por ejemplo un imán.
  */
 @Composable
@@ -42,7 +40,7 @@ fun ChipParaElegir(
     val marcado = elegido == true
     // El área táctil es de 48 dp, pero la onda del toque queda dentro del chip, no en el recuadro de 48.
     val fuente = remember { MutableInteractionSource() }
-    val forma = RoundedCornerShape(8.dp)
+    val forma = RoundedCornerShape(14.dp)
     val toque = if (elegido == null) {
         Modifier.clickable(fuente, null, role = Role.Button, onClick = onClick)
     } else {
@@ -51,9 +49,10 @@ fun ChipParaElegir(
     Box(modifier.heightIn(min = 48.dp).then(toque), contentAlignment = Alignment.Center) {
         Row(
             Modifier
-                .height(32.dp)
+                .heightIn(min = 36.dp)
+                .hundir(fuente)
+                .volumen(forma, if (marcado) colores.tinta else colores.chip, enTinta = marcado, altura = 1.dp)
                 .clip(forma)
-                .background(if (marcado) colores.tinta else colores.chip)
                 .indication(fuente, ripple())
                 .padding(start = if (adelante != null) 6.dp else 12.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
