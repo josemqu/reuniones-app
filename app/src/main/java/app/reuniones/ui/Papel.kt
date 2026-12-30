@@ -98,15 +98,23 @@ fun BordeDelHeader(desplazado: () -> Float, modifier: Modifier = Modifier) {
 val ARRIBA_DE_PAPEL_SUELTO = 18.dp
 val ABAJO_DE_PAPEL_SUELTO = ALTO_BORDE_RASGADO
 
-/** Un papel solo, rasgado arriba y abajo, con su sombra. El color se pinta de izquierda a derecha según [pintado]. */
+/**
+ * Un papel solo, rasgado arriba y abajo, con su sombra. El color se pinta de izquierda a derecha según [pintado].
+ * Con [rasgadoArriba] en false sale de abajo del header, que ya tiene su propio borde.
+ */
 @Composable
-internal fun Modifier.papelSuelto(color: Color, semilla: Int, pintado: () -> Float): Modifier {
+internal fun Modifier.papelSuelto(color: Color, semilla: Int, rasgadoArriba: Boolean = true, pintado: () -> Float): Modifier {
     val colores = Pizarra.colores
     return drawWithCache {
         fun contorno(fibra: Boolean) = Path().apply {
             val techo = ARRIBA_DE_PAPEL_SUELTO.toPx()
             val piso = size.height - ABAJO_DE_PAPEL_SUELTO.toPx()
-            puntosRasgados(size.width, semilla, fibra).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, techo - p.y) else lineTo(p.x, techo - p.y) }
+            if (rasgadoArriba) {
+                puntosRasgados(size.width, semilla, fibra).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, techo - p.y) else lineTo(p.x, techo - p.y) }
+            } else {
+                moveTo(0f, 0f)
+                lineTo(size.width, 0f)
+            }
             puntosRasgados(size.width, semilla + 1, fibra).asReversed().forEach { lineTo(it.x, piso + it.y) }
             close()
         }
@@ -117,6 +125,21 @@ internal fun Modifier.papelSuelto(color: Color, semilla: Int, pintado: () -> Flo
                 conSombra(fibra, colores.fibra, colores.sombra.copy(alpha = 0.24f), 2.dp.toPx(), 5.dp.toPx())
                 drawPath(papel, color)
             }
+        }
+    }
+}
+
+/** Una hoja que sube desde el borde de abajo de la pantalla: rasgada arriba. Necesita [ARRIBA_DE_PAPEL_SUELTO] para su borde. */
+@Composable
+internal fun Modifier.papelDesdeAbajo(color: Color, semilla: Int): Modifier {
+    val colores = Pizarra.colores
+    return drawWithCache {
+        val base = ARRIBA_DE_PAPEL_SUELTO.toPx()
+        val papel = hoja(puntosRasgados(size.width, semilla, fibra = false), base, -1, size.height)
+        val fibra = hoja(puntosRasgados(size.width, semilla, fibra = true), base, -1, size.height)
+        onDrawBehind {
+            conSombra(fibra, colores.fibra, colores.sombra.copy(alpha = 0.27f), -2.dp.toPx(), 5.dp.toPx())
+            drawPath(papel, color)
         }
     }
 }

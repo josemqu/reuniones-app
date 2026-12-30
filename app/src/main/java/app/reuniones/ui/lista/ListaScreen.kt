@@ -1,17 +1,23 @@
 package app.reuniones.ui.lista
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.style.TextAlign
+import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
+import app.reuniones.ui.ARRIBA_DE_PAPEL_SUELTO
+import app.reuniones.ui.avanceDeFranja
+import app.reuniones.ui.papelSuelto
+import app.reuniones.ui.BotonGrabar
 import androidx.compose.material3.FabPosition
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.reuniones.ui.BarraDeVidrio
-import app.reuniones.ui.reflejo
 import app.reuniones.ui.detrasDelVidrio
 import app.reuniones.ui.rememberFondoDeVidrio
 import app.reuniones.ui.BordeDelHeader
 import app.reuniones.ui.ALTO_BORDE_RASGADO
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -140,17 +145,7 @@ fun ListaScreen(
                     Icon(painterResource(R.drawable.ic_upload_file), contentDescription = null, tint = colores.tinta, modifier = Modifier.size(20.dp))
                     Text(stringResource(R.string.cargar_audio), style = MaterialTheme.typography.labelLarge, color = colores.tinta)
                 }
-                Row(
-                    Modifier.clip(RoundedCornerShape(26.dp)).background(colores.tinta).reflejo(colores.fondo.copy(alpha = 0.3f))
-                        .clickable(role = Role.Button, onClick = onGrabar)
-                        .heightIn(min = 52.dp).padding(start = 18.dp, end = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    // Plano: sin brillo ni volumen.
-                    Box(Modifier.size(16.dp).background(colores.grabando, CircleShape))
-                    Text(stringResource(R.string.grabar), style = MaterialTheme.typography.labelLarge, color = colores.fondo, maxLines = 1)
-                }
+                BotonGrabar(onGrabar)
             }
         },
     ) { padding ->
@@ -158,7 +153,7 @@ fun ListaScreen(
         avisosDeSaldo.forEach { AvisoDeSaldoEnLista(it, onAjustes) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         if (filas.isEmpty() && tareasAbiertas.isEmpty()) {
-            ListaVacia(Modifier)
+            ListaVacia(Modifier.detrasDelVidrio(vidrio))
         } else {
             LazyColumn(
                 Modifier.fillMaxSize().detrasDelVidrio(vidrio),
@@ -295,15 +290,21 @@ private fun EtiquetaDeGrupo(grupo: GrupoDeFecha, abierto: Boolean, cantidad: Int
 @Composable
 private fun ListaVacia(modifier: Modifier = Modifier) {
     val colores = Pizarra.colores
+    // Se puede desplazar: con el teléfono acostado o letra grande no entra entero.
     Column(
-        modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, bottom = 140.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = ALTO_BORDE_RASGADO, bottom = 112.dp),
         verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Garabato(colores.tinta)
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.lista_vacia_titulo), style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.lista_vacia_texto), style = MaterialTheme.typography.bodyLarge, color = colores.tinta2)
+        Column(
+            Modifier.fillMaxWidth().papelSuelto(colores.fondoTemas, semilla = 50, pintado = avanceDeFranja(0))
+                .padding(start = 32.dp, end = 32.dp, top = ARRIBA_DE_PAPEL_SUELTO + 24.dp, bottom = ABAJO_DE_PAPEL_SUELTO + 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Garabato(colores.tinta)
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.lista_vacia_titulo), style = MaterialTheme.typography.headlineSmall, color = colores.tinta, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.lista_vacia_texto), style = MaterialTheme.typography.bodyLarge, color = colores.tinta, textAlign = TextAlign.Center)
+        }
     }
 }

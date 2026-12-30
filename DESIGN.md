@@ -251,7 +251,7 @@ Las tintas de las partes, la paleta de imanes, `recording`, `okContainer` y `sha
 ### Hierarchy (valores del CSS, a pasar a sp)
 - **Timer** (300, 88, lh 1, ancho 75 %): cronómetro de Grabando. Escala propia.
 - **Headline Large** (800, 26, lh 1.15, ancho 80 %): título de Reunión y primer uso.
-- **Headline Medium** (800, 24, ancho 82 %): título de estado vacío; la hoja inferior usa 22 en el mismo estilo.
+- **Headline Medium** (800, 24, ancho 82 %): título de Ajustes y de «Antes de grabar». El estado vacío, las hojas y las preguntas usan Headline Small.
 - **Title Large** (750, 21, ancho 82 %): título de la barra superior.
 - **Title Medium** (620, 16): título de fila de la Lista.
 - **Body Large** (400, 16, lh 1.4–1.5): Resumen y Transcripción.
@@ -274,8 +274,8 @@ Pantalla Reunión: barra superior; título; fila fecha · duración · chip de e
 
 La base es plana: tres capas tonales (fondo, riel, superficie) y divisores de 1 dp. Encima hay tres recursos, y solo tres:
 
-- **Papel rasgado** (`Papel.kt`): un borde irregular, con una fibra clara de unos 3 dp que asoma y una sombra suave. La misma semilla da siempre el mismo borde. Lo usan el final del header, las partes del Resumen, «Tareas abiertas» y Grabando. La sombra del header crece en los primeros 60 dp de desplazamiento.
-- **Volumen** (`Volumen.kt`): luz desde arriba a la izquierda, filo claro y sombra corta. Lo usan las hojas de calendario, el botón de reproducir, los chips de hora, las casillas y «Volver al audio». Al apretar, el control se hunde al 95 %.
+- **Papel rasgado** (`Papel.kt`): un borde irregular, con una fibra clara de unos 3 dp que asoma y una sombra suave. La misma semilla da siempre el mismo borde. Lo usan el final del header, las partes del Resumen, «Tareas abiertas», Grabando, los estados (vacía, procesando, sin transcribir, con error), el encabezado de Ajustes y de «Antes de grabar», las hojas inferiores y las preguntas. La sombra del header crece en los primeros 60 dp de desplazamiento.
+- **Volumen** (`Volumen.kt`): luz desde arriba a la izquierda, filo claro y sombra corta. Lo usan las hojas de calendario, el botón de reproducir, los chips de hora, las casillas, «Volver al audio», los botones de tinta y de papel (`Botones.kt`), los discos de los pasos y de los permisos y el selector de tema. El disco de un paso con fallo es rojo plano. Al apretar, el control se hunde al 95 %.
 - **Vidrio esmerilado** (`BarraDeVidrio.kt`): solo para controles que flotan sobre contenido. Desenfoque de 18 dp y fondo al 58 %. Necesita Android 12; antes, el fondo va al 96 % y no hay desenfoque.
 
 Los imanes de los Hablantes son planos, con una sombra apenas visible. La hoja inferior se separa con scrim.
@@ -285,7 +285,7 @@ Los imanes de los Hablantes son planos, con una sombra apenas visible. La hoja i
 
 ## Shapes
 
-Escala corta: chips 8, campos y botones pequeños 12, botones, FAB y caja de error 16, notificación 24, hoja inferior 28 arriba. Botones de ícono, reproducir e imanes son círculos. Barras de progreso y de reproducción de 4 dp con puntas redondas. Marcador de pasos: círculo de 32 dp con borde de 2 dp.
+Escala corta: chips 8, campos y botones pequeños 12, opciones, selector de tema y campos de las hojas 14, botones 16, notificación 24. Botones de ícono, reproducir e imanes son círculos. Barras de progreso y de reproducción de 4 dp con puntas redondas. Marcador de pasos: disco con volumen de 40 dp al procesar, 36 dp en Ajustes; los permisos, 44 dp.
 
 ## Components
 
@@ -330,8 +330,8 @@ Arriba, un chip por persona para filtrar (36 dp, radio 14, con volumen), de bord
 ### Reproductor
 Fijo abajo, fondo riel, borde superior de 1 dp. Botón de reproducir de 48 dp en tinta; barra de 4 dp con pulgar de 16 dp.
 
-### Hoja inferior y notificación
-Hoja: radio superior 28, asa de 32×4 dp, scrim 45 %. Notificación fija: radio 24, acciones de 40 dp de alto.
+### Hoja inferior, preguntas y notificación
+Hoja (`HojaRasgada`): sube desde abajo, rasgada arriba, sin asa; se baja al deslizarla. La usan «¿Transcribís la Reunión?» y «Ponerle nombre». Pregunta corta (`DialogoDePapel`): papel rasgado en el centro, con «Cancelar» plano y la acción en tinta, o en rojo si borra. Notificación fija: radio 24, acciones de 40 dp de alto.
 
 ## Do's and Don'ts
 

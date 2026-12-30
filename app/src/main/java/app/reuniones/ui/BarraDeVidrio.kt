@@ -1,5 +1,17 @@
 package app.reuniones.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import app.reuniones.R
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
@@ -145,3 +157,19 @@ fun Modifier.reflejo(color: Color): Modifier {
 }
 
 private const val ENTRE_REFLEJOS_MS = 5000L
+
+/** «Grabar», para una [BarraDeVidrio]. El punto rojo es plano: sin brillo ni volumen. */
+@Composable
+fun BotonGrabar(onClick: () -> Unit) {
+    val colores = Pizarra.colores
+    Row(
+        Modifier.clip(RoundedCornerShape(26.dp)).background(colores.tinta).reflejo(colores.fondo.copy(alpha = 0.3f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 52.dp).padding(start = 18.dp, end = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(16.dp).background(colores.grabando, CircleShape))
+        Text(stringResource(R.string.grabar), style = MaterialTheme.typography.labelLarge, color = colores.fondo, maxLines = 1)
+    }
+}

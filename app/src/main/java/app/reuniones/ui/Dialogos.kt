@@ -1,5 +1,14 @@
 package app.reuniones.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -14,25 +23,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.foundation.selection.selectable
 import app.reuniones.reuniones.FormaDeTranscripcion
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -42,7 +41,6 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
@@ -74,85 +72,78 @@ fun TranscribirDialog(
     val colores = Pizarra.colores
     var elegida by remember(pregunta.reunion.id) { mutableStateOf(pregunta.marcada) }
     val faltaElModelo = elegida == FormaDeTranscripcion.EN_EL_TELEFONO && !pregunta.modeloListo
-    AlertDialog(
-        onDismissRequest = onAhoraNo,
-        containerColor = colores.fondo,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(stringResource(R.string.transcribir_titulo), style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column {
-                Text(
-                    stringResource(R.string.transcribir_texto, formatoDuracion(pregunta.reunion.duracion)),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colores.tinta2,
-                )
-                Spacer(Modifier.height(12.dp))
-                FilaDeForma(
-                    titulo = stringResource(R.string.forma_telefono),
-                    detalle = if (pregunta.modeloListo) {
+    HojaRasgada(onCerrar = onAhoraNo) { bajarY ->
+        Text(
+            stringResource(R.string.transcribir_titulo),
+            style = MaterialTheme.typography.headlineSmall,
+            color = colores.tinta,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.transcribir_texto, formatoDuracion(pregunta.reunion.duracion)),
+            style = MaterialTheme.typography.bodyLarge,
+            color = colores.tinta2,
+        )
+        Spacer(Modifier.height(14.dp))
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OpcionConRadio(
+                titulo = stringResource(R.string.forma_telefono),
+                detalle = if (pregunta.modeloListo) {
+                    stringResource(R.string.forma_telefono_detalle, formatoDuracion(pregunta.tiempoEnElTelefono))
+                } else {
+                    stringResource(R.string.forma_telefono_sin_modelo, formatoMegabytes(pregunta.pesoDelModelo)) + "\n" +
                         stringResource(R.string.forma_telefono_detalle, formatoDuracion(pregunta.tiempoEnElTelefono))
-                    } else {
-                        stringResource(R.string.forma_telefono_sin_modelo, formatoMegabytes(pregunta.pesoDelModelo)) + "\n" +
-                            stringResource(R.string.forma_telefono_detalle, formatoDuracion(pregunta.tiempoEnElTelefono))
-                    },
-                    elegida = elegida == FormaDeTranscripcion.EN_EL_TELEFONO,
-                    onElegir = { elegida = FormaDeTranscripcion.EN_EL_TELEFONO },
-                )
-                FilaDeForma(
-                    titulo = stringResource(R.string.forma_nube),
-                    detalle = stringResource(R.string.forma_nube_detalle, formatoDolares(pregunta.dolares), formatoDuracion(pregunta.tiempoEnLaNube)),
-                    elegida = elegida == FormaDeTranscripcion.EN_LA_NUBE,
-                    onElegir = { elegida = FormaDeTranscripcion.EN_LA_NUBE },
-                )
-                if (pregunta.sePuedeDescartar) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.transcribir_texto_corta), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onTranscribir(elegida) }) {
-                Text(
-                    stringResource(if (faltaElModelo) R.string.descargar_y_transcribir else R.string.transcribir),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        },
-        dismissButton = {
-            Row {
-                if (pregunta.sePuedeDescartar) {
-                    TextButton(onClick = onDescartar) {
-                        Text(stringResource(R.string.descartar), style = MaterialTheme.typography.labelLarge, color = colores.pendientes)
-                    }
-                }
-                TextButton(onClick = onAhoraNo) { Text(stringResource(R.string.ahora_no), style = MaterialTheme.typography.labelLarge) }
-            }
-        },
-    )
+                },
+                icono = R.drawable.ic_smartphone,
+                elegida = elegida == FormaDeTranscripcion.EN_EL_TELEFONO,
+                onClick = { elegida = FormaDeTranscripcion.EN_EL_TELEFONO },
+            )
+            OpcionConRadio(
+                titulo = stringResource(R.string.forma_nube),
+                detalle = stringResource(R.string.forma_nube_detalle, formatoDolares(pregunta.dolares), formatoDuracion(pregunta.tiempoEnLaNube)),
+                icono = R.drawable.ic_cloud,
+                elegida = elegida == FormaDeTranscripcion.EN_LA_NUBE,
+                onClick = { elegida = FormaDeTranscripcion.EN_LA_NUBE },
+            )
+        }
+        if (pregunta.sePuedeDescartar) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.transcribir_texto_corta), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        }
+        Spacer(Modifier.height(18.dp))
+        FilaDeBotones {
+            if (pregunta.sePuedeDescartar) BotonPlano(stringResource(R.string.descartar), { bajarY(onDescartar) }, color = colores.pendientes)
+            BotonPlano(stringResource(R.string.ahora_no), { bajarY(onAhoraNo) })
+            BotonDeTinta(
+                stringResource(if (faltaElModelo) R.string.descargar_y_transcribir else R.string.transcribir),
+                { bajarY { onTranscribir(elegida) } },
+            )
+        }
+    }
 }
 
-/** Una fila con botón de radio: una forma de transcribir, con lo que cuesta, lo que tarda y si sale con Hablantes. */
+/** Una opción con botón de radio, texto e ícono. La elegida lleva borde de tinta y una sombra suave. */
 @Composable
-private fun FilaDeForma(titulo: String, detalle: String, elegida: Boolean, onElegir: () -> Unit) {
+internal fun OpcionConRadio(titulo: String, detalle: String, icono: Int, elegida: Boolean, onClick: () -> Unit) {
     val colores = Pizarra.colores
+    val forma = RoundedCornerShape(14.dp)
     Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .selectable(selected = elegida, role = Role.RadioButton, onClick = onElegir)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .then(if (elegida) Modifier.planoConSombra(forma, colores.fondo) else Modifier.background(colores.fondo, forma))
+            .clip(forma)
+            .border(if (elegida) 2.dp else 1.dp, if (elegida) colores.tinta else colores.divisor, forma)
+            .selectable(selected = elegida, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(
-            selected = elegida,
-            onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = colores.tinta, unselectedColor = colores.tinta2),
-        )
-        Column {
+        Box(Modifier.size(20.dp).border(if (elegida) 6.dp else 2.dp, if (elegida) colores.tinta else colores.tinta2, CircleShape))
+        Column(Modifier.weight(1f)) {
             Text(titulo, style = MaterialTheme.typography.titleMedium, color = colores.tinta)
             Text(detalle, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
         }
+        Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -175,19 +166,14 @@ fun RehacerResumenDialog(aviso: AvisoDeRehacer, onRehacer: () -> Unit, onCancela
         perdes,
         aviso.dolares?.let { stringResource(R.string.rehacer_resumen_costo, formatoDolares(it)) },
     ).joinToString(" ")
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        containerColor = colores.fondo,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(stringResource(R.string.rehacer_resumen_titulo), style = MaterialTheme.typography.headlineSmall) },
-        text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
-        confirmButton = {
-            TextButton(onClick = onRehacer) { Text(stringResource(R.string.rehacer_resumen_boton), style = MaterialTheme.typography.labelLarge) }
+    DialogoDePapel(
+        titulo = stringResource(R.string.rehacer_resumen_titulo),
+        onCancelar = onCancelar,
+        botones = {
+            BotonPlano(stringResource(R.string.cancelar), onCancelar)
+            BotonDeTinta(stringResource(R.string.rehacer_resumen_boton), onRehacer)
         },
-        dismissButton = {
-            TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
-        },
-    )
+    ) { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) }
 }
 
 /** Avisa que transcribir en la nube reemplaza la Transcripción y el Resumen, y cuánto cuesta, antes de pedirlo. */
@@ -204,19 +190,14 @@ fun TranscribirEnLaNubeDialog(aviso: AvisoDeTranscribirEnLaNube, onTranscribir: 
         perdes,
         stringResource(R.string.rehacer_resumen_costo, formatoDolares(aviso.dolares)),
     ).joinToString(" ")
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        containerColor = colores.fondo,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(stringResource(R.string.transcribir_en_la_nube_titulo), style = MaterialTheme.typography.headlineSmall) },
-        text = { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
-        confirmButton = {
-            TextButton(onClick = onTranscribir) { Text(stringResource(R.string.transcribir_en_la_nube_boton), style = MaterialTheme.typography.labelLarge) }
+    DialogoDePapel(
+        titulo = stringResource(R.string.transcribir_en_la_nube_titulo),
+        onCancelar = onCancelar,
+        botones = {
+            BotonPlano(stringResource(R.string.cancelar), onCancelar)
+            BotonDeTinta(stringResource(R.string.transcribir_en_la_nube_boton), onTranscribir)
         },
-        dismissButton = {
-            TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
-        },
-    )
+    ) { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) }
 }
 
 /** Confirma borrar la Reunión entera. */
@@ -227,21 +208,14 @@ fun BorrarReunionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
 @Composable
 private fun BorrarDialog(titulo: Int, texto: Int, onBorrar: () -> Unit, onCancelar: () -> Unit) {
     val colores = Pizarra.colores
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        containerColor = colores.fondo,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(stringResource(titulo), style = MaterialTheme.typography.headlineSmall) },
-        text = { Text(stringResource(texto), style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) },
-        confirmButton = {
-            TextButton(onClick = onBorrar) {
-                Text(stringResource(R.string.borrar), style = MaterialTheme.typography.labelLarge, color = colores.pendientes)
-            }
+    DialogoDePapel(
+        titulo = stringResource(titulo),
+        onCancelar = onCancelar,
+        botones = {
+            BotonPlano(stringResource(R.string.cancelar), onCancelar)
+            BotonDeTinta(stringResource(R.string.borrar), onBorrar, peligro = true)
         },
-        dismissButton = {
-            TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
-        },
-    )
+    ) { Text(stringResource(texto), style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) }
 }
 
 /** Cambia el título de la Reunión. Vacío, la Reunión queda sin título. */
@@ -266,7 +240,6 @@ fun TituloDialog(actual: String, onGuardar: (String) -> Unit, onCancelar: () -> 
  * [voces] es cuántos Hablantes tiene la persona: si son más de uno, una casilla (marcada al empezar) cambia
  * el nombre escrito en todos. [onGuardar] recibe el nombre y si cambia en todas sus voces.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NombreHablanteHoja(
     hablante: Int,
@@ -289,81 +262,68 @@ fun NombreHablanteHoja(
     val escrito = claveDeNombre(valor.text)
     val mostradas = opciones.filter { claveDeNombre(it) != claveDeNombre(actual) }
         .filter { escrito.isEmpty() || escrito == claveDeNombre(actual) || claveDeNombre(it).contains(escrito) }
-    ModalBottomSheet(
-        onDismissRequest = onCancelar,
-        containerColor = colores.fondo,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
+    HojaRasgada(onCerrar = onCancelar) { bajarY ->
         EnfocarYAbrirElTeclado(foco)
-        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Text(
+            stringResource(if (actual.isEmpty()) R.string.ponerle_nombre else R.string.cambiar_nombre),
+            style = MaterialTheme.typography.headlineSmall, color = colores.tinta)
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Iman(hablante, nombres)
+            Spacer(Modifier.width(10.dp))
             Text(
-                stringResource(if (actual.isEmpty()) R.string.ponerle_nombre else R.string.cambiar_nombre),
-                style = MaterialTheme.typography.headlineSmall, color = colores.tinta)
+                if (frases > 1) {
+                    pluralStringResource(R.plurals.hablante_dice_y_mas, frases - 1, numero, ejemplo, frases - 1)
+                } else {
+                    stringResource(R.string.hablante_dice, numero, ejemplo)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = colores.tinta2,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = valor,
+            onValueChange = { valor = it },
+            label = { Text(stringResource(R.string.nombre_etiqueta)) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            modifier = Modifier.fillMaxWidth().focusRequester(foco),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.nombre_se_ve_en), style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
+        if (mostradas.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Iman(hablante, nombres)
-                Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.nombres_usados), style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(mostradas, key = { it }) { nombre ->
+                    ChipParaElegir(nombre, elegido = null, onClick = { bajarY { onGuardar(nombre, false) } })
+                }
+            }
+        }
+        if (conVarias) {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(value = todasSusVoces, role = Role.Checkbox, onValueChange = { todasSusVoces = it }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Casilla(todasSusVoces, colores.tinta, onCambio = null)
+                Spacer(Modifier.width(12.dp))
                 Text(
-                    if (frases > 1) {
-                        pluralStringResource(R.plurals.hablante_dice_y_mas, frases - 1, numero, ejemplo, frases - 1)
-                    } else {
-                        stringResource(R.string.hablante_dice, numero, ejemplo)
-                    },
+                    pluralStringResource(R.plurals.cambiar_en_sus_voces, voces, voces),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colores.tinta2,
+                    color = colores.tinta,
                 )
             }
-            Spacer(Modifier.height(16.dp))
-            OutlinedTextField(
-                value = valor,
-                onValueChange = { valor = it },
-                label = { Text(stringResource(R.string.nombre_etiqueta)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                modifier = Modifier.fillMaxWidth().focusRequester(foco),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.nombre_se_ve_en), style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
-            if (mostradas.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.nombres_usados), style = MaterialTheme.typography.labelMedium, color = colores.tinta2)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(mostradas, key = { it }) { nombre ->
-                        ChipParaElegir(nombre, elegido = null, onClick = { onGuardar(nombre, false) })
-                    }
-                }
-            }
-            if (conVarias) {
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .toggleable(value = todasSusVoces, role = Role.Checkbox, onValueChange = { todasSusVoces = it }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Casilla(todasSusVoces, colores.tinta, onCambio = null)
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        pluralStringResource(R.plurals.cambiar_en_sus_voces, voces, voces),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colores.tinta,
-                    )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onCancelar, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge, color = colores.tinta)
-                }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { onGuardar(valor.text, conVarias && todasSusVoces) },
-                    colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.guardar), style = MaterialTheme.typography.labelLarge) }
-            }
+        }
+        Spacer(Modifier.height(16.dp))
+        FilaDeBotones {
+            BotonPlano(stringResource(R.string.cancelar), { bajarY(onCancelar) })
+            BotonDeTinta(stringResource(R.string.guardar), { bajarY { onGuardar(valor.text, conVarias && todasSusVoces) } })
         }
     }
 }
@@ -396,39 +356,31 @@ private fun TextoDialog(
     val colores = Pizarra.colores
     var valor by remember { mutableStateOf(TextFieldValue(actual, TextRange(0, actual.length))) }
     val foco = remember { FocusRequester() }
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        containerColor = colores.fondo,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(titulo, style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            EnfocarYAbrirElTeclado(foco)
-            Column {
-                if (explicacion != null) {
-                    Text(explicacion, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
-                    Spacer(Modifier.height(16.dp))
-                }
-                OutlinedTextField(
-                    value = valor,
-                    onValueChange = { valor = it },
-                    label = { Text(etiqueta) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().focusRequester(foco),
-                )
-                if (aviso != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(aviso, style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
-                }
-            }
+    DialogoDePapel(
+        titulo = titulo,
+        onCancelar = onCancelar,
+        botones = {
+            BotonPlano(stringResource(R.string.cancelar), onCancelar)
+            BotonDeTinta(stringResource(R.string.guardar), { onGuardar(valor.text) })
         },
-        confirmButton = {
-            TextButton(onClick = { onGuardar(valor.text) }) {
-                Text(stringResource(R.string.guardar), style = MaterialTheme.typography.labelLarge)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancelar) { Text(stringResource(R.string.cancelar), style = MaterialTheme.typography.labelLarge) }
-        },
-    )
+    ) {
+        EnfocarYAbrirElTeclado(foco)
+        if (explicacion != null) {
+            Text(explicacion, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+            Spacer(Modifier.height(16.dp))
+        }
+        OutlinedTextField(
+            value = valor,
+            onValueChange = { valor = it },
+            label = { Text(etiqueta) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth().focusRequester(foco),
+        )
+        if (aviso != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(aviso, style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
+        }
+    }
 }

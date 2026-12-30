@@ -1,5 +1,15 @@
 package app.reuniones.ui.reunion
 
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
+import app.reuniones.ui.ARRIBA_DE_PAPEL_SUELTO
+import app.reuniones.ui.avanceDeFranja
+import app.reuniones.ui.papelSuelto
+import app.reuniones.ui.BotonPlano
+import app.reuniones.ui.BotonDeTinta
 import app.reuniones.ui.avanceDelTachado
 import app.reuniones.ui.CasillaDeFila
 import androidx.compose.ui.draw.clip
@@ -58,7 +68,6 @@ import app.reuniones.reuniones.textoParaCompartir
 import app.reuniones.ui.NombreHablanteHoja
 import app.reuniones.ui.Iman
 import app.reuniones.ui.formatoDolares
-import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.reuniones.cabeceraTranscripcion
 import app.reuniones.reuniones.Persona
 import app.reuniones.reuniones.personaDe
@@ -84,7 +93,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -112,23 +120,19 @@ import app.reuniones.reuniones.enElTelefono
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.rehaceElResumen
 import app.reuniones.reuniones.PasoProcesamiento
-import app.reuniones.reuniones.Precios
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.Segmento
 import app.reuniones.reuniones.inicioEnMs
 import app.reuniones.reuniones.Tarea
-import app.reuniones.ui.Trazo
 import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.brillo
 import app.reuniones.ui.detalleError
 import app.reuniones.ui.esDeClave
-import app.reuniones.ui.sePuedeReintentar
 import app.reuniones.ui.procesando
 import app.reuniones.ui.servicio
 import app.reuniones.ui.tituloError
-import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -144,7 +148,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -152,7 +155,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import app.reuniones.ui.formatoDia
 import app.reuniones.ui.EscuchaDeMenciones
 import app.reuniones.ui.TextoConMencion
@@ -306,6 +308,9 @@ fun ReunionScreen(
     // El Resumen es lo primero de su pestaña: no hay aviso, error ni pasos antes.
     val empiezaConPapeles = resumen != null && hayTranscripcion && !avisoGrabacionBorrada && !reunion.rehaceElResumen(resumen) &&
         reunion.estado != EstadoReunion.CON_ERROR && reunion.estado != EstadoReunion.SIN_TRANSCRIBIR && !reunion.estado.procesando()
+    // Procesando o sin transcribir, lo primero también es un papel.
+    val empiezaConEstado = !avisoGrabacionBorrada && !reunion.rehaceElResumen(resumen) &&
+        (reunion.estado == EstadoReunion.SIN_TRANSCRIBIR || reunion.estado.procesando())
     Scaffold(
         containerColor = colores.fondo,
         topBar = {
@@ -446,7 +451,7 @@ fun ReunionScreen(
                 start = 20.dp,
                 end = 20.dp,
                 // El primer papel sale de abajo del borde rasgado del header; lo demás empieza después de él.
-                top = if (!enPaginaTranscripcion && empiezaConPapeles) 0.dp else ALTO_BORDE_RASGADO + 4.dp,
+                top = if (!enPaginaTranscripcion && (empiezaConPapeles || empiezaConEstado)) 0.dp else ALTO_BORDE_RASGADO + 4.dp,
                 bottom = if (volverAlAudio && pagina == PESTANA_TRANSCRIPCION) 88.dp else 16.dp,
             ),
         ) {
@@ -482,8 +487,8 @@ fun ReunionScreen(
                     }
                     item { PartesDelResumen(vista, checkNotNull(resumen), nombres, onMarcarTarea, primeroRasgado = true) }
                 }
-                reunion.estado == EstadoReunion.SIN_TRANSCRIBIR -> item { SinTranscribir(reunion, onTranscribir) }
-                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance, descargaDelModelo) }
+                reunion.estado == EstadoReunion.SIN_TRANSCRIBIR -> item { SinTranscribir(onTranscribir, bajoElHeader = empiezaConEstado) }
+                reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance, descargaDelModelo, bajoElHeader = empiezaConEstado) }
                 transcripcion == null -> item { TextoSuelto(stringResource(R.string.reunion_sin_procesar)) }
                 transcripcion.isEmpty() -> item { Aviso(R.drawable.ic_mic_off, stringResource(R.string.transcripcion_vacia)) }
                 resumen != null -> item {
@@ -688,28 +693,52 @@ private fun textoHablantes(cantidad: Int): String = when (cantidad) {
 
 /** Pasos y la nota con ícono. [transcrita]: ya hay Transcripción guardada. */
 @Composable
-private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso?, descarga: EstadoDelModelo.Descargando? = null) {
+private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance: AvanceDePaso?, descarga: EstadoDelModelo.Descargando?, bajoElHeader: Boolean) {
     val colores = Pizarra.colores
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Pasos(reunion, transcripcion, avance, descarga)
+    Column {
+        PapelDeEstado(bajoElHeader) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Trazo(colores.tareas, ancho = 34.dp, alto = 10.dp)
+                Text(
+                    stringResource(R.string.procesando_titulo),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colores.tareas,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            Pasos(reunion, transcripcion, avance, descarga)
+        }
+        Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
             Text(stringResource(R.string.procesando_aviso), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
         }
+        Spacer(Modifier.height(16.dp))
     }
+}
+
+/** Un papel azul que termina rasgado. Arriba sale de abajo del header; si hay un aviso antes, también está rasgado. */
+@Composable
+private fun PapelDeEstado(bajoElHeader: Boolean, contenido: @Composable () -> Unit) {
+    Column(
+        Modifier.sangrar(20.dp).fillMaxWidth()
+            .papelSuelto(Pizarra.colores.fondoTareas, semilla = 52, rasgadoArriba = !bajoElHeader, pintado = avanceDeFranja(0))
+            .padding(start = 20.dp, end = 20.dp, top = ALTO_BORDE_RASGADO + 20.dp, bottom = ABAJO_DE_PAPEL_SUELTO + 16.dp),
+    ) { contenido() }
 }
 
 /** Una Reunión Sin transcribir: cuánto cuesta transcribirla y el botón para pedirlo. No pregunta de nuevo. */
 @Composable
-private fun SinTranscribir(reunion: Reunion, onTranscribir: () -> Unit) {
+private fun SinTranscribir(onTranscribir: () -> Unit, bajoElHeader: Boolean) {
     val colores = Pizarra.colores
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Aviso(R.drawable.ic_info, stringResource(R.string.sin_transcribir_texto))
-        Button(
-            onClick = onTranscribir,
-            modifier = Modifier.heightIn(min = 48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
-        ) { Text(stringResource(R.string.transcribir)) }
+    PapelDeEstado(bajoElHeader) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tareas, modifier = Modifier.size(24.dp))
+            Text(stringResource(R.string.sin_transcribir_texto), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
+        }
+        Spacer(Modifier.height(16.dp))
+        BotonDeTinta(stringResource(R.string.transcribir), onTranscribir)
     }
 }
 
@@ -897,6 +926,7 @@ private fun CabeceraDeTranscripcion(transcripcion: List<Segmento>, nombres: Map<
 private val TIPOS_REVISAR_CLAVE = setOf(TipoFallo.FALTA_CLAVE, TipoFallo.CLAVE_INVALIDA)
 
 /** Los pasos, con el que falló, y la caja de error con la acción útil: Ir a Ajustes y/o Reintentar. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConError(
     reunion: Reunion,
@@ -912,10 +942,9 @@ private fun ConError(
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Pasos(reunion, transcripcion)
         Row(
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(16.dp))
-                .padding(16.dp),
+            Modifier.sangrar(20.dp).fillMaxWidth()
+                .papelSuelto(MaterialTheme.colorScheme.errorContainer, semilla = 54, pintado = avanceDeFranja(0))
+                .padding(start = 20.dp, end = 20.dp, top = ARRIBA_DE_PAPEL_SUELTO + 20.dp, bottom = ABAJO_DE_PAPEL_SUELTO + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
@@ -948,21 +977,15 @@ private fun ConError(
                 )
                 if (acciones.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Con letra grande, el segundo botón pasa abajo.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         acciones.forEachIndexed { indice, accion ->
                             val (texto, alTocar) = when (accion) {
                                 AccionDeError.IR_A_AJUSTES -> stringResource(R.string.ir_a_ajustes) to onAjustes
                                 AccionDeError.REINTENTAR -> stringResource(R.string.reintentar) to onReintentar
                                 AccionDeError.TRANSCRIBIR_EN_LA_NUBE -> stringResource(R.string.transcribir_en_la_nube) to onTranscribirEnLaNube
                             }
-                            if (indice == 0) Button(
-                                onClick = alTocar,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
-                            ) { Text(texto) } else TextButton(
-                                onClick = alTocar,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text(texto, color = colores.tinta) }
+                            if (indice == 0) BotonDeTinta(texto, alTocar) else BotonPlano(texto, alTocar)
                         }
                     }
                 }
@@ -992,27 +1015,21 @@ private fun Paso(estado: EstadoPaso, titulo: String, texto: String, fraccion: Fl
         EstadoPaso.PENDIENTE -> colores.tinta2
         else -> colores.tinta
     }
-    val relleno = when (estado) {
-        EstadoPaso.HECHO -> colores.decisiones
-        EstadoPaso.FALLO -> colores.pendientes
-        else -> Color.Transparent
-    }
-    val borde = when (estado) {
-        EstadoPaso.HECHO -> colores.decisiones
-        EstadoPaso.FALLO -> colores.pendientes
-        EstadoPaso.EN_CURSO -> colores.tinta
-        EstadoPaso.PENDIENTE -> colores.divisor
-    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(32.dp).background(relleno, CircleShape).border(2.dp, borde, CircleShape),
+            Modifier.size(40.dp).graphicsLayer {
+                alpha = if (estado == EstadoPaso.PENDIENTE) 0.55f else 1f
+                // Sin capa aparte, que cortaría la sombra.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+                .then(if (estado == EstadoPaso.FALLO) Modifier.planoConSombra(CircleShape, colores.pendientes) else Modifier.volumen(CircleShape, colores.riel)),
             contentAlignment = Alignment.Center,
         ) {
             when (estado) {
-                EstadoPaso.HECHO -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colores.fondo, modifier = Modifier.size(18.dp))
-                EstadoPaso.FALLO -> Icon(painterResource(R.drawable.ic_priority_high), contentDescription = null, tint = colores.sobrePendientes, modifier = Modifier.size(18.dp))
+                EstadoPaso.HECHO -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colores.decisiones, modifier = Modifier.size(22.dp))
+                EstadoPaso.FALLO -> Icon(painterResource(R.drawable.ic_priority_high), contentDescription = null, tint = colores.sobrePendientes, modifier = Modifier.size(22.dp))
                 EstadoPaso.EN_CURSO -> Canvas(
-                    Modifier.size(20.dp).then(
+                    Modifier.size(24.dp).then(
                         if (fraccion != null && descripcionAvance != null) {
                             Modifier.semantics {
                                 progressBarRangeInfo = ProgressBarRangeInfo(fraccion, 0f..1f)
