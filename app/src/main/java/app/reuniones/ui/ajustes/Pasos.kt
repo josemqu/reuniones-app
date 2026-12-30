@@ -1,14 +1,9 @@
 package app.reuniones.ui.ajustes
 
+import app.reuniones.ui.giroDeFlecha
+import app.reuniones.ui.Desplegable
 import app.reuniones.ui.OpcionConRadio
 import app.reuniones.ui.volumen
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -279,7 +274,7 @@ private fun Paso(
             if (resumido.alerta) Nota(resumido.texto, TipoDeNota.MAL) else Ayuda(resumido.texto)
         }),
     )
-    AnimatedVisibility(abierto, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+    Desplegable(abierto) {
         Column(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -297,7 +292,7 @@ internal fun FilaPlegable(
     detalle: (@Composable () -> Unit)? = null,
 ) {
     val colores = Pizarra.colores
-    val giro by animateFloatAsState(if (abierta) 180f else 0f, tween(250), label = "flecha")
+    val giro by giroDeFlecha(abierta)
     val estado = stringResource(if (abierta) R.string.grupo_abierto else R.string.grupo_plegado)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 76.dp)

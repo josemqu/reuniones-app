@@ -302,8 +302,8 @@
     <string name="modelo_bajando_texto">Podés salir de esta pantalla. Sigue solo.</string>
     <string name="ajustes_otros">Otros ajustes</string>
     <string name="ajustes_tema">Tema</string>
-    <string name="ajustes_costo">Costo de todas las Reuniones</string>
-    <string name="ajustes_costo_total">%1$s en total</string>
+    <string name="ajustes_costo">Costo total</string>
+    <string name="ajustes_costo_total">%1$s en todas las Reuniones</string>
     <string name="ajustes_costo_vacio">Todavía no hay Costo</string>
     <string name="ajustes_version_de">Reuniones, versión %1$s</string>
     <string name="permiso_configuracion">Transcribir y resumir</string>

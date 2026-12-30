@@ -296,6 +296,7 @@ Trazo cónico dibujado a mano de 28×8 dp, relleno con la tinta de la parte, ant
 ### Movimiento
 Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebote). Con "Quitar animaciones", todo aparece de golpe.
 - **Papeles apilados:** al desplazar el Resumen, cada papel frena arriba con su título a la vista y el siguiente se desliza por encima. Un papel más alto que la pantalla corre bajo su título hasta que se ve su final. Si quedan menos de 240 dp libres bajo los títulos (teléfono acostado, letra muy grande), no se apilan.
+- **Desplegables** (`Desplegable.kt`): los pasos y el Costo total de Ajustes, Estadísticas y los grupos de la Lista se abren y se cierran igual: la altura, la opacidad y la flecha se mueven a la vez, en menos de medio segundo.
 - **Franjas y papeles:** el color se pinta de izquierda a derecha en 550 ms, 90 ms después de la anterior. El texto se lee desde el principio.
 - **Tarea hecha:** el tilde se dibuja en 260 ms y, cuando está por terminar, una raya de fibrón tacha el texto en 450 ms, renglón por renglón. En la Lista, la Tarea espera 900 ms antes de irse.
 - **Casilla:** cuadrado de fibrón de 20 dp, línea de 2,2 dp, con el tilde de 3 dp que se pasa del borde. El interior es claro (`casilla`), con una sombra corta. Hay cuatro cuadrados y tres tildes casi iguales. En las filas, su centro va en la misma vertical que los puntitos y el texto empieza a 8 dp, como el de ellos.

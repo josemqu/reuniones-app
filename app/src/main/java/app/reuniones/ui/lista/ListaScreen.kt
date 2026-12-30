@@ -1,5 +1,7 @@
 package app.reuniones.ui.lista
 
+import app.reuniones.ui.giroDeFlecha
+import app.reuniones.ui.Desplegable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.style.TextAlign
@@ -51,7 +53,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.ui.draw.rotate
@@ -133,7 +134,8 @@ fun ListaScreen(
             BarraDeVidrio(
                 vidrio,
                 Modifier.padding(horizontal = 16.dp),
-                alMoverse = { lista.firstVisibleItemIndex + lista.firstVisibleItemScrollOffset },
+                // También cambia al abrir o plegar un grupo, sin desplazar.
+                alMoverse = { lista.layoutInfo },
             ) {
                 // Menos fuerte que Grabar: grabar sigue siendo lo principal. Con letra grande, su texto pasa a dos renglones.
                 Row(
@@ -197,7 +199,7 @@ fun ListaScreen(
                             onTocar = if (buscando) null else ({ plegado = plegado + (grupo.grupo.clave to abierto) }),
                         )
                     }
-                    if (abierto) items(grupo.filas, key = { it.reunion.id }) { fila ->
+                    val dibujarFila = @Composable { fila: FilaDeLista ->
                         FilaReunion(
                             fila,
                             tiempoGrabado = tiempoGrabado,
@@ -206,6 +208,14 @@ fun ListaScreen(
                             onAjustes = onAjustes,
                         )
                         HorizontalDivider(color = colores.divisor)
+                    }
+                    // Las primeras filas, que llenan la pantalla, se despliegan. El resto queda fuera de la vista: solo aparece,
+                    // para que un grupo largo no se dibuje entero al abrirlo.
+                    items(grupo.filas.take(FILAS_QUE_SE_DESPLIEGAN), key = { it.reunion.id }) { fila ->
+                        Desplegable(abierto) { dibujarFila(fila) }
+                    }
+                    if (abierto) items(grupo.filas.drop(FILAS_QUE_SE_DESPLIEGAN), key = { it.reunion.id }) { fila ->
+                        Column(Modifier.animateItem(placementSpec = null, fadeOutSpec = null)) { dibujarFila(fila) }
                     }
                 }
             }
@@ -244,6 +254,9 @@ private fun AvisoDeSaldoEnLista(aviso: AvisoDeSaldo, onAjustes: () -> Unit) {
 }
 
 
+/** Cuántas filas de un grupo se animan al abrirlo o plegarlo. */
+private const val FILAS_QUE_SE_DESPLIEGAN = 12
+
 /** Guarda qué grupos tocó el usuario (plegado o no), para que sobreviva a girar la pantalla. */
 private val GruposTocados = Saver<Map<String, Boolean>, ArrayList<String>>(
     save = { tocados -> ArrayList(tocados.map { (clave, plegado) -> "$clave=$plegado" }) },
@@ -257,7 +270,7 @@ private val GruposTocados = Saver<Map<String, Boolean>, ArrayList<String>>(
 @Composable
 private fun EtiquetaDeGrupo(grupo: GrupoDeFecha, abierto: Boolean, cantidad: Int, onTocar: (() -> Unit)?) {
     val colores = Pizarra.colores
-    val giro by animateFloatAsState(if (abierto) 0f else -90f, label = "flecha")
+    val giro by giroDeFlecha(abierto, gradosAbierta = 0f, gradosCerrada = -90f)
     val estado = stringResource(if (abierto) R.string.grupo_abierto else R.string.grupo_plegado)
     Row(
         Modifier.fillMaxWidth()

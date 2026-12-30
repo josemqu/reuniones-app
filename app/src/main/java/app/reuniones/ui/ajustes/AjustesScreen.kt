@@ -1,5 +1,6 @@
 package app.reuniones.ui.ajustes
 
+import app.reuniones.ui.Desplegable
 import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
 import app.reuniones.ui.ALTO_BORDE_RASGADO
 import app.reuniones.ui.volumen
@@ -295,14 +296,15 @@ private fun CostoDeTodas(estadisticas: EstadisticasGlobales) {
             )
         },
     )
-    if (!abierto) return
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
-        CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
-        if (estadisticas.reunionesSinDatos > 0) {
-            Ayuda(pluralStringResource(R.plurals.ajustes_estadisticas_sin_datos, estadisticas.reunionesSinDatos, estadisticas.reunionesSinDatos))
-            Spacer(Modifier.height(8.dp))
+    Desplegable(abierto) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+            CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares)
+            if (estadisticas.reunionesSinDatos > 0) {
+                Ayuda(pluralStringResource(R.plurals.ajustes_estadisticas_sin_datos, estadisticas.reunionesSinDatos, estadisticas.reunionesSinDatos))
+                Spacer(Modifier.height(8.dp))
+            }
+            Ayuda(stringResource(R.string.estadisticas_nota, Precios.REVISADOS))
         }
-        Ayuda(stringResource(R.string.estadisticas_nota, Precios.REVISADOS))
     }
 }
 
