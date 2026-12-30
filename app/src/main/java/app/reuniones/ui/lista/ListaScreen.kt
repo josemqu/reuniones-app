@@ -1,5 +1,16 @@
 package app.reuniones.ui.lista
 
+import androidx.compose.material3.FabPosition
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import app.reuniones.ui.BarraDeVidrio
+import app.reuniones.ui.reflejo
+import app.reuniones.ui.detrasDelVidrio
+import app.reuniones.ui.rememberFondoDeVidrio
+import app.reuniones.ui.BordeDelHeader
+import app.reuniones.ui.ALTO_BORDE_RASGADO
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,11 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -98,6 +105,10 @@ fun ListaScreen(
     // Lo que el usuario abrió o plegó a mano. Sin tocar, todos están abiertos.
     var plegado by rememberSaveable(stateSaver = GruposTocados) { mutableStateOf(emptyMap<String, Boolean>()) }
 
+    val lista = rememberLazyListState()
+    val vidrio = rememberFondoDeVidrio()
+    val crecimientoDeSombra = with(LocalDensity.current) { 60.dp.toPx() }
+
     Scaffold(
         containerColor = colores.fondo,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -112,41 +123,48 @@ fun ListaScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colores.fondo),
             )
         },
+        floatingActionButtonPosition = FabPosition.Center,
         floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Menos fuerte que Grabar: grabar sigue siendo lo principal.
-                FilledTonalButton(
-                    onClick = onCargarAudio,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = colores.chip, contentColor = colores.tinta),
+            BarraDeVidrio(
+                vidrio,
+                Modifier.padding(horizontal = 16.dp),
+                alMoverse = { lista.firstVisibleItemIndex + lista.firstVisibleItemScrollOffset },
+            ) {
+                // Menos fuerte que Grabar: grabar sigue siendo lo principal. Con letra grande, su texto pasa a dos renglones.
+                Row(
+                    Modifier.weight(1f, fill = false).clip(RoundedCornerShape(26.dp)).clickable(role = Role.Button, onClick = onCargarAudio)
+                        .heightIn(min = 52.dp).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_upload_file), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.cargar_audio), style = MaterialTheme.typography.labelLarge)
+                    Icon(painterResource(R.drawable.ic_upload_file), contentDescription = null, tint = colores.tinta, modifier = Modifier.size(20.dp))
+                    Text(stringResource(R.string.cargar_audio), style = MaterialTheme.typography.labelLarge, color = colores.tinta)
                 }
-                ExtendedFloatingActionButton(
-                    onClick = onGrabar,
-                    icon = { Box(Modifier.size(16.dp).background(colores.grabando, CircleShape)) },
-                    text = { Text(stringResource(R.string.grabar), style = MaterialTheme.typography.labelLarge) },
-                    containerColor = colores.tinta,
-                    contentColor = colores.fondo,
-                    shape = MaterialTheme.shapes.medium,
-                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
+                Row(
+                    Modifier.clip(RoundedCornerShape(26.dp)).background(colores.tinta).reflejo(colores.fondo.copy(alpha = 0.3f))
+                        .clickable(role = Role.Button, onClick = onGrabar)
+                        .heightIn(min = 52.dp).padding(start = 18.dp, end = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    // Plano: sin brillo ni volumen.
+                    Box(Modifier.size(16.dp).background(colores.grabando, CircleShape))
+                    Text(stringResource(R.string.grabar), style = MaterialTheme.typography.labelLarge, color = colores.fondo, maxLines = 1)
+                }
             }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
         avisosDeSaldo.forEach { AvisoDeSaldoEnLista(it, onAjustes) }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         if (filas.isEmpty() && tareasAbiertas.isEmpty()) {
             ListaVacia(Modifier)
         } else {
             LazyColumn(
-                Modifier.fillMaxSize(),
-                // Espacio para que Cargar audio y Grabar no tapen la última fila.
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 176.dp),
+                Modifier.fillMaxSize().detrasDelVidrio(vidrio),
+                state = lista,
+                // Arriba, lugar para el borde rasgado del header; abajo, para que la barra no tape la última fila.
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = ALTO_BORDE_RASGADO, bottom = 112.dp),
             ) {
                 item(key = "busqueda") {
                     Buscador(busqueda, onCambio = { busqueda = it })
@@ -196,6 +214,10 @@ fun ListaScreen(
                     }
                 }
             }
+        }
+        BordeDelHeader(
+            desplazado = { if (lista.firstVisibleItemIndex > 0) 1f else (lista.firstVisibleItemScrollOffset / crecimientoDeSombra).coerceIn(0f, 1f) },
+        )
         }
         }
     }

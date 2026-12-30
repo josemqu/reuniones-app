@@ -94,6 +94,33 @@ fun BordeDelHeader(desplazado: () -> Float, modifier: Modifier = Modifier) {
     )
 }
 
+/** Lugar que un [papelSuelto] necesita arriba y abajo para sus bordes, fuera del contenido. */
+val ARRIBA_DE_PAPEL_SUELTO = 18.dp
+val ABAJO_DE_PAPEL_SUELTO = ALTO_BORDE_RASGADO
+
+/** Un papel solo, rasgado arriba y abajo, con su sombra. El color se pinta de izquierda a derecha según [pintado]. */
+@Composable
+internal fun Modifier.papelSuelto(color: Color, semilla: Int, pintado: () -> Float): Modifier {
+    val colores = Pizarra.colores
+    return drawWithCache {
+        fun contorno(fibra: Boolean) = Path().apply {
+            val techo = ARRIBA_DE_PAPEL_SUELTO.toPx()
+            val piso = size.height - ABAJO_DE_PAPEL_SUELTO.toPx()
+            puntosRasgados(size.width, semilla, fibra).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, techo - p.y) else lineTo(p.x, techo - p.y) }
+            puntosRasgados(size.width, semilla + 1, fibra).asReversed().forEach { lineTo(it.x, piso + it.y) }
+            close()
+        }
+        val papel = contorno(fibra = false)
+        val fibra = contorno(fibra = true)
+        onDrawBehind {
+            clipRect(top = -8.dp.toPx(), right = size.width * pintado(), bottom = size.height + 8.dp.toPx()) {
+                conSombra(fibra, colores.fibra, colores.sombra.copy(alpha = 0.24f), 2.dp.toPx(), 5.dp.toPx())
+                drawPath(papel, color)
+            }
+        }
+    }
+}
+
 /** Un papel de la pila: su título queda a la vista mientras los de abajo lo tapan. */
 class Papel(val color: Color, val titulo: @Composable () -> Unit, val cuerpo: @Composable () -> Unit)
 
