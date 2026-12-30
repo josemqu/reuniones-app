@@ -268,14 +268,15 @@ Las tintas de las partes, la paleta de imanes, `recording`, `okContainer` y `sha
 
 Pantalla móvil de referencia 390×844 dp. Borde horizontal de 20 dp; filas con padding 12 dp / 20 dp y alto mínimo de 72 dp. Barra superior de 56 dp. Unidad de 4 dp. Una sola columna de lectura; en pantallas anchas el contenido se limita a una columna centrada, porque no hay destinos de nivel superior.
 
-Pantalla Reunión: barra superior; título; fila fecha · duración · chip de estado; pestañas Resumen / Transcripción; contenido; reproductor fijo abajo. La Lista tiene FAB extendido «Grabar» a 16 dp del borde derecho y 28 dp del inferior.
+Pantalla Reunión: barra superior; título; fila fecha · duración · chip de estado; pestañas Resumen / Transcripción; contenido; reproductor fijo abajo. La Lista tiene una barra de vidrio flotante, centrada abajo, con «Cargar audio» y «Grabar».
 
 ## Elevation & Depth
 
-La base es plana: tres capas tonales (fondo, riel, superficie) y divisores de 1 dp. Encima hay dos recursos, y solo dos:
+La base es plana: tres capas tonales (fondo, riel, superficie) y divisores de 1 dp. Encima hay tres recursos, y solo tres:
 
-- **Papel rasgado** (`Papel.kt`): un borde irregular, con una fibra clara de unos 3 dp que asoma y una sombra suave. La misma semilla da siempre el mismo borde. Lo usan el final del header y las partes del Resumen. La sombra del header crece en los primeros 60 dp de desplazamiento.
-- **Volumen** (`Volumen.kt`): luz desde arriba a la izquierda, filo claro y sombra corta. Lo usan el botón de reproducir, los chips de hora, las casillas y «Volver al audio». Al apretar, el control se hunde al 95 %.
+- **Papel rasgado** (`Papel.kt`): un borde irregular, con una fibra clara de unos 3 dp que asoma y una sombra suave. La misma semilla da siempre el mismo borde. Lo usan el final del header, las partes del Resumen y «Tareas abiertas». La sombra del header crece en los primeros 60 dp de desplazamiento.
+- **Volumen** (`Volumen.kt`): luz desde arriba a la izquierda, filo claro y sombra corta. Lo usan las hojas de calendario, el botón de reproducir, los chips de hora, las casillas y «Volver al audio». Al apretar, el control se hunde al 95 %.
+- **Vidrio esmerilado** (`BarraDeVidrio.kt`): solo para controles que flotan sobre contenido. Desenfoque de 18 dp y fondo al 58 %. Necesita Android 12; antes, el fondo va al 96 % y no hay desenfoque.
 
 Los imanes de los Hablantes son planos, con una sombra apenas visible. La hoja inferior se separa con scrim.
 
@@ -310,13 +311,13 @@ Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebo
 - **Contorno:** sin relleno, borde de tinta de 2 dp. Pausar y Seguir.
 - **Texto:** color tinta Tareas.
 - **Pequeño:** 40 dp de alto, radio 12.
-- **FAB extendido «Grabar»:** 56 dp, radio 16, fondo tinta, punto rojo de 16 dp y texto. Solo en la Lista.
+- **Barra de vidrio de la Lista:** radio 32, 8 dp de aire. «Cargar audio» va sin relleno y «Grabar», con fondo tinta; los dos de 52 dp. El punto rojo de 16 dp es plano. Un reflejo cruza «Grabar» cada 5 s; con «Quitar animaciones», no.
 
 ### Chips de estado
 28 dp, radio 8, fondo chip, texto de 13 dp, ícono de 16 dp. Error: fondo error-container con texto Pendientes. Grabando: error-container con rojo de grabación y punto.
 
 ### Fila de Reunión
-Abre con una hoja de calendario de 72 dp (radio 12): banda de 20 dp con el mes y el día en 38 sp. La banda es `mesActual` (#1A6F8C claro, #6CC3E0 oscuro) en las Reuniones del mes actual, tinta en las demás y rojo de grabación al grabar. La hoja lleva 12 dp a la izquierda, arriba, abajo y hasta el texto; el borde derecho de la fila es de 20 dp. Hoja y texto van centrados en el alto. Tres líneas: título (un renglón, cortado con «…»); ícono de origen, hora y duración, con los imanes a la derecha; y una línea de 24 dp con el estado o las cuentas. Procesando, la barra de 4 dp va al lado del chip. Divisor inferior. Cuentas en una tira partida en los colores de cada parte: el tramo crece con la cantidad y lleva su número. Grabando o en pausa, la fila entera toma color.
+Abre con una hoja de calendario de 72 dp (radio 12): banda de 20 dp con el mes y el día en 38 sp. La banda es `mesActual` (#1A6F8C claro, #6CC3E0 oscuro) en las Reuniones del mes actual, tinta en las demás y rojo de grabación al grabar. La hoja lleva 12 dp a la izquierda, arriba, abajo y hasta el texto; el borde derecho de la fila es de 20 dp. Hoja y texto van centrados en el alto. Tres líneas: título (un renglón, cortado con «…»); ícono de origen, hora y duración, con los imanes a la derecha (24 dp, superpuestos 6 dp, con un borde del color del fondo); y una línea de 24 dp con el estado o las cuentas. Procesando, la barra de 4 dp va al lado del chip. Divisor inferior. Cuentas en una tira partida en los colores de cada parte: el tramo crece con la cantidad y lleva su número. Grabando o en pausa, la fila entera toma color.
 
 ### Resumen
 Cuatro papeles rasgados y apilados, en el orden Temas, Decisiones, Tareas, Pendientes. Cada uno: trazo de 34×10 dp, título en Title Large con la tinta de la parte, cuenta a la derecha y su lista, sin divisores. Temas, Decisiones y Pendientes: cada ítem abre con un puntito de fibrón (unos 5,6 dp, en una caja de 12 dp) con la tinta de la parte; hay seis variantes casi iguales y dos seguidas nunca se repiten. Va a 8 dp del texto y centrado con su primer renglón. Entre ítems hay 16 dp, con o sin chip de hora (24 dp de alto). Tareas: imán del responsable de 26–30 dp; a su lado, "quién · fecha" en tinta secundaria y, debajo, el texto con su chip.
@@ -351,7 +352,6 @@ Hoja: radio superior 28, asa de 32×4 dp, scrim 45 %. Notificación fija: radio 
 
 ## Defectos y deriva no canonizados
 - Botones pequeños y acciones de notificación miden 40 dp, bajo los 48 dp de Android: en Compose, área táctil de 48 aunque el dibujo mida 40.
-- El FAB lleva sombra suave en el tablero; no se registra como elevación.
 - Verde fuera de Decisiones: el paso "hecho" de procesamiento y el mensaje de clave válida lo usan; contradice "verde reservado" y no se canoniza.
 - El cuarto imán (magenta) no tiene uso en pantalla.
 - El tablero carga Roboto Flex y Material Symbols desde Google Fonts; la app debe empaquetarlos.

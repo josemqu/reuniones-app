@@ -1,5 +1,8 @@
 package app.reuniones.ui.lista
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import app.reuniones.ui.volumen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -123,11 +126,11 @@ private fun Hoja(reunion: Reunion) {
     // El cuadrado no crece con el tamaño de letra del teléfono: su texto tampoco. La fecha se lee entera con TalkBack.
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
         Column(
-            Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)).background(if (enCurso) colores.fondo else colores.chip)
+            Modifier.size(72.dp).volumen(RoundedCornerShape(12.dp), if (enCurso) colores.fondo else colores.chip).clip(RoundedCornerShape(12.dp))
                 .clearAndSetSemantics { contentDescription = leida },
         ) {
             Box(
-                Modifier.fillMaxWidth().height(20.dp).background(banda),
+                Modifier.fillMaxWidth().height(20.dp).background(Brush.verticalGradient(0f to lerp(banda, Color.White, 0.2f), 0.7f to banda)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -150,7 +153,7 @@ private fun Datos(reunion: Reunion, hablantes: List<HablanteDeFila>, fondo: Colo
     val colores = Pizarra.colores
     val hora = formatoHora(reunion.inicio)
     val enCurso = reunion.estado == EstadoReunion.GRABANDO || reunion.estado == EstadoReunion.PAUSADA
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp).heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!enCurso) {
             Icon(
                 painterResource(if (reunion.cargada) R.drawable.ic_upload_file else R.drawable.ic_mic),
@@ -183,7 +186,7 @@ private fun TerceraLinea(fila: FilaDeLista, tiempoGrabado: Duration) {
     val estado = fila.reunion.estado
     val error = fila.reunion.error
     val cuentas = fila.cuentas
-    val modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 24.dp)
+    val modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 24.dp)
     when {
         estado == EstadoReunion.GRABANDO -> Row(
             modifier,
@@ -268,11 +271,13 @@ private fun Cuentas(cuentas: CuentasDelResumen, modifier: Modifier) {
     if (partes.isEmpty()) return
     // Un piso igual para todas: con 1 ítem contra 20, el número todavía entra.
     val piso = partes.sumOf { it.cantidad } * 0.15f
+    // Luz en la mitad de arriba, detrás de los números.
+    val luz = Brush.verticalGradient(0f to colores.luz.copy(alpha = colores.luz.alpha * 0.6f), 0.45f to Color.Transparent)
     Row(modifier.clip(RoundedCornerShape(8.dp))) {
         partes.forEach { parte ->
             val leida = pluralStringResource(parte.plural, parte.cantidad, parte.cantidad)
             Box(
-                Modifier.weight(parte.cantidad + piso).heightIn(min = 24.dp).background(parte.fondo).padding(horizontal = 10.dp)
+                Modifier.weight(parte.cantidad + piso).heightIn(min = 24.dp).background(parte.fondo).background(luz).padding(horizontal = 10.dp)
                     .clearAndSetSemantics { contentDescription = leida },
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -288,13 +293,13 @@ private class ParteContada(val cantidad: Int, val tinta: Color, val fondo: Color
 @Composable
 private fun Imanes(hablantes: List<HablanteDeFila>, fondo: Color) {
     val leida = pluralStringResource(R.plurals.cuenta_hablantes, hablantes.size, hablantes.size)
-    // Cada imán de 20 dp se mete 4 dp bajo el anterior; el borde del color del fondo los separa.
+    // Cada imán de 24 dp se mete 6 dp bajo el anterior; el borde del color del fondo los separa.
     Row(
         Modifier.padding(start = 8.dp).clearAndSetSemantics { contentDescription = leida },
-        horizontalArrangement = Arrangement.spacedBy((-4).dp),
+        horizontalArrangement = Arrangement.spacedBy((-6).dp),
     ) {
         hablantes.take(4).forEach { hablante ->
-            ImanDeNumero(hablante.numero, hablante.nombre.firstOrNull()?.uppercase().orEmpty(), tamano = 20.dp, borde = fondo)
+            ImanDeNumero(hablante.numero, hablante.nombre.firstOrNull()?.uppercase().orEmpty(), tamano = 24.dp, borde = fondo)
         }
     }
 }

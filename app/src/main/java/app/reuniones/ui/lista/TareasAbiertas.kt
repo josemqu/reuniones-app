@@ -1,5 +1,10 @@
 package app.reuniones.ui.lista
 
+import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
+import app.reuniones.ui.ARRIBA_DE_PAPEL_SUELTO
+import app.reuniones.ui.avanceDeFranja
+import app.reuniones.ui.papelSuelto
+import app.reuniones.ui.planoConSombra
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +34,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import app.reuniones.ui.Llegada
-import app.reuniones.ui.franja
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,7 +66,7 @@ private const val TAREAS_VISIBLES = 3
 /** Lo que tardan el tilde y la raya, más un momento para verlos. */
 private const val ESPERA_AL_TILDAR_MS = 900L
 
-/** La franja se pinta una vez por apertura de la app, no cada vez que se vuelve a la Lista. */
+/** El papel se pinta una vez por apertura de la app, no cada vez que se vuelve a la Lista. */
 private var franjaPintada = false
 
 /** «Tareas abiertas · N» con 3 Tareas y «Ver las N Tareas». */
@@ -78,10 +82,11 @@ internal fun TareasAbiertasBloque(
     val colores = Pizarra.colores
     val pintar = remember { !franjaPintada }
     SideEffect { franjaPintada = true }
-    // Al marcar una Tarea, la franja se achica con suavidad.
+    // Un papel rasgado arriba y abajo. Al marcar una Tarea, se achica con suavidad.
     Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp).franja(colores.fondoTareas, animar = pintar)
-            .animateContentSize(tween(300, easing = Llegada)).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().papelSuelto(colores.fondoTareas, semilla = 40, avanceDeFranja(0, pintar))
+            .animateContentSize(tween(300, easing = Llegada))
+            .padding(start = 20.dp, end = 20.dp, top = ARRIBA_DE_PAPEL_SUELTO + 10.dp, bottom = ABAJO_DE_PAPEL_SUELTO + 4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Trazo(colores.tareas, ancho = 34.dp, alto = 10.dp)
@@ -184,8 +189,8 @@ internal fun ImanDeNumero(
 ) {
     val colores = Pizarra.colores
     val fondo = if (numero != null) colorDeHablante(numero) else colores.tareas
-    val conBorde = if (borde != null) modifier.size(tamano).background(borde, CircleShape).padding(2.dp) else modifier.size(tamano)
-    Box(conBorde.background(fondo, CircleShape), contentAlignment = Alignment.Center) {
+    val conBorde = if (borde != null) modifier.size(tamano).planoConSombra(CircleShape, borde).padding(2.dp).background(fondo, CircleShape) else modifier.size(tamano).planoConSombra(CircleShape, fondo)
+    Box(conBorde, contentAlignment = Alignment.Center) {
         Text(
             inicial,
             style = if (borde != null) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 11.sp) else MaterialTheme.typography.labelSmall,
