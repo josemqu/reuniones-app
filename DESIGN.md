@@ -181,12 +181,12 @@ Fuente de verdad: `design/pantallas.html` (tablero de pantallas, claro y oscuro)
 
 **Creative North Star: "La pizarra de oficina"**
 
-El Resumen es lo que queda escrito en la pizarra cuando todos se van. Claro: esmalte de pizarra blanca con tinta de fibrón. Oscuro: pizarrón verde con tiza. La interfaz es quieta, plana y de lectura: se usa después de la Reunión, no durante.
+El Resumen es lo que queda escrito en la pizarra cuando todos se van. Claro: esmalte de pizarra blanca con tinta de fibrón. Oscuro: pizarrón verde con tiza. La interfaz es quieta y de lectura: se usa después de la Reunión, no durante. Sobre la pizarra hay papeles rasgados a mano, y los controles tienen un volumen suave.
 
-Cada parte del Resumen tiene una tinta fija (Temas, Decisiones, Tareas, Pendientes). Los Hablantes son imanes redondos con su inicial, en una paleta aparte. No hay tarjetas con sombra: las filas se separan con divisores de 1 dp. Roboto Flex da títulos angostos y pesados, cuerpo normal y números tabulares. Se rechaza la grabadora Material genérica de tarjetas tonales violetas.
+Cada parte del Resumen tiene una tinta fija (Temas, Decisiones, Tareas, Pendientes). Los Hablantes son imanes redondos con su inicial, en una paleta aparte. No hay tarjetas genéricas con sombra: las filas se separan con divisores de 1 dp y las partes, con papeles rasgados. Roboto Flex da títulos angostos y pesados, cuerpo normal y números tabulares. Se rechaza la grabadora Material genérica de tarjetas tonales violetas.
 
 **Key Characteristics:**
-- Fondo plano de pizarra; la jerarquía sale de la tinta, el peso y los divisores, no de superficies elevadas.
+- Fondo plano de pizarra; la jerarquía sale de la tinta, el peso y los divisores. La profundidad sale de dos cosas: papeles rasgados y volumen en los controles.
 - Una tinta por parte del Resumen, la misma en claro y oscuro (con su variante de tiza).
 - Imanes de Hablante con inicial, en una paleta que no repite las tintas del Resumen.
 - Rojo = pide atención (grabando, error, Pendientes), siempre con ícono o texto.
@@ -238,7 +238,7 @@ Las tintas de las partes, la paleta de imanes, `recording`, `okContainer` y `sha
 ### Named Rules
 **La regla de una tinta por parte.** Temas, Decisiones, Tareas y Pendientes tienen cada una su tinta, y no cambia entre pantallas. Una tinta nunca se reutiliza para otra cosa.
 
-**La regla de la franja.** Cada parte tiene también un fondo suave, que llena una franja de borde a borde. Claro / oscuro: Temas `#F6E8A6` / `#4D4519`, Decisiones `#D3EEDC` / `#1F4A33`, Tareas `#D8E4FC` / `#263C68`, Pendientes `#FBDCD6` / `#5B2C28`. El texto va en tinta y el título en la tinta de la parte. El fondo de Temas también marca una Grabación en pausa; el de Pendientes, una Grabación en curso en la Lista.
+**La regla de la franja.** Cada parte tiene también un fondo suave, que llena un papel (o una franja, en la Lista) de borde a borde. Claro / oscuro: Temas `#F6E8A6` / `#4D4519`, Decisiones `#D3EEDC` / `#1F4A33`, Tareas `#D8E4FC` / `#263C68`, Pendientes `#FBDCD6` / `#5B2C28`. El texto va en tinta y el título en la tinta de la parte. El fondo de Temas también marca una Grabación en pausa; el de Pendientes, una Grabación en curso en la Lista.
 
 **La regla del rojo.** Rojo significa atención (grabando, error, Pendientes) y siempre va con ícono o texto. No es decoración.
 
@@ -272,10 +272,15 @@ Pantalla Reunión: barra superior; título; fila fecha · duración · chip de e
 
 ## Elevation & Depth
 
-Plano. La profundidad sale de tres capas tonales (fondo, riel, superficie) y de divisores de 1 dp. No hay tarjetas con sombra. La hoja inferior se separa con scrim, no con sombra.
+La base es plana: tres capas tonales (fondo, riel, superficie) y divisores de 1 dp. Encima hay dos recursos, y solo dos:
+
+- **Papel rasgado** (`Papel.kt`): un borde irregular, con una fibra clara de unos 3 dp que asoma y una sombra suave. La misma semilla da siempre el mismo borde. Lo usan el final del header y las partes del Resumen. La sombra del header crece en los primeros 60 dp de desplazamiento.
+- **Volumen** (`Volumen.kt`): luz desde arriba a la izquierda, filo claro y sombra corta. Lo usan el botón de reproducir, los chips de hora, las casillas y «Volver al audio». Al apretar, el control se hunde al 95 %.
+
+Los imanes de los Hablantes son planos, con una sombra apenas visible. La hoja inferior se separa con scrim.
 
 ### Named Rules
-**La regla del divisor.** Separar con una línea de 1 dp en el color de divisor, no con tarjetas ni sombras.
+**La regla del divisor.** Las filas se separan con una línea de 1 dp en el color de divisor, no con tarjetas ni sombras.
 
 ## Shapes
 
@@ -289,9 +294,10 @@ Trazo cónico dibujado a mano de 28×8 dp, relleno con la tinta de la parte, ant
 
 ### Movimiento
 Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebote). Con "Quitar animaciones", todo aparece de golpe.
-- **Franjas:** el color se pinta de izquierda a derecha en 550 ms, 90 ms después de la anterior. El texto se lee desde el principio.
+- **Papeles apilados:** al desplazar el Resumen, cada papel frena arriba con su título a la vista y el siguiente se desliza por encima. Un papel más alto que la pantalla corre bajo su título hasta que se ve su final. Si quedan menos de 240 dp libres bajo los títulos (teléfono acostado, letra muy grande), no se apilan.
+- **Franjas y papeles:** el color se pinta de izquierda a derecha en 550 ms, 90 ms después de la anterior. El texto se lee desde el principio.
 - **Tarea hecha:** el tilde se dibuja en 260 ms y, cuando está por terminar, una raya de fibrón tacha el texto en 450 ms, renglón por renglón. En la Lista, la Tarea espera 900 ms antes de irse.
-- **Casilla:** cuadrado de fibrón de 20 dp, línea de 2,2 dp, con el tilde de 3 dp que se pasa del borde; no se rellena. Hay cuatro cuadrados y tres tildes casi iguales. En las filas, su centro va en la misma vertical que los puntitos y el texto empieza a 8 dp, como el de ellos.
+- **Casilla:** cuadrado de fibrón de 20 dp, línea de 2,2 dp, con el tilde de 3 dp que se pasa del borde. El interior es claro (`casilla`), con una sombra corta. Hay cuatro cuadrados y tres tildes casi iguales. En las filas, su centro va en la misma vertical que los puntitos y el texto empieza a 8 dp, como el de ellos.
 - **Grabando:** el nivel de sonido son 50 barras de 3 dp en rojo de grabación, la más nueva a la derecha, en 300×48 dp. En pausa quedan en tinta al 25 % y el fondo pasa a amarillo. El punto rojo late.
 - **Cambio de pantalla:** 350 ms de costado; Grabando sube desde abajo.
 
@@ -313,7 +319,7 @@ Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebo
 Abre con una hoja de calendario de 72 dp (radio 12): banda de 20 dp con el mes y el día en 38 sp. La banda es `mesActual` (#1A6F8C claro, #6CC3E0 oscuro) en las Reuniones del mes actual, tinta en las demás y rojo de grabación al grabar. La hoja lleva 12 dp a la izquierda, arriba, abajo y hasta el texto; el borde derecho de la fila es de 20 dp. Hoja y texto van centrados en el alto. Tres líneas: título (un renglón, cortado con «…»); ícono de origen, hora y duración, con los imanes a la derecha; y una línea de 24 dp con el estado o las cuentas. Procesando, la barra de 4 dp va al lado del chip. Divisor inferior. Cuentas en una tira partida en los colores de cada parte: el tramo crece con la cantidad y lleva su número. Grabando o en pausa, la fila entera toma color.
 
 ### Resumen
-Cuatro franjas de color pegadas, en el orden Temas, Decisiones, Tareas, Pendientes. Cada una: trazo de 34×10 dp, título en Title Large con la tinta de la parte, cuenta a la derecha y su lista, sin divisores. Temas, Decisiones y Pendientes: cada ítem abre con un puntito de fibrón (unos 5,6 dp, en una caja de 12 dp) con la tinta de la parte; hay seis variantes casi iguales y dos seguidas nunca se repiten. Va a 8 dp del texto y centrado con su primer renglón. Entre ítems hay 16 dp, con o sin chip de hora (24 dp de alto). Tareas: imán del responsable de 26–30 dp; a su lado, "quién · fecha" en tinta secundaria y, debajo, el texto con su chip.
+Cuatro papeles rasgados y apilados, en el orden Temas, Decisiones, Tareas, Pendientes. Cada uno: trazo de 34×10 dp, título en Title Large con la tinta de la parte, cuenta a la derecha y su lista, sin divisores. Temas, Decisiones y Pendientes: cada ítem abre con un puntito de fibrón (unos 5,6 dp, en una caja de 12 dp) con la tinta de la parte; hay seis variantes casi iguales y dos seguidas nunca se repiten. Va a 8 dp del texto y centrado con su primer renglón. Entre ítems hay 16 dp, con o sin chip de hora (24 dp de alto). Tareas: imán del responsable de 26–30 dp; a su lado, "quién · fecha" en tinta secundaria y, debajo, el texto con su chip.
 
 ### Transcripción
 Cabecera de palabras guía sobre el riel. Cada segmento: imán de 26 dp, nombre del Hablante, hora a la derecha, texto de 16 dp. "Poner nombre" es una acción de texto en tinta Tareas dentro de 48 dp de alto táctil.
@@ -338,7 +344,7 @@ Hoja: radio superior 28, asa de 32×4 dp, scrim 45 %. Notificación fija: radio 
 - **Do** escribir tipos en sp y números tabulares.
 
 ### Don't:
-- **Don't** usar tarjetas con sombra ni superficies tonales violetas.
+- **Don't** usar tarjetas genéricas con sombra ni superficies tonales violetas. La sombra es solo para papeles, controles con volumen e imanes.
 - **Don't** usar Dynamic Color; rompería las tintas fijas.
 - **Don't** usar el trazo para otra cosa que marcar una parte escrita o la pestaña activa.
 - **Don't** reutilizar la tinta de una parte para decorar.

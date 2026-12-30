@@ -1,7 +1,6 @@
 package app.reuniones.ui
 
 import kotlin.math.sin
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -158,8 +157,9 @@ fun ChipHora(mencion: Mencion, tinta: Color, suena: Boolean, conAudio: Boolean, 
         Row(
             Modifier
                 .height(24.dp)
+                .hundir(fuente)
+                .volumen(RoundedCornerShape(8.dp), if (suena) tinta else colores.fondo, enTinta = suena, altura = 1.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (suena) tinta else colores.fondo)
                 .indication(fuente, ripple())
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

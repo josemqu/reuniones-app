@@ -37,6 +37,13 @@ internal val Llegada = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
  */
 @Composable
 fun Modifier.franja(color: Color, orden: Int = 0, animar: Boolean = true): Modifier {
+    val avance = avanceDeFranja(orden, animar)
+    return drawBehind { drawRect(color, size = Size(size.width * avance(), size.height)) }
+}
+
+/** Cuánto del ancho de una franja o de un papel ya está pintado, de 0 a 1. */
+@Composable
+internal fun avanceDeFranja(orden: Int, animar: Boolean = true): () -> Float {
     val activas = animacionesActivas()
     var pintada by rememberSaveable { mutableStateOf(!animar || !activas) }
     val avance = remember { Animatable(if (pintada) 1f else 0f) }
@@ -44,7 +51,7 @@ fun Modifier.franja(color: Color, orden: Int = 0, animar: Boolean = true): Modif
         avance.animateTo(1f, tween(durationMillis = 550, delayMillis = orden * 90, easing = Llegada))
         pintada = true
     }
-    return drawBehind { drawRect(color, size = Size(size.width * avance.value, size.height)) }
+    return { avance.value }
 }
 
 /** Ensancha el contenido [margen] a cada lado, para que llegue a los bordes de la pantalla aunque la lista tenga margen. */

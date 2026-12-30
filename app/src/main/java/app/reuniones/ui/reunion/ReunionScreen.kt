@@ -29,7 +29,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -158,7 +157,17 @@ import app.reuniones.ui.EscuchaDeMenciones
 import app.reuniones.ui.TextoConMencion
 import app.reuniones.ui.formatoDuracion
 import app.reuniones.ui.formatoHora
-import app.reuniones.ui.franja
+import app.reuniones.ui.ALTO_BORDE_RASGADO
+import app.reuniones.ui.BordeDelHeader
+import app.reuniones.ui.Papel
+import app.reuniones.ui.PapelesApilados
+import app.reuniones.ui.VistaDeLaLista
+import app.reuniones.ui.hundir
+import app.reuniones.ui.planoConSombra
+import app.reuniones.ui.volumen
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
+import androidx.compose.ui.layout.onPlaced
 import app.reuniones.ui.sangrar
 import app.reuniones.ui.theme.Pizarra
 import java.time.Duration
@@ -230,6 +239,7 @@ fun ReunionScreen(
     // Cada pestaña guarda su propio desplazamiento.
     val listaResumen = rememberLazyListState()
     val listaTranscripcion = rememberLazyListState()
+    val crecimientoDeSombra = with(LocalDensity.current) { 60.dp.toPx() }
     val segmentoSonando = if (sonando && hayTranscripcion) transcripcion?.indiceSonandoEn(Duration.ofMillis(posicionMs.toLong())) else null
     val enTranscripcion = hayTranscripcion && pestana == PESTANA_TRANSCRIPCION
     // Si el usuario mueve la lista con el dedo, deja de seguir al audio.
@@ -292,6 +302,9 @@ fun ReunionScreen(
     LaunchedEffect(filaSonando, siguiendo, enTranscripcion) {
         if (enTranscripcion && siguiendo && filaSonando != null) listaTranscripcion.animateScrollToItem(primerSegmento + filaSonando)
     }
+    // El Resumen es lo primero de su pestaña: no hay aviso, error ni pasos antes.
+    val empiezaConPapeles = resumen != null && hayTranscripcion && !avisoGrabacionBorrada && !reunion.rehaceElResumen(resumen) &&
+        reunion.estado != EstadoReunion.CON_ERROR && reunion.estado != EstadoReunion.SIN_TRANSCRIBIR && !reunion.estado.procesando()
     Scaffold(
         containerColor = colores.fondo,
         topBar = {
@@ -411,8 +424,6 @@ fun ReunionScreen(
         if (hayTranscripcion) Box(Modifier.padding(horizontal = 20.dp)) {
             Pestanas(pestana, { paginas.currentPage + paginas.currentPageOffsetFraction }) { alcance.launch { paginas.animateScrollToPage(it) } }
         }
-        // Un respiro fijo bajo las pestañas: el contenido que sube se corta 8 dp más abajo, no pegado al trazo.
-        if (hayTranscripcion) Spacer(Modifier.height(8.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // Deslizar a los lados cambia de pestaña. El reproductor está fuera, en la barra de abajo,
         // así que su barra de avance no compite con este gesto.
@@ -424,15 +435,17 @@ fun ReunionScreen(
             key = { it },
         ) { pagina ->
         val enPaginaTranscripcion = hayTranscripcion && pagina == PESTANA_TRANSCRIPCION
+        val vista = remember { VistaDeLaLista() }
         LazyColumn(
-            Modifier.fillMaxSize().then(if (enPaginaTranscripcion) Modifier.nestedScroll(dejarDeSeguir) else Modifier),
+            Modifier.fillMaxSize().onPlaced { vista.coordenadas = it }.then(if (enPaginaTranscripcion) Modifier.nestedScroll(dejarDeSeguir) else Modifier),
             state = if (enPaginaTranscripcion) listaTranscripcion else listaResumen,
             // Abajo, 16 dp antes del reproductor o de la barra de gestos. Si está «Volver al audio», también
             // su lugar, para que no tape el último Segmento.
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = if (hayTranscripcion) 8.dp else 16.dp,
+                // El primer papel sale de abajo del borde rasgado del header; lo demás empieza después de él.
+                top = if (!enPaginaTranscripcion && empiezaConPapeles) 0.dp else ALTO_BORDE_RASGADO + 4.dp,
                 bottom = if (volverAlAudio && pagina == PESTANA_TRANSCRIPCION) 88.dp else 16.dp,
             ),
         ) {
@@ -455,7 +468,7 @@ fun ReunionScreen(
                     // Si falló un Resumen nuevo, el viejo sigue ahí.
                     if (resumen != null) item {
                         Spacer(Modifier.height(20.dp))
-                        PartesDelResumen(resumen, nombres, onMarcarTarea)
+                        PartesDelResumen(vista, resumen, nombres, onMarcarTarea, primeroRasgado = true)
                     }
                 }
                 reunion.rehaceElResumen(resumen) -> {
@@ -463,7 +476,7 @@ fun ReunionScreen(
                         Aviso(R.drawable.ic_info, stringResource(R.string.rehaciendo_resumen), brillo = true)
                         Spacer(Modifier.height(8.dp))
                     }
-                    item { PartesDelResumen(checkNotNull(resumen), nombres, onMarcarTarea) }
+                    item { PartesDelResumen(vista, checkNotNull(resumen), nombres, onMarcarTarea, primeroRasgado = true) }
                 }
                 reunion.estado == EstadoReunion.SIN_TRANSCRIBIR -> item { SinTranscribir(reunion, onTranscribir) }
                 reunion.estado.procesando() -> item { Procesando(reunion, transcripcion, avance, descargaDelModelo) }
@@ -476,7 +489,7 @@ fun ReunionScreen(
                         onTocar = tocarMencion,
                         conAudio = conAudio,
                     )
-                    PartesDelResumen(resumen, nombres, onMarcarTarea, escucha)
+                    PartesDelResumen(vista, resumen, nombres, onMarcarTarea, escucha, primeroRasgado = !empiezaConPapeles)
                 }
             }
             // La Transcripción tiene su pestaña, también mientras se resume o si falló el Resumen.
@@ -501,17 +514,21 @@ fun ReunionScreen(
             item { SeccionEstadisticas(estadisticas) }
         }
         }
-        // El contenido se desvanece al llegar arriba, en vez de cortarse en seco bajo las pestañas.
-        if (hayTranscripcion) Box(
-            Modifier.fillMaxWidth().height(8.dp).background(Brush.verticalGradient(listOf(colores.fondo, Color.Transparent))),
+        // El header termina como una hoja cortada. Su sombra crece en los primeros 60 dp de desplazamiento.
+        BordeDelHeader(
+            desplazado = {
+                val lista = if (paginas.currentPage == PESTANA_TRANSCRIPCION) listaTranscripcion else listaResumen
+                if (lista.firstVisibleItemIndex > 0) 1f else (lista.firstVisibleItemScrollOffset / crecimientoDeSombra).coerceIn(0f, 1f)
+            },
         )
         }
         }
         if (volverAlAudio) {
             Button(
                 onClick = { siguiendo = true },
-                colors = ButtonDefaults.buttonColors(containerColor = colores.tinta, contentColor = colores.fondo),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colores.fondo),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+                    .volumen(ButtonDefaults.shape, colores.tinta, enTinta = true, altura = 3.dp).heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.volver_al_audio), style = MaterialTheme.typography.labelLarge) }
         }
       }
@@ -692,43 +709,52 @@ private fun SinTranscribir(reunion: Reunion, onTranscribir: () -> Unit) {
     }
 }
 
-/** Las cuatro partes del Resumen, en el orden del texto compartido, cada una con su tinta y su trazo. Una parte vacía lo dice. */
+/** Las cuatro partes del Resumen, en el orden del texto compartido: un papel rasgado por parte, apilados. Una parte vacía lo dice. */
 @Composable
 private fun PartesDelResumen(
+    vista: VistaDeLaLista,
     guardado: Resumen,
     nombres: Map<Int, String>,
     onMarcarTarea: (Int, Tarea, Boolean) -> Unit,
     escucha: EscuchaDeMenciones? = null,
+    primeroRasgado: Boolean,
 ) {
     val resumen = guardado.conNombres(nombres)
     val colores = Pizarra.colores
-    // Franjas de color de borde a borde, una pegada a la otra.
-    Column(Modifier.sangrar(20.dp)) {
-        Parte(0, stringResource(R.string.resumen_temas), colores.temas, colores.fondoTemas, resumen.temas.size) {
-            resumen.temas.forEachIndexed { i, tema -> FilaDePunto(i, tema, tinta = colores.temas) }
-        }
-        Parte(1, stringResource(R.string.resumen_decisiones), colores.decisiones, colores.fondoDecisiones, resumen.decisiones.size) {
-            // Cada parte empieza por otra viñeta, para que no se repita el mismo orden.
-            resumen.decisiones.forEachIndexed { i, punto -> FilaDePunto(i + 2, punto.texto, punto.mencion, colores.decisiones, escucha) }
-        }
-        Parte(2, stringResource(R.string.resumen_tareas), colores.tareas, colores.fondoTareas, resumen.tareas.size) {
-            // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
-            guardado.tareas.zip(resumen.tareas).forEachIndexed { i, (original, conNombre) ->
-                FilaTarea(i, original, conNombre, nombres, escucha) { onMarcarTarea(i, original, it) }
-            }
-        }
-        Parte(3, stringResource(R.string.resumen_pendientes), colores.pendientes, colores.fondoPendientes, resumen.pendientes.size) {
-            resumen.pendientes.forEachIndexed { i, punto -> FilaDePunto(i + 4, punto.texto, punto.mencion, colores.pendientes, escucha) }
-        }
-    }
+    PapelesApilados(
+        vista,
+        listOf(
+            parte(0, stringResource(R.string.resumen_temas), colores.temas, colores.fondoTemas, resumen.temas.size) {
+                resumen.temas.forEachIndexed { i, tema -> FilaDePunto(i, tema, tinta = colores.temas) }
+            },
+            parte(1, stringResource(R.string.resumen_decisiones), colores.decisiones, colores.fondoDecisiones, resumen.decisiones.size) {
+                // Cada parte empieza por otra viñeta, para que no se repita el mismo orden.
+                resumen.decisiones.forEachIndexed { i, punto -> FilaDePunto(i + 2, punto.texto, punto.mencion, colores.decisiones, escucha) }
+            },
+            parte(2, stringResource(R.string.resumen_tareas), colores.tareas, colores.fondoTareas, resumen.tareas.size) {
+                // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
+                guardado.tareas.zip(resumen.tareas).forEachIndexed { i, (original, conNombre) ->
+                    FilaTarea(i, original, conNombre, nombres, escucha) { onMarcarTarea(i, original, it) }
+                }
+            },
+            parte(3, stringResource(R.string.resumen_pendientes), colores.pendientes, colores.fondoPendientes, resumen.pendientes.size) {
+                resumen.pendientes.forEachIndexed { i, punto -> FilaDePunto(i + 4, punto.texto, punto.mencion, colores.pendientes, escucha) }
+            },
+        ),
+        Modifier.sangrar(20.dp),
+        primeroRasgado,
+    )
 }
 
-/** Una franja del color de la parte. Título con su trazo y la cuenta a la derecha; abajo, su contenido o que no hay nada. */
-@Composable
-private fun Parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta: Int, contenido: @Composable () -> Unit) {
-    val colores = Pizarra.colores
-    Column(Modifier.fillMaxWidth().franja(fondo, orden).padding(horizontal = 20.dp, vertical = 18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+/** Una parte del Resumen en su papel. Título con su trazo y la cuenta a la derecha; abajo, su contenido o que no hay nada. */
+private fun parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta: Int, contenido: @Composable () -> Unit) = Papel(
+    color = fondo,
+    titulo = {
+        // El primero deja lugar al borde rasgado del header, que cuelga sobre él.
+        Row(
+            Modifier.padding(start = 20.dp, end = 20.dp, top = if (orden == 0) 34.dp else 12.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Trazo(tinta, ancho = 34.dp, alto = 10.dp)
             Spacer(Modifier.width(12.dp))
             Text(
@@ -739,19 +765,23 @@ private fun Parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta
             )
             Text(cuenta.toString(), style = MaterialTheme.typography.labelLarge, color = tinta)
         }
-        Spacer(Modifier.height(8.dp))
-        if (cuenta == 0) {
-            Text(
-                stringResource(R.string.resumen_parte_vacia, nombre),
-                style = MaterialTheme.typography.bodyLarge,
-                color = colores.tinta2,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-        } else {
-            contenido()
+    },
+    cuerpo = {
+        // Abajo queda lugar para el borde del papel siguiente.
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 34.dp)) {
+            if (cuenta == 0) {
+                Text(
+                    stringResource(R.string.resumen_parte_vacia, nombre),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Pizarra.colores.tinta2,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+            } else {
+                contenido()
+            }
         }
-    }
-}
+    },
+)
 
 /** Un Tema, una Decisión o un Pendiente: su viñeta con la [tinta] de la parte, el texto y, si tiene Mención, su chip al final de la última línea. */
 @Composable
@@ -785,7 +815,7 @@ private fun FilaTarea(orden: Int, original: Tarea, tarea: Tarea, nombres: Map<In
                 if (numero != null) {
                     Iman(numero, nombres)
                 } else {
-                    Box(Modifier.size(26.dp).background(colores.tareas, CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(26.dp).planoConSombra(CircleShape, colores.tareas), contentAlignment = Alignment.Center) {
                         Text(tarea.responsable.first().uppercase(), style = MaterialTheme.typography.labelMedium, color = colores.inicialIman)
                     }
                 }
@@ -1177,11 +1207,14 @@ private fun Reproductor(reproduccion: Reproduccion, ruta: String) {
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val fuente = remember { MutableInteractionSource() }
             Box(
                 Modifier
                     .size(48.dp)
-                    .background(colores.tinta, CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = stringResource(if (sonando) R.string.pausar else R.string.reproducir)) {
+                    .hundir(fuente)
+                    .volumen(CircleShape, colores.tinta, enTinta = true, altura = 3.dp)
+                    .clip(CircleShape)
+                    .clickable(fuente, ripple(), role = Role.Button, onClickLabel = stringResource(if (sonando) R.string.pausar else R.string.reproducir)) {
                         reproduccion.alternar()
                     },
                 contentAlignment = Alignment.Center,
