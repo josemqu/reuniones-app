@@ -1,8 +1,27 @@
 package app.reuniones.ui.grabando
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
+import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
+import app.reuniones.ui.ARRIBA_DE_PAPEL_SUELTO
+import app.reuniones.ui.BarraDeVidrio
+import app.reuniones.ui.animacionesActivas
+import app.reuniones.ui.detrasDelVidrio
+import app.reuniones.ui.papelSuelto
+import app.reuniones.ui.rememberFondoDeVidrio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,12 +33,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -75,10 +89,12 @@ fun GrabandoScreen(
 ) {
     val colores = Pizarra.colores
     val estado = stringResource(if (pausada) R.string.pausada else R.string.grabando)
-    // En pausa, la pizarra entera pasa a amarillo: se nota desde la mesa.
-    val fondo by animateColorAsState(if (pausada) colores.fondoTemas else colores.fondo, tween(400), label = "fondo")
+    // En pausa, el papel pasa de rojo claro a amarillo: se nota desde la mesa.
+    val papel by animateColorAsState(if (pausada) colores.fondoTemas else colores.fondoPendientes, tween(400), label = "papel")
+    val vidrio = rememberFondoDeVidrio()
+    val desplazamiento = rememberScrollState()
     Scaffold(
-        containerColor = fondo,
+        containerColor = colores.fondo,
         contentColor = colores.tinta,
         topBar = {
             TopAppBar(
@@ -88,71 +104,68 @@ fun GrabandoScreen(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.volver))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = fondo),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = colores.fondo),
             )
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            // Centrado si entra; con el teléfono acostado o letra grande, se desplaza por detrás de la barra.
             Column(
-                Modifier.weight(1f).fillMaxWidth(),
+                Modifier.fillMaxSize().detrasDelVidrio(vidrio).verticalScroll(desplazamiento).padding(top = 8.dp, bottom = 108.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (pausada) {
-                        Icon(
-                            painterResource(R.drawable.ic_pause_circle),
-                            contentDescription = null,
-                            tint = colores.tinta2,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    } else {
-                        PuntoGrabando(14.dp)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        estado,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (pausada) colores.tinta2 else colores.grabando,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(formatoDuracion(tiempo), style = MaterialTheme.typography.displayLarge)
-                Spacer(Modifier.height(18.dp))
-                Medidor(niveles, activo = !pausada)
-                Spacer(Modifier.height(18.dp))
-                if (pausada && porLlamada) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .papelSuelto(papel, semilla = 60, pintado = { 1f })
+                        .luzDelSonido(niveles, encendida = !pausada)
+                        .padding(start = 20.dp, end = 20.dp, top = ARRIBA_DE_PAPEL_SUELTO + 34.dp, bottom = ABAJO_DE_PAPEL_SUELTO + 30.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painterResource(R.drawable.ic_call_end),
-                            contentDescription = null,
-                            tint = colores.tinta2,
-                            modifier = Modifier.size(18.dp),
+                        if (pausada) {
+                            Icon(
+                                painterResource(R.drawable.ic_pause_circle),
+                                contentDescription = null,
+                                tint = colores.tinta,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        } else {
+                            PuntoGrabando(14.dp)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            estado,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (pausada) colores.tinta else colores.grabando,
                         )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(formatoDuracion(tiempo), style = MaterialTheme.typography.displayLarge)
+                    Spacer(Modifier.height(18.dp))
+                    Medidor(niveles, activo = !pausada)
+                    Spacer(Modifier.height(18.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val llamada = pausada && porLlamada
+                        if (llamada) {
+                            Icon(painterResource(R.drawable.ic_call_end), contentDescription = null, tint = colores.tinta, modifier = Modifier.size(18.dp))
+                        } else {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colores.tinta, modifier = Modifier.size(18.dp))
+                        }
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            stringResource(R.string.pausada_por_llamada),
+                            when {
+                                llamada -> stringResource(R.string.pausada_por_llamada)
+                                guardadoHace != null -> stringResource(R.string.guardado_hace, formatoHace(guardadoHace))
+                                else -> stringResource(R.string.guardado_cada_pedazo)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = colores.tinta2,
-                        )
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (guardadoHace != null) stringResource(R.string.guardado_hace, formatoHace(guardadoHace))
-                            else stringResource(R.string.guardado_cada_pedazo),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colores.tinta2,
+                            color = colores.tinta,
                         )
                     }
                 }
-                Spacer(Modifier.height(28.dp))
-                Row(verticalAlignment = Alignment.Top) {
+                Spacer(Modifier.height(20.dp))
+                Row(Modifier.padding(horizontal = 32.dp), verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -162,37 +175,55 @@ fun GrabandoScreen(
                     )
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
+            BarraDeVidrio(
+                vidrio,
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
+                alMoverse = { desplazamiento.value },
+            ) {
+                BotonDeLaBarra(
+                    texto = stringResource(if (pausada) R.string.seguir else R.string.pausar),
+                    icono = if (pausada) R.drawable.ic_play else R.drawable.ic_pause,
+                    relleno = Color.Transparent,
+                    tinta = colores.tinta,
                     onClick = if (pausada) onSeguir else onPausar,
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(2.dp, colores.tinta),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colores.tinta),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                ) {
-                    Icon(painterResource(if (pausada) R.drawable.ic_play else R.drawable.ic_pause), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(if (pausada) R.string.seguir else R.string.pausar),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                Button(
+                )
+                BotonDeLaBarra(
+                    texto = stringResource(R.string.terminar),
+                    icono = R.drawable.ic_stop,
+                    relleno = colores.grabando,
+                    tinta = colores.sobreGrabando,
                     onClick = onTerminar,
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(containerColor = colores.grabando, contentColor = colores.sobreGrabando),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.terminar), style = MaterialTheme.typography.labelLarge)
-                }
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun RowScope.BotonDeLaBarra(texto: String, icono: Int, relleno: Color, tinta: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(relleno).clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 56.dp).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icono), contentDescription = null, tint = tinta)
+        Text(texto, style = MaterialTheme.typography.labelLarge, color = tinta)
+    }
+}
+
+/** Una luz suave detrás del cronómetro, que crece con el sonido y se apaga en pausa. Con «Quitar animaciones» queda quieta. */
+@Composable
+private fun Modifier.luzDelSonido(niveles: List<Float>, encendida: Boolean): Modifier {
+    val color = Pizarra.colores.luz
+    val nivel = if (animacionesActivas()) niveles.takeLast(4).average().toFloat().takeIf { !it.isNaN() } ?: 0f else 0.3f
+    val fuerza = animateFloatAsState(nivel.coerceIn(0f, 1f), tween(250), label = "fuerza de la luz")
+    val brillo = animateFloatAsState(if (encendida) 1f else 0f, tween(500), label = "luz")
+    return drawBehind {
+        val radio = 150.dp.toPx() * (0.78f + 0.42f * fuerza.value)
+        val alfa = color.alpha * (0.35f + 0.5f * fuerza.value) * brillo.value
+        val centro = Offset(size.width / 2, size.height / 2)
+        drawCircle(Brush.radialGradient(0f to color.copy(alpha = alfa), 0.66f to color.copy(alpha = 0f), center = centro, radius = radio), radio, centro)
     }
 }
 
@@ -202,7 +233,7 @@ private fun Medidor(niveles: List<Float>, activo: Boolean) {
     val colores = Pizarra.colores
     val color = if (activo) colores.grabando else colores.tinta
     Canvas(
-        Modifier.width(300.dp).height(48.dp).alpha(if (activo) 1f else 0.25f),
+        Modifier.width(300.dp).height(60.dp),
     ) {
         val ancho = 3.dp.toPx()
         val paso = 6.dp.toPx()
@@ -213,7 +244,8 @@ private fun Medidor(niveles: List<Float>, activo: Boolean) {
             val nivel = if (i < vacias) 0f else recientes[i - vacias]
             val alto = maxOf(minimo, nivel.coerceIn(0f, 1f) * size.height)
             drawRoundRect(
-                color,
+                // Lo más viejo se va apagando hacia la izquierda.
+                color.copy(alpha = if (activo) 0.35f + 0.65f * i / (BARRAS_DEL_MEDIDOR - 1) else 0.3f),
                 topLeft = Offset(i * paso, (size.height - alto) / 2),
                 size = Size(ancho, alto),
                 cornerRadius = CornerRadius(ancho / 2),
