@@ -25,7 +25,7 @@ El texto de todo lo que se dijo en una Grabación o en un audio de una Conversac
 _Avoid_: Texto, subtítulos, dictado
 
 **Transcripción en el teléfono**:
-La Transcripción hecha en el teléfono con un modelo que la app descarga una vez. No gasta Saldo, tarda más y sale sin Hablantes. El usuario la elige en la ventana «¿Transcribís la Reunión?». La app nunca pasa sola de una forma a la otra.
+La Transcripción hecha en el teléfono con un modelo que la app descarga una vez. No gasta Saldo, tarda más y sale sin Hablantes. El usuario la elige en la ventana «¿Transcribís la Reunión?» o, para los audios de una Conversación nueva, en la hoja «Compartir». La app nunca pasa sola de una forma a la otra.
 _Avoid_: Local, offline, on-device
 
 **Modelo**:
