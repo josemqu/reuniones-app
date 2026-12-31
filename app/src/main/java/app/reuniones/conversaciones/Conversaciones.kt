@@ -438,6 +438,15 @@ class Conversaciones(
     /** El botón Reintentar. */
     suspend fun reintentar(id: Long) = procesador.reintentar(id)
 
+    /** El botón Reintentar de un audio sin transcribir: lo prueba de nuevo, solo ese, con la forma de la Conversación. */
+    suspend fun reintentarAudio(id: Long, numero: Int) = procesador.reintentarAudio(id, numero)
+
+    /** Si hay que ofrecer «Rehacer el Resumen»: un audio se transcribió después de escribirlo. No se rehace solo. */
+    fun ofrecerRehacer(id: Long): Flow<Boolean> = procesador.ofrecerRehacer(id)
+
+    /** Pide un Resumen nuevo con las Transcripciones de ahora. */
+    suspend fun rehacerResumen(id: Long) = procesador.rehacerResumen(id)
+
     /** Al volver de Ajustes: si la Conversación falló por falta de clave y esa clave ya está, vuelve a procesarla. */
     suspend fun reintentarSiFaltabaLaClave(id: Long, configuracion: Configuracion) = procesador.reintentarSiFaltabaLaClave(id, configuracion)
 

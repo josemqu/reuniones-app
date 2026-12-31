@@ -111,6 +111,7 @@ fun Mensaje.textoVisible(): String {
     val marca = when (audio?.estado) {
         EstadoDeAudio.NO_LLEGO -> "[audio que no llegó]"
         EstadoDeAudio.SIN_VOZ -> "[audio sin voz]"
+        EstadoDeAudio.FALLO -> "[audio sin transcribir]"
         else -> tipo.marca
     }
     return listOfNotNull(marca, texto.takeIf { it.isNotEmpty() }).joinToString("\n")

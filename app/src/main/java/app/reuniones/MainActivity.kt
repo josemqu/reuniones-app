@@ -67,7 +67,9 @@ import app.reuniones.ui.conversacion.PasoDeCarga
 import app.reuniones.ui.conversacion.PasosDeWhatsAppHoja
 import app.reuniones.conversaciones.appDeWhatsAppInstalada
 import app.reuniones.ui.conversacion.ConversacionScreen
+import app.reuniones.ui.conversacion.LocalReintentoDeAudios
 import app.reuniones.ui.conversacion.LocalReproduccionDeAudios
+import app.reuniones.ui.conversacion.ReintentoDeAudios
 import app.reuniones.ui.conversacion.ReproduccionDeAudios
 import app.reuniones.datos.AlmacenDeClavesInvalidasPreferencias
 import app.reuniones.datos.EstadoDeLaBase
@@ -527,11 +529,20 @@ private fun AppReuniones(
                 val resumenDeConversacion by remember(id) { conversaciones.resumen(id) }.collectAsState(initial = null)
                 val nombresDeAutores by remember(id) { conversaciones.nombresParaElegir(id) }.collectAsState(initial = emptyList())
                 val avanceDeAudios by remember(id) { conversaciones.avance(id) }.collectAsState(initial = null)
+                val ofrecerRehacer by remember(id) { conversaciones.ofrecerRehacer(id) }.collectAsState(initial = false)
                 val permisoDeAudios by remember(id) { conversaciones.permisoDeAudios(id) }.collectAsState(initial = null)
                 val descargaDeConversacion by remember(id) { conversaciones.descargaQueEspera(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
-                  CompositionLocalProvider(LocalReproduccionDeAudios provides reproduccionDeAudios) {
+                  CompositionLocalProvider(
+                      LocalReproduccionDeAudios provides reproduccionDeAudios,
+                      LocalReintentoDeAudios provides ReintentoDeAudios(
+                          puedeReintentar = it.estado == EstadoReunion.LISTA && it.forma != null,
+                          onReintentar = { numero -> conLasConversaciones { reintentarAudio(id, numero) } },
+                          ofrecerRehacer = ofrecerRehacer && it.estado == EstadoReunion.LISTA,
+                          onRehacer = { conLasConversaciones { rehacerResumen(id) } },
+                      ),
+                  ) {
                     ConversacionScreen(
                         conversacion = it,
                         mensajes = mensajes,

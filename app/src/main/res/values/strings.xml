@@ -128,6 +128,10 @@
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
     <string name="audio_barra">Avance del audio</string>
     <string name="audio_no_se_pudo">No se pudo abrir el audio.</string>
+    <string name="audio_reintentar">Reintentar</string>
+    <string name="audio_reintentar_de">Reintentar el audio de %1$s</string>
+    <string name="resumen_sin_el_audio">Se transcribió un audio que el Resumen todavía no tiene.</string>
+    <string name="resumen_rehacer">Rehacer el Resumen</string>
     <string name="mencion_escuchar_audio">Escuchar el audio de las %1$s</string>
 
     <string name="compartir">Compartir</string>
