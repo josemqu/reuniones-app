@@ -139,7 +139,9 @@
     <string name="compartir_resumen">Compartir el Resumen</string>
     <string name="compartir_transcripcion">Compartir la Transcripción</string>
     <string name="copiar_transcripcion">Copiar transcripción</string>
-    <string name="transcripcion_copiada">Transcripción copiada</string>
+    <string name="compartir_mensajes">Compartir los mensajes</string>
+    <string name="copiar_mensajes">Copiar mensajes</string>
+    <string name="texto_copiado">Texto copiado</string>
     <string name="texto_demasiado_largo">El texto es demasiado largo para pasarlo a otra app.</string>
     <string name="compartir_parte_vacia">No hay %1$s en esta Reunión.</string>
 

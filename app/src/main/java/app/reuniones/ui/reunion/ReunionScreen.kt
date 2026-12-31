@@ -398,7 +398,7 @@ fun ReunionScreen(
                                     text = { Text(stringResource(R.string.copiar_transcripcion)) },
                                     onClick = {
                                         menuAbierto = false
-                                        copiarTranscripcion(contexto, textoVisible())
+                                        copiar(contexto, textoVisible())
                                     },
                                 )
                             }
@@ -644,12 +644,12 @@ internal fun compartir(contexto: Context, titulo: String, texto: String) {
     siEntra(contexto) { contexto.startActivity(Intent.createChooser(envio, titulo)) }
 }
 
-/** Copia el [texto] de la Transcripción. Desde Android 13 el sistema ya muestra lo que se copió; antes, avisa la app. */
-private fun copiarTranscripcion(contexto: Context, texto: String) = siEntra(contexto) {
+/** Copia el [texto] plano. Desde Android 13 el sistema ya muestra lo que se copió; antes, avisa la app. */
+internal fun copiar(contexto: Context, texto: String) = siEntra(contexto) {
     val portapapeles = contexto.getSystemService(ClipboardManager::class.java)
-    portapapeles.setPrimaryClip(ClipData.newPlainText(contexto.getString(R.string.transcripcion_titulo), texto))
+    portapapeles.setPrimaryClip(ClipData.newPlainText(contexto.getString(R.string.app_name), texto))
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(contexto, R.string.transcripcion_copiada, Toast.LENGTH_SHORT).show()
+        Toast.makeText(contexto, R.string.texto_copiado, Toast.LENGTH_SHORT).show()
     }
 }
 

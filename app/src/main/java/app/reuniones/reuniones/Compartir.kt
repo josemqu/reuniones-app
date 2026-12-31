@@ -1,7 +1,10 @@
 package app.reuniones.reuniones
 
 import app.reuniones.conversaciones.Conversacion
+import app.reuniones.conversaciones.Mensaje
 import app.reuniones.conversaciones.PALABRA_AUTOR
+import app.reuniones.conversaciones.TipoDeMensaje
+import app.reuniones.conversaciones.textoVisible
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -10,6 +13,8 @@ import java.util.Locale
 
 private val ESPANOL = Locale.forLanguageTag("es-AR")
 private val FECHA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy · HH:mm", ESPANOL)
+private val DIA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ESPANOL)
+private val HORA = DateTimeFormatter.ofPattern("HH:mm", ESPANOL)
 
 /**
  * Los textos fijos del texto compartido. El núcleo no sabe de Android: la app los arma desde strings.xml.
@@ -65,16 +70,38 @@ private fun encabezado(reunion: Reunion, sinTitulo: String, nombres: Map<Int, St
  * Los Autores salen con sus nombres.
  */
 fun textoParaCompartir(conversacion: Conversacion, resumen: Resumen, textos: TextosParaCompartir): String {
-    val cuentas = listOfNotNull(
-        diasDelChat(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()),
-        if (conversacion.cantidadDeMensajes == 1) "1 mensaje" else "%,d mensajes".format(ESPANOL, conversacion.cantidadDeMensajes),
-        conversacion.cantidadDeAudios.takeIf { it > 0 }?.let { if (it == 1) "1 audio" else "%,d audios".format(ESPANOL, it) },
-    ).joinToString(" · ")
     return conPartes(
-        "${conNombres(conversacion.titulo, conversacion.nombresDeAutores, PALABRA_AUTOR)}\n$cuentas",
+        encabezado(conversacion, conversacion.cantidadDeMensajes, conversacion.cantidadDeAudios),
         resumen.conNombres(conversacion.nombresDeAutores, PALABRA_AUTOR),
         textos,
     )
+}
+
+/**
+ * Los mensajes de una Conversación como texto plano, para compartir o copiar: el mismo encabezado que su Resumen y
+ * los mensajes separados por día, cada uno con su hora y su Autor. Un audio lleva su marca y su Transcripción, si la
+ * tiene. [mensajes] son los que se ven: con el filtro por persona, solo los suyos, y el encabezado cuenta solo esos.
+ */
+fun mensajesParaCompartir(conversacion: Conversacion, mensajes: List<Mensaje>): String {
+    val nombres = conversacion.nombresDeAutores
+    val dias = mensajes.groupBy { it.fecha.toLocalDate() }.map { (dia, suyos) ->
+        DIA.format(dia) + "\n" + suyos.joinToString("\n") { m ->
+            val texto = listOfNotNull(m.textoVisible(), m.audio?.transcripcion).joinToString(" ")
+            "[${HORA.format(m.fecha)}] ${nombres[m.autor] ?: "$PALABRA_AUTOR ${m.autor}"}: $texto"
+        }
+    }
+    val encabezado = encabezado(conversacion, mensajes.size, mensajes.count { it.tipo == TipoDeMensaje.AUDIO })
+    return (listOf(encabezado) + dias).joinToString("\n\n")
+}
+
+/** El título con los nombres puestos y, debajo, los días y cuántos mensajes y audios hay. */
+private fun encabezado(conversacion: Conversacion, mensajes: Int, audios: Int): String {
+    val cuentas = listOfNotNull(
+        diasDelChat(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()),
+        if (mensajes == 1) "1 mensaje" else "%,d mensajes".format(ESPANOL, mensajes),
+        audios.takeIf { it > 0 }?.let { if (it == 1) "1 audio" else "%,d audios".format(ESPANOL, it) },
+    ).joinToString(" · ")
+    return "${conNombres(conversacion.titulo, conversacion.nombresDeAutores, PALABRA_AUTOR)}\n$cuentas"
 }
 
 /** «28 de diciembre», «27–28 de diciembre» o «30 de noviembre – 2 de diciembre»; con el año si los días son de años distintos. */
