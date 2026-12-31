@@ -151,6 +151,17 @@ class ReunionesApp : Application() {
         RepositorioDeConversacionesRoom(checkNotNull(preparacion.base) { "La base todavía no está lista" }.conversaciones())
     }
 
+    /** De a uno y en el orden en que se piden. */
+    private val enOrden = Dispatchers.Default.limitedParallelism(1)
+
+    /**
+     * Lo que se toca en la hoja «Compartir». Con un chat muy largo, elegir días tarda: va fuera de la pantalla, que no se congela,
+     * y en orden, para que «Crear Conversación» use siempre los últimos días elegidos.
+     */
+    fun enLaHoja(hacer: suspend Conversaciones.() -> Unit) {
+        alcance.launch(enOrden) { if (prepararBase()) conversaciones.hacer() }
+    }
+
     /** Hace algo con las Conversaciones que no se corta al girar la pantalla ni al cambiar de app. Espera a que la base esté lista. */
     fun conLasConversaciones(hacer: suspend Conversaciones.() -> Unit) {
         alcance.launch { if (prepararBase()) conversaciones.hacer() }

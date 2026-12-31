@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
                         reuniones = reuniones,
                         conversaciones = app.conversaciones,
                         conLasConversaciones = app::conLasConversaciones,
+                        enLaHoja = app::enLaHoja,
                         reproduccion = reproduccion,
                         reproduccionDeAudios = reproduccionDeAudios,
                         ajustes = ajustes,
@@ -265,6 +266,7 @@ private fun AppReuniones(
     reuniones: Reuniones,
     conversaciones: Conversaciones,
     conLasConversaciones: (suspend Conversaciones.() -> Unit) -> Unit,
+    enLaHoja: (suspend Conversaciones.() -> Unit) -> Unit,
     reproduccion: Reproduccion,
     reproduccionDeAudios: ReproduccionDeAudios,
     ajustes: Ajustes,
@@ -639,14 +641,14 @@ private fun AppReuniones(
     chatEnLaHoja?.takeIf { porConfirmar == null && it !is ChatEnLaHoja.Creada }?.let { chat ->
         CompartirHoja(
             chat,
-            onElegir = conversaciones::elegirDias,
-            onMoverDesde = conversaciones::moverDesde,
-            onMoverHasta = conversaciones::moverHasta,
-            onCrear = { conLasConversaciones { crear() } },
+            onElegir = { enLaHoja { elegirDias(it) } },
+            onMoverDesde = { enLaHoja { moverDesde(it) } },
+            onMoverHasta = { enLaHoja { moverHasta(it) } },
+            onCrear = { enLaHoja { crear() } },
             onCancelar = { conLasConversaciones { cancelar() } },
-            onUsarLosDiasQueEntran = conversaciones::usarLosDiasQueEntran,
+            onUsarLosDiasQueEntran = { enLaHoja { usarLosDiasQueEntran() } },
             onVerLosPasos = { noEstaWhatsApp = false; cargar = PasoDeCarga.PASOS },
-            onElegirForma = conversaciones::elegirForma,
+            onElegirForma = { enLaHoja { elegirForma(it) } },
             configuracion = configuracion,
         )
     }
