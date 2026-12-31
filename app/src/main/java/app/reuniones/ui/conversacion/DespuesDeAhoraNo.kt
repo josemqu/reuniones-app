@@ -32,7 +32,7 @@ import app.reuniones.ui.BotonPlano
 import app.reuniones.ui.FilaDeBotones
 import app.reuniones.ui.HojaRasgada
 import app.reuniones.ui.OpcionConRadio
-import app.reuniones.ui.formatoDolares
+import app.reuniones.ui.formatoDolaresAproximados
 import app.reuniones.ui.formatoDuracion
 import app.reuniones.ui.formatoMegabytes
 import app.reuniones.ui.reunion.PapelDeEstado
@@ -119,7 +119,7 @@ internal fun TranscribirAudiosHoja(
                 titulo = stringResource(R.string.forma_nube),
                 detalle = stringResource(
                     R.string.permiso_audios_nube,
-                    formatoDolares(permiso.dolares).let { if (it.startsWith("menos")) it.replaceFirstChar(Char::uppercase) else "Unos $it" },
+                    formatoDolaresAproximados(permiso.dolares).replaceFirstChar(Char::uppercase),
                     formatoDuracion(permiso.tiempoEnLaNube),
                 ),
                 icono = R.drawable.ic_cloud,

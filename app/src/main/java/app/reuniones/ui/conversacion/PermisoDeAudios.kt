@@ -18,7 +18,7 @@ import app.reuniones.R
 import app.reuniones.conversaciones.PermisoDeTranscribir
 import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.ui.OpcionConRadio
-import app.reuniones.ui.formatoDolares
+import app.reuniones.ui.formatoDolaresAproximados
 import app.reuniones.ui.formatoDuracion
 import app.reuniones.ui.formatoMegabytes
 import app.reuniones.ui.theme.Pizarra
@@ -49,7 +49,7 @@ internal fun PermisoDeAudios(permiso: PermisoDeTranscribir, onElegir: (FormaDeTr
             detalle = stringResource(
                 R.string.permiso_audios_nube,
                 // "Unos menos de US$ 0,01" no se entiende.
-                formatoDolares(permiso.dolares).let { if (it.startsWith("menos")) it.replaceFirstChar(Char::uppercase) else "Unos $it" },
+                formatoDolaresAproximados(permiso.dolares).replaceFirstChar(Char::uppercase),
                 formatoDuracion(permiso.tiempoEnLaNube),
             ),
             icono = R.drawable.ic_cloud,

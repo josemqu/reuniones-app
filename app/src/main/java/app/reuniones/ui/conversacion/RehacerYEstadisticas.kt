@@ -27,7 +27,7 @@ import app.reuniones.ui.BotonDeTinta
 import app.reuniones.ui.BotonPlano
 import app.reuniones.ui.DialogoDePapel
 import app.reuniones.ui.RehacerResumenDialog
-import app.reuniones.ui.formatoDolares
+import app.reuniones.ui.formatoDolaresAproximados
 import app.reuniones.ui.reunion.SeccionEstadisticas
 import app.reuniones.ui.theme.Pizarra
 
@@ -136,7 +136,7 @@ fun TranscribirAudiosEnLaNubeDialog(aviso: AvisoDeTranscribirEnLaNube, onTranscr
             if (aviso.conservaLoTranscrito) R.string.transcribir_lo_que_falta_en_la_nube_texto else R.string.transcribir_audios_en_la_nube_texto,
         ),
         perdes,
-        stringResource(R.string.rehacer_resumen_costo, formatoDolares(aviso.dolares)),
+        stringResource(R.string.rehacer_resumen_costo, formatoDolaresAproximados(aviso.dolares)),
     ).joinToString(" ")
     DialogoDePapel(
         titulo = stringResource(R.string.transcribir_en_la_nube_titulo),

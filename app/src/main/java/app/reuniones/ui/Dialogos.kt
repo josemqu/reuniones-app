@@ -101,7 +101,7 @@ fun TranscribirDialog(
             )
             OpcionConRadio(
                 titulo = stringResource(R.string.forma_nube),
-                detalle = stringResource(R.string.forma_nube_detalle, formatoDolares(pregunta.dolares), formatoDuracion(pregunta.tiempoEnLaNube)),
+                detalle = stringResource(R.string.forma_nube_detalle, formatoDolaresAproximados(pregunta.dolares).replaceFirstChar(Char::uppercase), formatoDuracion(pregunta.tiempoEnLaNube)),
                 icono = R.drawable.ic_cloud,
                 elegida = elegida == FormaDeTranscripcion.EN_LA_NUBE,
                 onClick = { elegida = FormaDeTranscripcion.EN_LA_NUBE },
@@ -164,7 +164,7 @@ fun RehacerResumenDialog(aviso: AvisoDeRehacer, onRehacer: () -> Unit, onCancela
     val texto = listOfNotNull(
         stringResource(R.string.rehacer_resumen_texto),
         perdes,
-        aviso.dolares?.let { stringResource(R.string.rehacer_resumen_costo, formatoDolares(it)) },
+        aviso.dolares?.let { stringResource(R.string.rehacer_resumen_costo, formatoDolaresAproximados(it)) },
     ).joinToString(" ")
     DialogoDePapel(
         titulo = stringResource(R.string.rehacer_resumen_titulo),
@@ -188,7 +188,7 @@ fun TranscribirEnLaNubeDialog(aviso: AvisoDeTranscribirEnLaNube, onTranscribir: 
     val texto = listOfNotNull(
         stringResource(R.string.transcribir_en_la_nube_texto),
         perdes,
-        stringResource(R.string.rehacer_resumen_costo, formatoDolares(aviso.dolares)),
+        stringResource(R.string.rehacer_resumen_costo, formatoDolaresAproximados(aviso.dolares)),
     ).joinToString(" ")
     DialogoDePapel(
         titulo = stringResource(R.string.transcribir_en_la_nube_titulo),

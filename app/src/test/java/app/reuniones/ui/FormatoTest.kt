@@ -51,6 +51,12 @@ class FormatoTest {
     }
 
     @Test
+    fun unPrecioEstimadoSeLeeBienDentroDeUnaFrase() {
+        assertEquals("unos US$ 0,10", formatoDolaresAproximados(0.10))
+        assertEquals("menos de US$ 0,01", formatoDolaresAproximados(0.001))
+    }
+
+    @Test
     fun losMinutosLlevanPuntoDeMilesYComaDecimal() {
         assertEquals("30", formatoMinutos(30.0))
         assertEquals("1,5", formatoMinutos(1.5))

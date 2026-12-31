@@ -49,6 +49,9 @@ fun formatoMinutos(minutos: Double): String = numeroEspanol("#,##0.#").format(mi
 fun formatoDolares(dolares: Double): String =
     if (dolares > 0 && dolares < 0.005) "menos de US$ 0,01" else "US$ %.2f".format(ESPANOL, dolares)
 
+/** "unos US$ 0,10", para decir un precio estimado dentro de una frase. Menos de un centavo ya es aproximado: "menos de US$ 0,01". */
+fun formatoDolaresAproximados(dolares: Double): String = formatoDolares(dolares).let { if (it.startsWith("menos")) it else "unos $it" }
+
 /** "6 h 20 min", "1 h" o "25 min". */
 fun formatoHorasDeAudio(minutos: Long): String {
     val h = minutos / 60

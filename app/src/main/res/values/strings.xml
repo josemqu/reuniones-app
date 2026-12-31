@@ -108,7 +108,7 @@
     <string name="forma_telefono_detalle">Gratis · unos %1$s · Sin Hablantes</string>
     <string name="forma_telefono_sin_modelo">Falta descargar el modelo (%1$s)</string>
     <string name="forma_nube">En la nube</string>
-    <string name="forma_nube_detalle">Unos %1$s · unos %2$s · Con Hablantes</string>
+    <string name="forma_nube_detalle">%1$s · unos %2$s · Con Hablantes</string>
     <string name="descargar_y_transcribir">Descargar y transcribir</string>
     <string name="transcribir_texto_corta">Duró menos de 30 segundos. Si la descartás, la Reunión no queda en la lista.</string>
     <string name="transcribir">Transcribir</string>
@@ -146,7 +146,7 @@
     <string name="rehacer_resumen_texto">Claude lo vuelve a escribir y agrega dónde se dijo cada Tarea, Decisión y Pendiente.</string>
     <string name="rehacer_resumen_perdes">Vas a perder las %1$d Tareas que marcaste como hechas.</string>
     <string name="rehacer_resumen_perdes_una">Vas a perder la Tarea que marcaste como hecha.</string>
-    <string name="rehacer_resumen_costo">Cuesta unos %1$s.</string>
+    <string name="rehacer_resumen_costo">Cuesta %1$s.</string>
     <string name="rehacer_resumen_boton">Rehacer</string>
     <string name="transcribir_en_la_nube">Transcribir en la nube</string>
     <string name="transcribir_en_la_nube_titulo">¿Transcribir en la nube?</string>
