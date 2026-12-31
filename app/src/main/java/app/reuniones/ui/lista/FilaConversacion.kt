@@ -81,7 +81,8 @@ internal fun FilaConversacion(fila: FilaDeConversacion, onClick: () -> Unit) {
                     textoDeCuentas(conversacion.cantidadDeMensajes, conversacion.cantidadDeAudios),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colores.tinta2,
-                    maxLines = 1,
+                    // Con la letra grande, los audios pasan al segundo renglón.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
