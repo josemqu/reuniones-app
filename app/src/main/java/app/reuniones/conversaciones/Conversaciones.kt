@@ -420,6 +420,32 @@ class Conversaciones(
     suspend fun reintentarSiFaltabaLaClave(id: Long, configuracion: Configuracion) = procesador.reintentarSiFaltabaLaClave(id, configuracion)
 
     /**
+     * El permiso para transcribir los audios que quedan de una Conversación Sin transcribir, con el precio y el tiempo de lo que falta.
+     * Vacío (null) si no queda ningún audio por transcribir. Viene marcada la última forma usada, como en la hoja «Compartir».
+     * Se actualiza si cambian los audios o la descarga del Modelo.
+     */
+    fun permisoDeAudios(id: Long): Flow<PermisoDeTranscribir?> =
+        combine(repositorio.observarMensajes(id), descargador.estado) { mensajes, _ ->
+            val audios = mensajes.audiosPendientes().filter { it.audio?.ruta != null }.map { it.audio?.duracion }
+            if (audios.isEmpty()) null else permiso(audios, almacenDeForma.ultima() ?: FormaDeTranscripcion.EN_LA_NUBE)
+        }
+
+    /**
+     * «Resumir solo los textos»: una Conversación Sin transcribir se resume sin transcribir los audios, y sigue Sin transcribir.
+     * Los audios solo suman el texto que ya tienen. No hace nada si hay otra cosa en marcha o no hay ningún texto.
+     */
+    suspend fun resumirSoloLosTextos(id: Long) = procesador.resumirSoloLosTextos(id)
+
+    /**
+     * «Transcribir los audios» de una Conversación Sin transcribir, de la forma que el usuario eligió en el permiso. Al terminar
+     * se escribe otro Resumen, también si ya había uno de solo textos (las Tareas hechas se pierden: ver [tareasQueSePierden]).
+     * La forma elegida pasa a ser la que viene marcada la próxima vez. No hace nada si no queda ningún audio por transcribir.
+     */
+    suspend fun transcribirLosAudios(id: Long, forma: FormaDeTranscripcion) {
+        if (procesador.transcribirLosAudios(id, forma)) almacenDeForma.guardar(forma)
+    }
+
+    /**
      * Marca o desmarca la Tarea [indice] del Resumen. Con [esperada] (la que vio el usuario), no hace nada si en ese lugar
      * ahora hay otra Tarea.
      */
