@@ -44,6 +44,10 @@ _Avoid_: Pendiente (es una parte del Resumen), en espera, borrador
 Una voz que la Transcripción distingue en una Reunión. Empieza como "Hablante 1" y el usuario puede ponerle un nombre. A veces la Transcripción separa a una misma persona en dos Hablantes: si el usuario les pone el mismo nombre, la app los muestra como una sola persona. Cada Hablante conserva siempre su número original.
 _Avoid_: Participante, persona, orador
 
+**Autor**:
+Quien mandó un mensaje de una Conversación, sea un texto o un audio. Ya viene con el nombre que tiene en WhatsApp, y el usuario puede cambiárselo en esa Conversación. Si el usuario borra el nombre que puso, vuelve el de WhatsApp. Si les pone el mismo nombre a dos Autores, la app los muestra como una sola persona. No es un Hablante: un Hablante es una voz que hay que distinguir, y un Autor puede no haber mandado ningún audio.
+_Avoid_: Hablante (es de una Reunión), contacto, remitente, participante
+
 **Resumen**:
 Los puntos más importantes de una Reunión, escritos a partir de su Transcripción, o de una Conversación, escritos a partir de sus mensajes de texto y de la Transcripción de sus audios.
 _Avoid_: Minuta, acta, notas
