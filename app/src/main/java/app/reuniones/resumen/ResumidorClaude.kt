@@ -122,10 +122,15 @@ class ResumidorClaude(
 
         val contexto = currentCoroutineContext()
         val respuesta = RespuestaEnChorro()
-        cliente.enviarEnChorro(SERVICIO, pedido) { linea ->
-            // Un trabajo que Android cortó deja de leer enseguida.
-            contexto.ensureActive()
-            respuesta.linea(linea)
+        try {
+            cliente.enviarEnChorro(SERVICIO, pedido) { linea ->
+                // Un trabajo que Android cortó deja de leer enseguida.
+                contexto.ensureActive()
+                respuesta.linea(linea)
+            }
+        } catch (e: FalloDeServicio) {
+            // Se cortó a mitad de la respuesta: lo que Claude ya dijo que usó, se cobró. Si no llegó a decirlo, no se sabe.
+            throw respuesta.uso()?.let { FalloDeServicio(e.tipo, e.message.orEmpty(), e, costo = it, detalle = e.detalle) } ?: e
         }
         leerConversacion(respuesta)
     }
@@ -157,12 +162,12 @@ class ResumidorClaude(
         )
     } catch (e: IllegalArgumentException) {
         // JSON roto (SerializationException es un IllegalArgumentException).
-        throw noSeEntiende(e)
+        throw noSeEntiende(e, respuesta.uso())
     } catch (e: IllegalStateException) {
         // La respuesta se cortó sin decir cómo terminó.
-        throw noSeEntiende(e)
+        throw noSeEntiende(e, respuesta.uso())
     } catch (e: NullPointerException) {
-        throw noSeEntiende(e)
+        throw noSeEntiende(e, respuesta.uso())
     }
 
     private fun leer(json: String): Resumida = try {
@@ -208,8 +213,9 @@ class ResumidorClaude(
         return if (entrada == null && salida == null) null else Costo(tokensEntrada = entrada, tokensSalida = salida)
     }
 
-    private fun noSeEntiende(causa: Exception) =
-        FalloDeServicio(TipoFallo.SERVIDOR, "Claude mandó una respuesta que no se entiende", causa)
+    /** [costo]: lo que Claude dijo que usó, si se sabe. */
+    private fun noSeEntiende(causa: Exception, costo: Costo? = null) =
+        FalloDeServicio(TipoFallo.SERVIDOR, "Claude mandó una respuesta que no se entiende", causa, costo)
 
     private fun textos(lista: JsonElement?): List<String> =
         (lista as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }

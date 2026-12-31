@@ -169,6 +169,7 @@ class ResumidorClaudeConversacionTest {
 
         // Sin internet se reintenta sin límite y cada intento puede cobrarse: un corte a mitad de camino cuenta como intento.
         assertEquals(TipoFallo.SERVIDOR, fallo.tipo)
+        assertEquals(Costo(tokensEntrada = 1234, tokensSalida = 1), fallo.costo)
         assertFalse(fallo.stackTraceToString().contains("clave-de-prueba"))
     }
 
@@ -189,20 +190,32 @@ class ResumidorClaudeConversacionTest {
 
         assertEquals(TipoFallo.SERVIDOR, fallo.tipo)
         assertTrue(fallo.tipo.reintentable)
+        assertEquals(Costo(tokensEntrada = 10), fallo.costo)
+    }
+
+    @Test
+    fun `un corte antes de saber el uso no inventa un Costo`() = runTest {
+        servidor.enqueue(respuesta("event: ping\ndata: {\"type\":\"ping\"}\n\n"))
+
+        assertNull(fallo().costo)
     }
 
     @Test
     fun `un chorro que termina sin decir como termino no se entiende`() = runTest {
         servidor.enqueue(respuesta(chorro().substringBefore("event: message_delta")))
 
-        assertEquals(TipoFallo.SERVIDOR, fallo().tipo)
+        val fallo = fallo()
+        assertEquals(TipoFallo.SERVIDOR, fallo.tipo)
+        assertEquals(Costo(tokensEntrada = 1234, tokensSalida = 1), fallo.costo)
     }
 
     @Test
     fun `un JSON roto en el texto no se entiende`() = runTest {
         servidor.enqueue(respuesta(chorro(texto = "no es json")))
 
-        assertEquals(TipoFallo.SERVIDOR, fallo().tipo)
+        val fallo = fallo()
+        assertEquals(TipoFallo.SERVIDOR, fallo.tipo)
+        assertEquals(Costo(tokensEntrada = 1234, tokensSalida = 321), fallo.costo)
     }
 
     @Test
