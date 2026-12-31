@@ -86,6 +86,13 @@ class RepositorioDeConversacionesEnMemoria : RepositorioDeConversaciones {
         if (costo != null) guardarCosto(conversacionId, costo)
     }
 
+    override suspend fun quitarLasRutasDeLosAudios(conversacionId: Long) {
+        mensajes.update { todos ->
+            val delChat = todos[conversacionId] ?: return@update todos
+            todos + (conversacionId to delChat.map { m -> m.audio?.let { m.copy(audio = it.copy(ruta = null)) } ?: m })
+        }
+    }
+
     override suspend fun borrar(id: Long) {
         conversaciones.update { it - id }
         mensajes.update { it - id }

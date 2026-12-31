@@ -100,7 +100,9 @@ import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
 import app.reuniones.ui.ALTO_BORDE_RASGADO
 import app.reuniones.ui.ARRIBA_DE_PAPEL_SUELTO
 import app.reuniones.ui.BordeDelHeader
+import app.reuniones.ui.BorrarAudiosDialog
 import app.reuniones.ui.BorrarConversacionDialog
+import app.reuniones.conversaciones.AvisoDeBorrarAudios
 import app.reuniones.ui.reunion.Aviso
 import app.reuniones.conversaciones.rehaceElResumen
 import app.reuniones.ui.BotonDeTinta
@@ -168,12 +170,17 @@ fun ConversacionScreen(
     onResumirSoloLosTextos: () -> Unit = {},
     /** Cuánto lleva la descarga del Modelo, si la Conversación la espera. */
     descargaDelModelo: EstadoDelModelo.Descargando? = null,
+    /** Lo que se pierde al borrar los audios. Vacío (null) si ahora no se puede: solo cuando la transcripción terminó. */
+    avisoDeBorrarAudios: AvisoDeBorrarAudios? = null,
+    /** «Borrar los audios», ya confirmado en la ventana. */
+    onBorrarAudios: () -> Unit = {},
     /** «Transcribir en la nube» en el error de un fallo en el teléfono. */
 ) {
     val colores = Pizarra.colores
     var pidiendoPermisoDeAudios by rememberSaveable { mutableStateOf(false) }
     var menuAbierto by remember { mutableStateOf(false) }
     var borrando by remember { mutableStateOf(false) }
+    var borrandoAudios by remember { mutableStateOf(false) }
     var editandoTitulo by remember { mutableStateOf(false) }
     var pidiendo by remember { mutableStateOf<PedidoDeAviso?>(null) }
     // Con el Resumen en camino o listo, lo primero es el Resumen. Sin transcribir, lo que hay para leer son los mensajes.
@@ -283,6 +290,13 @@ fun ConversacionScreen(
                                 menuAbierto = false
                                 pidiendo = it
                             }
+                            if (avisoDeBorrarAudios != null) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.borrar_audios)) },
+                                onClick = {
+                                    menuAbierto = false
+                                    borrandoAudios = true
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.borrar_conversacion)) },
                                 onClick = {
@@ -392,6 +406,15 @@ fun ConversacionScreen(
         }
     }
     AvisosDeRehacer(complementos, pidiendo) { pidiendo = null }
+    // Si mientras tanto ya no se puede (empezó otro trabajo), la ventana se cierra sola.
+    if (borrandoAudios && avisoDeBorrarAudios != null) BorrarAudiosDialog(
+        aviso = avisoDeBorrarAudios,
+        onBorrar = {
+            borrandoAudios = false
+            onBorrarAudios()
+        },
+        onCancelar = { borrandoAudios = false },
+    )
     if (borrando) BorrarConversacionDialog(
         onBorrar = {
             borrando = false
@@ -695,7 +718,8 @@ private fun FilaMensaje(mensaje: Mensaje, autor: Autor, representante: Int, resa
             mensaje.audio?.let { audio ->
                 AudioDeMensaje(mensaje.numero, audio)
                 audio.transcripcion?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = colores.tinta, modifier = Modifier.padding(top = 2.dp)) }
-                if (audio.estado == EstadoDeAudio.FALLO) ReintentarAudio(mensaje.numero, autor.nombre)
+                // Sin archivo (se borraron los audios) no hay nada que reintentar.
+                if (audio.estado == EstadoDeAudio.FALLO && audio.ruta != null) ReintentarAudio(mensaje.numero, autor.nombre)
             }
         }
     }

@@ -51,6 +51,9 @@ interface RepositorioDeConversaciones {
      */
     suspend fun guardarAudio(conversacionId: Long, mensaje: Int, audio: Audio, costo: Costo? = null)
 
+    /** Deja todos los audios de la Conversación sin ruta (ya no están guardados). Conserva su estado, su duración y su Transcripción. */
+    suspend fun quitarLasRutasDeLosAudios(conversacionId: Long)
+
     /** Borra la Conversación con todo lo suyo, menos sus archivos. */
     suspend fun borrar(id: Long)
 }

@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -182,6 +183,7 @@ class Conversaciones(
         transcriptor, transcriptorEnElTelefono, almacenDelModelo, descargador, consultaDeSaldo,
     )
     private val rehacer = RehacerConversaciones(repositorio, cola, procesador.mutex)
+    private val audiosBorrables = BorrarAudiosDeConversaciones(repositorio, archivos, procesador.mutex)
 
     private val _enLaHoja = MutableStateFlow<ChatEnLaHoja?>(null)
 
@@ -547,6 +549,20 @@ class Conversaciones(
 
     /** Los mensajes de una Conversación, en el orden del chat. */
     fun mensajes(id: Long): Flow<List<Mensaje>> = repositorio.observarMensajes(id)
+
+    /**
+     * Lo que se pierde al borrar los audios de la Conversación [id]. Vacío (null) mientras no se puede: solo cuando la transcripción
+     * terminó (está Lista y no queda ningún audio por transcribir) y todavía hay audios guardados. Se actualiza solo.
+     */
+    fun avisoDeBorrarAudios(id: Long): Flow<AvisoDeBorrarAudios?> =
+        combine(conversacion(id), repositorio.observarMensajes(id)) { conversacion, mensajes -> audiosBorrables.aviso(conversacion, mensajes) }
+            .distinctUntilChanged()
+
+    /**
+     * Borra todos los audios de la Conversación juntos y conserva los mensajes, las Transcripciones y el Resumen. Un audio que falló ya no
+     * se puede reintentar, y ya no se ofrece transcribir en la nube. Quien llama confirma antes con el usuario. No hace nada si ahora no se puede.
+     */
+    suspend fun borrarLosAudios(id: Long) = audiosBorrables.borrar(id)
 
     /** Borra la Conversación entera, con sus audios. */
     suspend fun borrar(id: Long) {

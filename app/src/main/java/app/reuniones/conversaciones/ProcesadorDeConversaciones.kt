@@ -390,7 +390,8 @@ internal class ProcesadorDeConversaciones(
         if (conversacion.error?.paso == PasoProcesamiento.TRANSCRIBIR && conversacion.error?.tipo in FALLAS_DE_UN_AUDIO) {
             for (mensaje in repositorio.mensajes(id)) {
                 val audio = mensaje.audio ?: continue
-                if (audio.estado == EstadoDeAudio.FALLO) repositorio.guardarAudio(id, mensaje.numero, audio.copy(estado = EstadoDeAudio.PENDIENTE), null)
+                // Sin archivo no hay nada que probar de nuevo (se borraron los audios).
+                if (audio.estado == EstadoDeAudio.FALLO && audio.ruta != null) repositorio.guardarAudio(id, mensaje.numero, audio.copy(estado = EstadoDeAudio.PENDIENTE), null)
             }
         }
         repositorio.guardar(conversacion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))

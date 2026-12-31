@@ -32,6 +32,8 @@ import app.reuniones.reuniones.FormaDeTranscripcion
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
+import app.reuniones.conversaciones.AvisoDeBorrarAudios
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -210,17 +212,35 @@ fun BorrarReunionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
 fun BorrarConversacionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
     BorrarDialog(R.string.borrar_conversacion_titulo, R.string.borrar_conversacion_texto, onBorrar, onCancelar)
 
+/** Confirma borrar solo los audios de la Conversación: avisa cuántos son y, si hay, cuántos ya no se van a poder reintentar. */
 @Composable
-private fun BorrarDialog(titulo: Int, texto: Int, onBorrar: () -> Unit, onCancelar: () -> Unit) {
+fun BorrarAudiosDialog(aviso: AvisoDeBorrarAudios, onBorrar: () -> Unit, onCancelar: () -> Unit) {
+    val recursos = LocalContext.current.resources
+    val texto = buildString {
+        append(recursos.getQuantityString(R.plurals.borrar_audios_texto, aviso.audios, aviso.audios))
+        if (aviso.sinTranscribir > 0) {
+            append("\n\n")
+            append(recursos.getQuantityString(R.plurals.borrar_audios_sin_transcribir, aviso.sinTranscribir, aviso.sinTranscribir))
+        }
+    }
+    BorrarDialog(stringResource(R.string.borrar_audios_titulo), texto, onBorrar, onCancelar)
+}
+
+@Composable
+private fun BorrarDialog(titulo: Int, texto: Int, onBorrar: () -> Unit, onCancelar: () -> Unit) =
+    BorrarDialog(stringResource(titulo), stringResource(texto), onBorrar, onCancelar)
+
+@Composable
+private fun BorrarDialog(titulo: String, texto: String, onBorrar: () -> Unit, onCancelar: () -> Unit) {
     val colores = Pizarra.colores
     DialogoDePapel(
-        titulo = stringResource(titulo),
+        titulo = titulo,
         onCancelar = onCancelar,
         botones = {
             BotonPlano(stringResource(R.string.cancelar), onCancelar)
             BotonDeTinta(stringResource(R.string.borrar), onBorrar, peligro = true)
         },
-    ) { Text(stringResource(texto), style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) }
+    ) { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) }
 }
 
 /** Cambia el título de la Reunión. Vacío, la Reunión queda sin título. */

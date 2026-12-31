@@ -544,13 +544,14 @@ private fun AppReuniones(
                     value = conversaciones.avisoDeTranscribirEnLaNube(id)
                 }
                 val permisoDeAudios by remember(id) { conversaciones.permisoDeAudios(id) }.collectAsState(initial = null)
+                val avisoDeBorrarAudios by remember(id) { conversaciones.avisoDeBorrarAudios(id) }.collectAsState(initial = null)
                 val descargaDeConversacion by remember(id) { conversaciones.descargaQueEspera(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                   CompositionLocalProvider(
                       LocalReproduccionDeAudios provides reproduccionDeAudios,
                       LocalReintentoDeAudios provides ReintentoDeAudios(
-                          puedeReintentar = it.estado == EstadoReunion.LISTA && it.forma != null,
+                          puedeReintentar = it.estado == EstadoReunion.LISTA && it.forma != null && mensajes.any { m -> m.audio?.ruta != null },
                           onReintentar = { numero -> conLasConversaciones { reintentarAudio(id, numero) } },
                           ofrecerRehacer = ofrecerRehacer && it.estado == EstadoReunion.LISTA,
                       ),
@@ -578,6 +579,12 @@ private fun AppReuniones(
                         permisoDeAudios = permisoDeAudios,
                         onTranscribirAudios = { forma -> conLasConversaciones { transcribirLosAudios(id, forma) } },
                         onResumirSoloLosTextos = { conLasConversaciones { resumirSoloLosTextos(id) } },
+                        avisoDeBorrarAudios = avisoDeBorrarAudios,
+                        onBorrarAudios = {
+                            // Antes de borrar los archivos: un audio que suena no puede quedar abierto sobre un archivo que ya no está.
+                            reproduccionDeAudios.soltar()
+                            conLasConversaciones { borrarLosAudios(id) }
+                        },
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }

@@ -103,6 +103,18 @@ class RepositorioDeConversacionesRoomTest {
     }
 
     @Test
+    fun `quitar las rutas de los audios deja lo demas y no toca a otra Conversacion`() = runBlocking {
+        val id = repositorio.crear(conversacion, mensajes)
+        val otra = repositorio.crear(conversacion, mensajes)
+
+        repositorio.quitarLasRutasDeLosAudios(id)
+
+        val sinRuta = mensajes.map { m -> m.audio?.let { m.copy(audio = it.copy(ruta = null)) } ?: m }
+        assertEquals(sinRuta, repositorio.mensajes(id))
+        assertEquals(mensajes, repositorio.mensajes(otra))
+    }
+
+    @Test
     fun `borrar una no toca a la otra ni a una Reunion con el mismo id`() = runBlocking {
         val una = repositorio.crear(conversacion, mensajes)
         val otra = repositorio.crear(conversacion, mensajes)

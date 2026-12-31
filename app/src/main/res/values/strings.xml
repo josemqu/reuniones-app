@@ -306,6 +306,16 @@
     <string name="pestana_mensajes">Mensajes</string>
     <string name="borrar_conversacion">Borrar Conversación</string>
     <string name="borrar_conversacion_titulo">¿Borrás la Conversación?</string>
+    <string name="borrar_audios">Borrar los audios</string>
+    <string name="borrar_audios_titulo">¿Borrás los audios?</string>
+    <plurals name="borrar_audios_texto">
+        <item quantity="one">Se borra el audio que guardó la app y se libera su espacio. Los mensajes, la Transcripción y el Resumen se quedan, pero el audio ya no va a sonar. No se puede deshacer.</item>
+        <item quantity="other">Se borran los %1$d audios que guardó la app y se libera su espacio. Los mensajes, las Transcripciones y el Resumen se quedan, pero los audios ya no van a sonar. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="borrar_audios_sin_transcribir">
+        <item quantity="one">Hay un audio que no se pudo transcribir: ya no se va a poder reintentar.</item>
+        <item quantity="other">Hay %1$d audios que no se pudieron transcribir: ya no se van a poder reintentar.</item>
+    </plurals>
     <string name="borrar_conversacion_texto">Se borran los mensajes y los audios que guardó la app. El chat de WhatsApp no cambia. No se puede deshacer.</string>
 
     <!-- Hoja «Compartir» -->
