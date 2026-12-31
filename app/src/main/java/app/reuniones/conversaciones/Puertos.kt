@@ -27,6 +27,9 @@ interface RepositorioDeConversaciones {
     /** Cambia los datos de la Conversación (estado, error, tiempos…). No toca sus Autores ni sus mensajes. */
     suspend fun guardar(conversacion: Conversacion)
 
+    /** Cambia el nombre que el usuario le puso a un Autor. Vacío (null), vale el de WhatsApp. */
+    suspend fun nombrarAutor(conversacionId: Long, numero: Int, nombrePuesto: String?)
+
     /** El Resumen de una Conversación. Vacío (null) si todavía no hay. Su título no se usa: el título es el de la Conversación. */
     fun observarResumen(conversacionId: Long): Flow<Resumen?>
 

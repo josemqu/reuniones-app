@@ -507,6 +507,7 @@ private fun AppReuniones(
                 val conversacion by remember(id) { conversaciones.conversacion(id) }.collectAsState(initial = null)
                 val mensajes by remember(id) { conversaciones.mensajes(id) }.collectAsState(initial = emptyList())
                 val resumenDeConversacion by remember(id) { conversaciones.resumen(id) }.collectAsState(initial = null)
+                val nombresDeAutores by remember(id) { conversaciones.nombresParaElegir(id) }.collectAsState(initial = emptyList())
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                     ConversacionScreen(
@@ -517,6 +518,8 @@ private fun AppReuniones(
                         onAjustes = { enAjustes = true },
                         onReintentar = { conLasConversaciones { reintentar(id) } },
                         onMarcarTarea = { indice, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha) } },
+                        onNombrarAutor = { autor, nombre, todas -> conLasConversaciones { nombrarAutor(id, autor, nombre, todas) } },
+                        nombresParaElegir = nombresDeAutores,
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }

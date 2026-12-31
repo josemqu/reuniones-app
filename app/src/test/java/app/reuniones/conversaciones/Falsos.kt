@@ -51,6 +51,13 @@ class RepositorioDeConversacionesEnMemoria : RepositorioDeConversaciones {
         conversaciones.update { if (conversacion.id in it) it + (conversacion.id to conversacion) else it }
     }
 
+    override suspend fun nombrarAutor(conversacionId: Long, numero: Int, nombrePuesto: String?) {
+        conversaciones.update { todas ->
+            val c = todas[conversacionId] ?: return@update todas
+            todas + (conversacionId to c.copy(autores = c.autores.map { if (it.numero == numero) it.copy(nombrePuesto = nombrePuesto) else it }))
+        }
+    }
+
     private val resumenes = MutableStateFlow<Map<Long, Resumen>>(emptyMap())
     private val costos = MutableStateFlow<Map<Long, Costo>>(emptyMap())
 

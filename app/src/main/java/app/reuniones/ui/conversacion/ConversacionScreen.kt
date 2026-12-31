@@ -15,6 +15,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -59,6 +65,15 @@ import app.reuniones.conversaciones.Autor
 import app.reuniones.conversaciones.Conversacion
 import app.reuniones.conversaciones.DiaDeMensajes
 import app.reuniones.conversaciones.Mensaje
+import app.reuniones.conversaciones.PALABRA_AUTOR
+import app.reuniones.conversaciones.PersonaDeConversacion
+import app.reuniones.conversaciones.nombres
+import app.reuniones.conversaciones.personas
+import app.reuniones.conversaciones.representanteDe
+import app.reuniones.conversaciones.visibles
+import app.reuniones.reuniones.vocesDe
+import app.reuniones.ui.ChipParaElegir
+import app.reuniones.ui.NombreHablanteHoja
 import app.reuniones.conversaciones.porDia
 import app.reuniones.conversaciones.textoVisible
 import app.reuniones.reuniones.AccionDeError
@@ -102,9 +117,6 @@ private const val PESTANA_RESUMEN = 0
 private const val PESTANA_MENSAJES = 1
 private val PESTANAS = listOf(R.string.pestana_resumen, R.string.pestana_mensajes)
 
-/** Cómo se escribe un Autor en el Resumen guardado: «Autor 2». La app pone el nombre al mostrarlo. */
-private const val PALABRA_AUTOR = "Autor"
-
 /**
  * Una Conversación: sus datos y dos pestañas, Resumen y Mensajes.
  * Tocar una Mención del Resumen abre Mensajes en ese mensaje, marcado en amarillo, con «Volver al Resumen».
@@ -120,6 +132,10 @@ fun ConversacionScreen(
     onAjustes: () -> Unit,
     onReintentar: () -> Unit,
     onMarcarTarea: (Int, Boolean) -> Unit,
+    /** Le pone nombre a un Autor: su número, el nombre (vacío, vuelve al de WhatsApp) y si cambia en todos los Autores de esa persona. */
+    onNombrarAutor: (autor: Int, nombre: String, todasSusVoces: Boolean) -> Unit = { _, _, _ -> },
+    /** Los nombres ya usados en otras Conversaciones y en Reuniones. */
+    nombresParaElegir: List<String> = emptyList(),
 ) {
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
@@ -135,20 +151,30 @@ fun ConversacionScreen(
     val crecimientoDeSombra = with(LocalDensity.current) { 60.dp.toPx() }
     // El mensaje al que llevó una Mención. Sigue marcado hasta volver al Resumen.
     var marcado by remember { mutableStateOf<Int?>(null) }
-    val elementos = remember(mensajes) { mensajes.porDia().flatMap { (dia, delDia) -> listOf<Elemento>(Elemento.Dia(dia)) + delDia.map { Elemento.Uno(it) } } }
+    // La persona que filtra «Mensajes»: su Autor representante. Si dos personas pasan a ser una, el filtro sigue en la que quedó.
+    var filtroElegido by rememberSaveable { mutableStateOf<Int?>(null) }
+    val personas = remember(conversacion.autores) { conversacion.autores.personas() }
+    val filtro = filtroElegido?.let { conversacion.autores.representanteDe(it) }
+    // Con una sola persona no hay nada que filtrar: no hay chips.
+    val conChips = personas.size > 1
     val porNumero = remember(mensajes) { mensajes.associateBy { it.numero } }
-    val escucha = remember(porNumero) {
+    // El [marcado] se ve siempre, aunque el filtro lo oculte: una Mención a un mensaje oculto lo muestra igual.
+    val elementos = remember(mensajes, conversacion.autores, filtro, marcado) { elementosDe(mensajes.visibles(conversacion.autores, filtro, marcado)) }
+    var nombrando by remember { mutableStateOf<Int?>(null) }
+    val escucha = remember(porNumero, conversacion.autores, filtro, conChips) {
         EscuchaDeMenciones(
             suena = { false },
             onTocar = { mencion ->
                 val numero = mencion.numeroDeMensaje
-                val lugar = elementos.indexOfFirst { it is Elemento.Uno && it.mensaje.numero == numero }
+                // La lista como va a quedar con el mensaje marcado: el filtro puede esconderlo hasta ahora.
+                val destino = elementosDe(mensajes.visibles(conversacion.autores, filtro, numero))
+                val lugar = destino.indexOfFirst { it is Elemento.Uno && it.mensaje.numero == numero }
                 if (lugar >= 0) {
                     marcado = numero
                     alcance.launch {
                         paginas.animateScrollToPage(PESTANA_MENSAJES)
-                        // El día del mensaje queda arriba, para que se vea de qué día es.
-                        listaMensajes.scrollToItem((lugar - 1).coerceAtLeast(0))
+                        // El día del mensaje queda arriba, para que se vea de qué día es. Los chips van antes de la lista.
+                        listaMensajes.scrollToItem((lugar - 1).coerceAtLeast(0) + if (conChips) 1 else 0)
                     }
                 }
             },
@@ -217,7 +243,14 @@ fun ConversacionScreen(
                     if (pagina == PESTANA_RESUMEN) {
                         PaginaResumen(listaResumen, conversacion, resumen, escucha, onAjustes, onReintentar, onMarcarTarea)
                     } else {
-                        PaginaMensajes(elementos, conversacion.autores, marcado, listaMensajes)
+                        PaginaMensajes(
+                            elementos, conversacion.autores, personas.takeIf { conChips }, filtro, marcado, listaMensajes,
+                            onFiltrar = {
+                                filtroElegido = it
+                                alcance.launch { listaMensajes.scrollToItem(0) }
+                            },
+                            onNombrar = { nombrando = it },
+                        )
                     }
                 }
                 val lista = if (paginas.currentPage == PESTANA_RESUMEN) listaResumen else listaMensajes
@@ -236,6 +269,30 @@ fun ConversacionScreen(
                     ) { Text(stringResource(R.string.volver_al_resumen), style = MaterialTheme.typography.labelLarge) }
                 }
             }
+        }
+    }
+    nombrando?.let { numero ->
+        val autor = conversacion.autores.firstOrNull { it.numero == numero }
+        if (autor != null) {
+            val suyos = mensajes.filter { it.autor == numero }
+            val puestos = conversacion.autores.mapNotNull { a -> a.nombrePuesto?.let { a.numero to it } }.toMap()
+            val representante = conversacion.autores.representanteDe(numero)
+            NombreHablanteHoja(
+                hablante = numero,
+                nombres = puestos,
+                ejemplo = suyos.firstOrNull()?.textoVisible()?.let { if (it.length > 60) it.take(60).trimEnd() + "…" else it }.orEmpty(),
+                frases = suyos.size,
+                opciones = nombresParaElegir,
+                voces = vocesDe(numero, conversacion.autores.nombres()).size,
+                onGuardar = { nombre, todasSusVoces ->
+                    nombrando = null
+                    onNombrarAutor(numero, nombre, todasSusVoces)
+                },
+                onCancelar = { nombrando = null },
+                nombreDelNumero = stringResource(R.string.autor_y_whatsapp, numero, autor.nombreDeWhatsApp),
+                iman = { ImanDeNumero(representante, autor.nombre.trim().firstOrNull()?.uppercase().orEmpty(), tamano = 26.dp) },
+                seVeEn = stringResource(R.string.nombre_autor_se_ve_en),
+            )
         }
     }
     if (borrando) BorrarConversacionDialog(
@@ -398,15 +455,31 @@ private sealed interface Elemento {
     data class Uno(val mensaje: Mensaje) : Elemento
 }
 
-/** Los mensajes en el orden del chat, separados por día. El [marcado] va en amarillo. */
+private fun elementosDe(mensajes: List<Mensaje>): List<Elemento> =
+    mensajes.porDia().flatMap { (dia, delDia) -> listOf<Elemento>(Elemento.Dia(dia)) + delDia.map { Elemento.Uno(it) } }
+
+/**
+ * Los mensajes en el orden del chat, separados por día. El [marcado] va en amarillo.
+ * [personas] son los chips para filtrar (null si hay una sola); [filtro] es el Autor que representa a la persona elegida.
+ */
 @Composable
-private fun PaginaMensajes(elementos: List<Elemento>, autores: List<Autor>, marcado: Int?, lista: LazyListState) {
+private fun PaginaMensajes(
+    elementos: List<Elemento>,
+    autores: List<Autor>,
+    personas: List<PersonaDeConversacion>?,
+    filtro: Int?,
+    marcado: Int?,
+    lista: LazyListState,
+    onFiltrar: (Int?) -> Unit,
+    onNombrar: (Int) -> Unit,
+) {
     val porNumero = remember(autores) { autores.associateBy { it.numero } }
     LazyColumn(
         Modifier.fillMaxSize(),
         state = lista,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = ALTO_BORDE_RASGADO + 4.dp, bottom = if (marcado != null) 88.dp else 16.dp),
     ) {
+        if (personas != null) item(key = "filtro") { FiltroDeAutores(personas, filtro, onFiltrar) }
         items(elementos.size, key = { i ->
             when (val e = elementos[i]) {
                 is Elemento.Dia -> "d-" + e.dia
@@ -420,20 +493,45 @@ private fun PaginaMensajes(elementos: List<Elemento>, autores: List<Autor>, marc
                     color = Pizarra.colores.tinta2,
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp).semantics { heading() },
                 )
-                is Elemento.Uno -> porNumero[e.mensaje.autor]?.let { FilaMensaje(e.mensaje, it, resaltado = e.mensaje.numero == marcado) }
+                is Elemento.Uno -> porNumero[e.mensaje.autor]?.let {
+                    FilaMensaje(e.mensaje, it, representante = autores.representanteDe(it.numero), resaltado = e.mensaje.numero == marcado, onNombrar = { onNombrar(it.numero) })
+                }
             }
         }
     }
 }
 
-/** Un mensaje: el imán de su Autor, su nombre, la hora y el texto. TalkBack lo lee entero. */
+/** Un chip por persona, y «Todos». Elegir uno deja solo los mensajes de esa persona. */
 @Composable
-private fun FilaMensaje(mensaje: Mensaje, autor: Autor, resaltado: Boolean) {
+private fun FiltroDeAutores(personas: List<PersonaDeConversacion>, elegida: Int?, onElegir: (Int?) -> Unit) {
+    // De borde a borde: un chip que no entra se corta en el borde de la pantalla, no antes.
+    LazyRow(
+        Modifier.sangrar(20.dp).fillMaxWidth().selectableGroup().padding(bottom = 4.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "todos") { ChipParaElegir(stringResource(R.string.transcripcion_todos), elegida == null, onClick = { onElegir(null) }) }
+        items(personas, key = { it.autor }) { persona ->
+            ChipParaElegir(persona.nombre, elegida == persona.autor, onClick = { onElegir(persona.autor) }) {
+                ImanDeNumero(persona.autor, persona.nombre.trim().firstOrNull()?.uppercase().orEmpty(), tamano = 20.dp)
+            }
+        }
+    }
+}
+
+/**
+ * Un mensaje: el imán de su Autor, su nombre, la hora y el texto. TalkBack lo lee entero. Tocarlo abre el nombre del Autor.
+ * [representante] es el Autor que representa a su persona: da el color, igual para los Autores con el mismo nombre.
+ */
+@Composable
+private fun FilaMensaje(mensaje: Mensaje, autor: Autor, representante: Int, resaltado: Boolean, onNombrar: () -> Unit) {
     val colores = Pizarra.colores
     Row(
-        Modifier.fillMaxWidth().background(fondoDeSegmento(resaltado)).padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
+        Modifier.fillMaxWidth().background(fondoDeSegmento(resaltado))
+            .clickable(onClickLabel = stringResource(R.string.cambiar_nombre_de, autor.nombre), role = Role.Button, onClick = onNombrar)
+            .padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
     ) {
-        ImanDeNumero(autor.numero, autor.nombre.trim().firstOrNull()?.uppercase().orEmpty(), tamano = 26.dp)
+        ImanDeNumero(representante, autor.nombre.trim().firstOrNull()?.uppercase().orEmpty(), tamano = 26.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -46,6 +46,8 @@ class Reuniones(
     private val descargador: DescargadorDelModelo = SinDescargador,
     /** La marca «Sin Saldo» de Anthropic. Se comparte con las Conversaciones; si no se pasa, usa [sinSaldo]. */
     private val marcaDeAnthropic: SinSaldoDeAnthropic = SinSaldoDeAnthropic(sinSaldo),
+    /** Los nombres que el usuario puso a los Autores de las Conversaciones: se ofrecen al nombrar un Hablante. */
+    private val nombresDeConversaciones: Flow<List<String>> = flowOf(emptyList()),
 ) {
 
     /**
@@ -395,7 +397,15 @@ class Reuniones(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun nombresParaElegir(id: Long): Flow<List<String>> = lista().flatMapLatest { todas ->
         val orden = listOf(id) + todas.map { it.id }.filter { it != id }
-        combine(orden.map { repositorio.observarNombresHablantes(it) }) { porReunion -> nombresParaElegir(porReunion.toList()) }
+        combine(combine(orden.map { repositorio.observarNombresHablantes(it) }) { porReunion -> nombresParaElegir(porReunion.toList()) }, nombresDeConversaciones) { deReuniones, deConversaciones ->
+            (deReuniones + deConversaciones).distinctBy(::claveDeNombre)
+        }
+    }
+
+    /** Todos los nombres que el usuario puso a Hablantes, de la Reunión más nueva a la más vieja, sin repetir. Se ofrecen en las Conversaciones. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun nombresUsados(): Flow<List<String>> = lista().flatMapLatest { todas ->
+        if (todas.isEmpty()) flowOf(emptyList()) else combine(todas.map { repositorio.observarNombresHablantes(it.id) }) { porReunion -> nombresParaElegir(porReunion.toList()) }
     }
 
     /** Los nombres de los Hablantes de una Reunión, por número de Hablante. Los que no tienen nombre no están. */
