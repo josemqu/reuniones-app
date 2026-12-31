@@ -54,7 +54,7 @@ internal class ProcesadorDeConversaciones(
     private val consultaDeSaldo: ConsultaDeSaldo?,
 ) {
     /** Cuida que leer, cambiar y guardar una Conversación pase sin que otro cambio se meta en el medio. */
-    private val mutex = Mutex()
+    internal val mutex = Mutex()
 
     /** El audio que se está transcribiendo ahora, por Conversación. Vive en memoria: lo demás del avance sale de lo guardado. */
     private val enCurso = MutableStateFlow<Map<Long, AudioEnCurso>>(emptyMap())

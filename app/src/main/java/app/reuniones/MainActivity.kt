@@ -67,6 +67,10 @@ import app.reuniones.ui.conversacion.PasoDeCarga
 import app.reuniones.ui.conversacion.PasosDeWhatsAppHoja
 import app.reuniones.conversaciones.appDeWhatsAppInstalada
 import app.reuniones.ui.conversacion.ConversacionScreen
+import app.reuniones.ui.conversacion.ComplementosDeConversacion
+import app.reuniones.conversaciones.EstadisticasDeConversacion
+import app.reuniones.conversaciones.mas
+import kotlinx.coroutines.flow.combine
 import app.reuniones.ui.conversacion.LocalReproduccionDeAudios
 import app.reuniones.ui.conversacion.ReproduccionDeAudios
 import app.reuniones.datos.AlmacenDeClavesInvalidasPreferencias
@@ -413,7 +417,8 @@ private fun AppReuniones(
     ) { actual ->
         when (actual) {
             Pantalla.Ajustes -> {
-                val estadisticasGlobales by remember { reuniones.estadisticasGlobales() }.collectAsState(initial = EstadisticasGlobales())
+                val estadisticasGlobales by remember { combine(reuniones.estadisticasGlobales(), conversaciones.estadisticasGlobales()) { de, conversadas -> de.mas(conversadas) } }
+                    .collectAsState(initial = EstadisticasGlobales())
                 AjustesScreen(
                     ajustes = ajustes,
                     configuracion = configuracion,
@@ -527,6 +532,14 @@ private fun AppReuniones(
                 val resumenDeConversacion by remember(id) { conversaciones.resumen(id) }.collectAsState(initial = null)
                 val nombresDeAutores by remember(id) { conversaciones.nombresParaElegir(id) }.collectAsState(initial = emptyList())
                 val avanceDeAudios by remember(id) { conversaciones.avance(id) }.collectAsState(initial = null)
+                val estadisticasDeConversacion by remember(id) { conversaciones.estadisticas(id) }.collectAsState(initial = EstadisticasDeConversacion())
+                // Se vuelven a calcular cuando cambia lo que decide si se puede, o qué se pierde.
+                val avisoDeRehacerConversacion by produceState<AvisoDeRehacer?>(null, id, conversacion?.estado, resumenDeConversacion, mensajes) {
+                    value = conversaciones.avisoDeRehacer(id)
+                }
+                val avisoDeLaNubeConversacion by produceState<AvisoDeTranscribirEnLaNube?>(null, id, conversacion?.estado, conversacion?.forma, resumenDeConversacion, mensajes) {
+                    value = conversaciones.avisoDeTranscribirEnLaNube(id)
+                }
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                   CompositionLocalProvider(LocalReproduccionDeAudios provides reproduccionDeAudios) {
@@ -542,6 +555,13 @@ private fun AppReuniones(
                         onCambiarTitulo = { titulo -> conLasConversaciones { cambiarTitulo(id, titulo) } },
                         onNombrarAutor = { autor, nombre, todas -> conLasConversaciones { nombrarAutor(id, autor, nombre, todas) } },
                         nombresParaElegir = nombresDeAutores,
+                        complementos = ComplementosDeConversacion(
+                            estadisticas = estadisticasDeConversacion,
+                            avisoDeRehacer = avisoDeRehacerConversacion,
+                            onRehacerResumen = { conLasConversaciones { rehacerResumen(id) } },
+                            avisoDeTranscribirEnLaNube = avisoDeLaNubeConversacion,
+                            onTranscribirEnLaNube = { conLasConversaciones { transcribirEnLaNube(id) } },
+                        ),
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }
