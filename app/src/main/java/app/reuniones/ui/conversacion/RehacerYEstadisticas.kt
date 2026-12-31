@@ -28,6 +28,7 @@ import app.reuniones.ui.BotonPlano
 import app.reuniones.ui.DialogoDePapel
 import app.reuniones.ui.RehacerResumenDialog
 import app.reuniones.ui.formatoDolaresAproximados
+import app.reuniones.ui.formatoEntero
 import app.reuniones.ui.reunion.SeccionEstadisticas
 import app.reuniones.ui.theme.Pizarra
 
@@ -67,8 +68,8 @@ private fun FilaAutores(autores: List<ActividadDeAutor>) {
         autores.forEach { autor ->
             val cuenta = stringResource(
                 R.string.estadisticas_autor_cuenta,
-                pluralStringResource(R.plurals.cuenta_mensajes, autor.mensajes, autor.mensajes),
-                pluralStringResource(R.plurals.cuenta_audios, autor.audios, autor.audios),
+                pluralStringResource(R.plurals.cuenta_mensajes, autor.mensajes, formatoEntero(autor.mensajes.toLong())),
+                pluralStringResource(R.plurals.cuenta_audios, autor.audios, formatoEntero(autor.audios.toLong())),
             )
             // Con letra grande, la cuenta pasa abajo del nombre.
             Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 4.dp).semantics(mergeDescendants = true) {}) {

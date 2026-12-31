@@ -39,6 +39,7 @@ import app.reuniones.reuniones.FilaDeConversacion
 import app.reuniones.reuniones.hojaDeCalendario
 import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.formatoDias
+import app.reuniones.ui.formatoEntero
 import app.reuniones.ui.procesando
 import app.reuniones.ui.theme.Pizarra
 import java.time.LocalDate
@@ -121,8 +122,8 @@ internal fun textoDeAvance(avance: AvanceDeAudios): String = stringResource(R.st
 /** "14 mensajes · 4 audios". Sin audios, solo los mensajes. */
 @Composable
 internal fun textoDeCuentas(mensajes: Int, audios: Int): String = listOfNotNull(
-    pluralStringResource(R.plurals.cuenta_mensajes, mensajes, mensajes),
-    if (audios > 0) pluralStringResource(R.plurals.cuenta_audios, audios, audios) else null,
+    pluralStringResource(R.plurals.cuenta_mensajes, mensajes, formatoEntero(mensajes.toLong())),
+    if (audios > 0) pluralStringResource(R.plurals.cuenta_audios, audios, formatoEntero(audios.toLong())) else null,
 ).joinToString(" · ")
 
 /** Lo que baja la cola del globo por debajo de la hoja. */

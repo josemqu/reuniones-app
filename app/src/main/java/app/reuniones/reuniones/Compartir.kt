@@ -49,8 +49,8 @@ fun textoParaCompartir(
 fun textoParaCompartir(conversacion: Conversacion, resumen: Resumen, textos: TextosParaCompartir): String {
     val cuentas = listOfNotNull(
         diasDelChat(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()),
-        if (conversacion.cantidadDeMensajes == 1) "1 mensaje" else "${conversacion.cantidadDeMensajes} mensajes",
-        conversacion.cantidadDeAudios.takeIf { it > 0 }?.let { if (it == 1) "1 audio" else "$it audios" },
+        if (conversacion.cantidadDeMensajes == 1) "1 mensaje" else "%,d mensajes".format(ESPANOL, conversacion.cantidadDeMensajes),
+        conversacion.cantidadDeAudios.takeIf { it > 0 }?.let { if (it == 1) "1 audio" else "%,d audios".format(ESPANOL, it) },
     ).joinToString(" · ")
     return conPartes(
         "${conNombres(conversacion.titulo, conversacion.nombresDeAutores, PALABRA_AUTOR)}\n$cuentas",

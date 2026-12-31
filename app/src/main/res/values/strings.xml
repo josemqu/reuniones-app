@@ -299,8 +299,8 @@
     <plurals name="cuenta_pendientes"><item quantity="one">%1$d Pendiente</item><item quantity="other">%1$d Pendientes</item></plurals>
     <plurals name="cuenta_hablantes"><item quantity="one">%1$d Hablante</item><item quantity="other">%1$d Hablantes</item></plurals>
     <plurals name="cuenta_autores"><item quantity="one">%1$d Autor</item><item quantity="other">%1$d Autores</item></plurals>
-    <plurals name="cuenta_mensajes"><item quantity="one">%1$d mensaje</item><item quantity="other">%1$d mensajes</item></plurals>
-    <plurals name="cuenta_audios"><item quantity="one">%1$d audio</item><item quantity="other">%1$d audios</item></plurals>
+    <plurals name="cuenta_mensajes"><item quantity="one">%1$s mensaje</item><item quantity="other">%1$s mensajes</item></plurals>
+    <plurals name="cuenta_audios"><item quantity="one">%1$s audio</item><item quantity="other">%1$s audios</item></plurals>
 
     <!-- Conversación -->
     <string name="lista_conversacion">Conversación</string>
@@ -352,7 +352,7 @@
     <string name="chat_resumen_claude_con_audios">El Resumen lo escribe siempre Claude y se cobra aparte.</string>
     <string name="transcribiendo_audio_de">Transcribiendo audio %1$d de %2$d</string>
     <string name="notificacion_procesando_conversacion">Procesando una Conversación</string>
-    <string name="conversacion_procesando_aviso">Podés cerrar la app. La Conversación se procesa igual y te avisamos cuando esté lista.</string>
+    <string name="conversacion_procesando_aviso">Podés cerrar la app. La Conversación se procesa igual.</string>
     <string name="sin_transcribir_conversacion_texto">Todavía no transcribiste los audios. Podés transcribirlos, o resumir solo los textos y dejar los audios para después.</string>
     <string name="sin_transcribir_conversacion_solo_audios">Todavía no transcribiste los audios. Este chat no tiene textos para resumir: son solo audios.</string>
     <string name="transcribir_los_audios">Transcribir los audios</string>

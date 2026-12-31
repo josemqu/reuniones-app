@@ -89,6 +89,13 @@ class CompartirConversacionTest {
     }
 
     @Test
+    fun `las cuentas grandes llevan punto de miles`() {
+        val texto = textoParaCompartir(conversacion(mensajes = 13_331, audios = 1_200), resumen, textos)
+
+        assertEquals("27–28 de diciembre · 13.331 mensajes · 1.200 audios", texto.lines()[1])
+    }
+
+    @Test
     fun `sin audios no dice nada de audios`() {
         val texto = textoParaCompartir(conversacion(audios = 0), resumen, textos)
 
