@@ -137,7 +137,8 @@ fun ConversacionScreen(
     var marcado by remember { mutableStateOf<Int?>(null) }
     val elementos = remember(mensajes) { mensajes.porDia().flatMap { (dia, delDia) -> listOf<Elemento>(Elemento.Dia(dia)) + delDia.map { Elemento.Uno(it) } } }
     val porNumero = remember(mensajes) { mensajes.associateBy { it.numero } }
-    val escucha = remember(porNumero) {
+    val audios = LocalReproduccionDeAudios.current?.audios
+    val escucha = remember(porNumero, audios) {
         EscuchaDeMenciones(
             suena = { false },
             onTocar = { mencion ->
@@ -145,6 +146,8 @@ fun ConversacionScreen(
                 val lugar = elementos.indexOfFirst { it is Elemento.Uno && it.mensaje.numero == numero }
                 if (lugar >= 0) {
                     marcado = numero
+                    // Una Mención a un audio lo hace sonar desde el principio.
+                    porNumero[numero]?.audio?.ruta?.let { audios?.sonarDesdeElPrincipio(numero, it) }
                     alcance.launch {
                         paginas.animateScrollToPage(PESTANA_MENSAJES)
                         // El día del mensaje queda arriba, para que se vea de qué día es.
@@ -152,10 +155,10 @@ fun ConversacionScreen(
                     }
                 }
             },
-            // El chip dice la hora del mensaje y lleva a él: no hay audio que reproducir desde acá.
+            // El chip dice la hora del mensaje y lleva a él. Si es un audio, además lo hace sonar.
             etiqueta = { mencion -> porNumero[mencion.numeroDeMensaje]?.let { formatoHora(it.fecha) }.orEmpty() },
-            icono = R.drawable.ic_chat,
-            accion = R.string.mencion_ver_mensaje,
+            icono = { if (porNumero[it.numeroDeMensaje]?.audio?.ruta != null) R.drawable.ic_play else R.drawable.ic_chat },
+            accion = { if (porNumero[it.numeroDeMensaje]?.audio?.ruta != null) R.string.mencion_escuchar_audio else R.string.mencion_ver_mensaje },
         )
     }
     // Al volver al Resumen, con el botón o deslizando, el mensaje deja de estar marcado.
@@ -426,24 +429,27 @@ private fun PaginaMensajes(elementos: List<Elemento>, autores: List<Autor>, marc
     }
 }
 
-/** Un mensaje: el imán de su Autor, su nombre, la hora y el texto. TalkBack lo lee entero. */
+/** Un mensaje: el imán de su Autor, su nombre, la hora, el texto y, si es un audio, su reproductor. TalkBack lee entero el mensaje; el reproductor, aparte, para que se pueda tocar. */
 @Composable
 private fun FilaMensaje(mensaje: Mensaje, autor: Autor, resaltado: Boolean) {
     val colores = Pizarra.colores
     Row(
-        Modifier.fillMaxWidth().background(fondoDeSegmento(resaltado)).padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
+        Modifier.fillMaxWidth().background(fondoDeSegmento(resaltado)).padding(vertical = 8.dp).semantics(mergeDescendants = mensaje.audio?.ruta == null) {},
     ) {
         ImanDeNumero(autor.numero, autor.nombre.trim().firstOrNull()?.uppercase().orEmpty(), tamano = 26.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // El nombre pasa de renglón antes que la hora, que va siempre entera.
-                Text(autor.nombre, style = MaterialTheme.typography.labelLarge, color = colores.tinta, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
-                Text(formatoHora(mensaje.fecha), style = MaterialTheme.typography.labelMedium, color = colores.tinta2, maxLines = 1, softWrap = false)
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // El nombre pasa de renglón antes que la hora, que va siempre entera.
+                    Text(autor.nombre, style = MaterialTheme.typography.labelLarge, color = colores.tinta, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(formatoHora(mensaje.fecha), style = MaterialTheme.typography.labelMedium, color = colores.tinta2, maxLines = 1, softWrap = false)
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(mensaje.textoVisible(), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
             }
-            Spacer(Modifier.height(2.dp))
-            Text(mensaje.textoVisible(), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
+            mensaje.audio?.let { AudioDeMensaje(mensaje.numero, it) }
         }
     }
 }
