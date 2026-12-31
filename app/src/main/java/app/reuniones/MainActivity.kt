@@ -1,6 +1,7 @@
 package app.reuniones
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.pm.PackageManager
 import android.os.Build
@@ -56,7 +57,11 @@ import app.reuniones.conversaciones.ChatEnLaHoja
 import app.reuniones.conversaciones.Conversaciones
 import app.reuniones.datos.ChatDeUri
 import app.reuniones.reuniones.juntarFilas
+import app.reuniones.ui.conversacion.CargarHoja
 import app.reuniones.ui.conversacion.CompartirHoja
+import app.reuniones.ui.conversacion.PasoDeCarga
+import app.reuniones.ui.conversacion.PasosDeWhatsAppHoja
+import app.reuniones.conversaciones.appDeWhatsAppInstalada
 import app.reuniones.ui.conversacion.ConversacionScreen
 import app.reuniones.datos.AlmacenDeClavesInvalidasPreferencias
 import app.reuniones.datos.EstadoDeLaBase
@@ -278,10 +283,14 @@ private fun AppReuniones(
     var mencionAlAbrirMs by rememberSaveable { mutableLongStateOf(NINGUNA) }
     var verPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
+    // La hoja del botón «Cargar»: la pregunta o los pasos para exportar un chat. Y si ya se probó abrir WhatsApp sin tenerlo.
+    var cargar by rememberSaveable { mutableStateOf(PasoDeCarga.NINGUNO) }
+    var noEstaWhatsApp by rememberSaveable { mutableStateOf(false) }
     // Llegó un chat: la hoja va sobre la Lista. Una Grabación en curso sigue, y se vuelve a ella desde la Lista.
     LaunchedEffect(chatEnLaHoja != null) {
         if (chatEnLaHoja != null) {
             enAjustes = false
+            cargar = PasoDeCarga.NINGUNO
             verGrabando = false
             abierta = NINGUNA
             conversacionAbierta = NINGUNA
@@ -525,7 +534,7 @@ private fun AppReuniones(
                 onMarcarTarea = { tarea -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) } },
                 onAjustes = { enAjustes = true },
                 onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
-                onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },
+                onCargar = { noEstaWhatsApp = false; cargar = PasoDeCarga.ELEGIR },
                 onAbrir = { reunion ->
                     if (enCurso?.id == reunion.id) {
                         verGrabando = true
@@ -556,7 +565,39 @@ private fun AppReuniones(
             onMoverHasta = conversaciones::moverHasta,
             onCrear = { conLasConversaciones { crear() } },
             onCancelar = { conLasConversaciones { cancelar() } },
+            onVerLosPasos = { noEstaWhatsApp = false; cargar = PasoDeCarga.PASOS },
         )
+    }
+
+    // La hoja de «Cargar» va sobre la Lista, y cede el lugar a las hojas de un chat o de una pregunta.
+    if (chatEnLaHoja == null && porConfirmar == null) {
+        when (cargar) {
+            PasoDeCarga.NINGUNO -> Unit
+            PasoDeCarga.ELEGIR -> CargarHoja(
+                onUnAudio = {
+                    cargar = PasoDeCarga.NINGUNO
+                    elegirAudio.launch(arrayOf("audio/*"))
+                },
+                onUnChat = { cargar = PasoDeCarga.PASOS },
+                onCerrar = { cargar = PasoDeCarga.NINGUNO },
+            )
+            PasoDeCarga.PASOS -> PasosDeWhatsAppHoja(
+                noEstaWhatsApp = noEstaWhatsApp,
+                onAbrirWhatsApp = {
+                    val paquete = appDeWhatsAppInstalada { context.packageManager.getLaunchIntentForPackage(it) != null }
+                    val intent = paquete?.let { context.packageManager.getLaunchIntentForPackage(it) }
+                    val abierto = intent != null && try {
+                        context.startActivity(intent)
+                        true
+                    } catch (e: ActivityNotFoundException) {
+                        false
+                    }
+                    if (abierto) cargar = PasoDeCarga.NINGUNO else noEstaWhatsApp = true
+                },
+                onVolver = { noEstaWhatsApp = false; cargar = PasoDeCarga.ELEGIR },
+                onCerrar = { cargar = PasoDeCarga.NINGUNO },
+            )
+        }
     }
 
     porConfirmar?.let { pregunta ->

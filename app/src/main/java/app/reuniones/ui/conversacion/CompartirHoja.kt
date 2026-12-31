@@ -51,6 +51,7 @@ fun CompartirHoja(
     onMoverHasta: (Long) -> Unit,
     onCrear: () -> Unit,
     onCancelar: () -> Unit,
+    onVerLosPasos: () -> Unit = {},
 ) {
     HojaRasgada(onCerrar = onCancelar) { bajarY ->
         when (chat) {
@@ -120,7 +121,11 @@ fun CompartirHoja(
                 val sinEspacio = chat.motivo == ChatEnLaHoja.Motivo.FALTA_ESPACIO
                 Titulo(stringResource(if (sinEspacio) R.string.chat_sin_espacio else R.string.chat_no_se_pudo))
                 Texto(stringResource(if (sinEspacio) R.string.chat_sin_espacio_texto else R.string.chat_formato_texto))
-                Botones { BotonDeTinta(stringResource(R.string.cerrar), { bajarY(onCancelar) }) }
+                Botones {
+                    BotonPlano(stringResource(R.string.cerrar), { bajarY(onCancelar) })
+                    // Un chat que no se pudo leer casi siempre se exportó mal: los pasos lo explican.
+                    if (!sinEspacio) BotonDeTinta(stringResource(R.string.chat_ver_los_pasos), { bajarY { onCancelar(); onVerLosPasos() } })
+                }
             }
             is ChatEnLaHoja.Creada -> Unit
         }
