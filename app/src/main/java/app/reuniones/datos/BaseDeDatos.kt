@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * La base local de la app. Cada cambio de esquema sube [version] y lleva su migración:
  * nunca se borra la base para actualizar, así no se pierden las Reuniones.
+ * La app la abre solo por [PreparacionDeLaBase], que antes de actualizar hace una copia.
  * Los esquemas de cada versión quedan en app/schemas/.
  *
  * Versión 2: error del procesamiento en la Reunión y tablas de la Transcripción.
@@ -34,16 +35,21 @@ import kotlinx.coroutines.flow.Flow
  * Versión 10: el detalle del rechazo de un servicio.
  * Versión 11: tokens del último Resumen en el Costo. Las Reuniones de antes quedan sin ese dato.
  * Versión 12: con qué forma se pidió la Transcripción (en el teléfono o en la nube). Las de antes quedan sin dato: fueron en la nube.
+ * Versión 13: tablas de las Conversaciones de WhatsApp (ConversacionesEnLaBase.kt). Las de las Reuniones no cambian.
  */
 @Database(
-    entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class, CostoEntidad::class],
-    version = 12,
+    entities = [
+        ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class, CostoEntidad::class,
+        ConversacionEntidad::class, AutorEntidad::class, MensajeEntidad::class, ResumenDeConversacionEntidad::class, CostoDeConversacionEntidad::class,
+    ],
+    version = BaseDeDatos.VERSION,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class BaseDeDatos : RoomDatabase() {
@@ -52,10 +58,37 @@ abstract class BaseDeDatos : RoomDatabase() {
     abstract fun resumenes(): ResumenesDao
     abstract fun hablantes(): HablantesDao
     abstract fun costos(): CostosDao
+    abstract fun conversaciones(): ConversacionesDao
 
     companion object {
-        fun abrir(context: Context): BaseDeDatos =
-            Room.databaseBuilder(context, BaseDeDatos::class.java, "reuniones.db").build()
+        const val VERSION = 13
+        private const val NOMBRE = "reuniones.db"
+
+        /** La única puerta a la base. Hasta que no está lista, nadie más la puede abrir. */
+        fun preparacion(context: Context): PreparacionDeLaBase<BaseDeDatos> = PreparacionDeLaBase(
+            archivo = context.getDatabasePath(NOMBRE),
+            version = VERSION,
+            abrir = { abrir(context) },
+            cerrar = { it.close() },
+        )
+
+        /** Abre la base y la actualiza en el momento, no en la primera consulta. Si falla, la deja cerrada. */
+        private fun abrir(context: Context): BaseDeDatos {
+            val base = Room.databaseBuilder(context, BaseDeDatos::class.java, NOMBRE)
+                .openHelperFactory(AperturaSinBorrar)
+                .build()
+            try {
+                val abierta = base.openHelper.writableDatabase
+                // Pasa la versión nueva del -wal al archivo, para no hacer otra copia en el próximo arranque.
+                if (versionGuardada(context.getDatabasePath(NOMBRE)) != VERSION) {
+                    abierta.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
+                }
+                return base
+            } catch (e: Throwable) {
+                base.close()
+                throw e
+            }
+        }
     }
 }
 

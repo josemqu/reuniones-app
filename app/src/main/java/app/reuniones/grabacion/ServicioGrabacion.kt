@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import app.reuniones.MainActivity
 import app.reuniones.R
 import app.reuniones.ReunionesApp
+import app.reuniones.datos.EstadoDeLaBase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.time.Duration
 
 /**
  * Servicio en primer plano que mantiene viva la Grabación con la pantalla apagada
@@ -39,7 +41,11 @@ import kotlinx.coroutines.launch
 class ServicioGrabacion : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val reuniones by lazy { (application as ReunionesApp).reuniones }
+    private val app get() = application as ReunionesApp
+    private val reuniones by lazy { app.reuniones }
+
+    /** La notificación se muestra enseguida, también si Android arrancó la app recién y la base no está lista. */
+    private val reunionesSiEstan get() = if (app.estadoDeLaBase.value == EstadoDeLaBase.Lista) reuniones else null
     private var observarNotificacion: Job? = null
     private var vigilarDuracion: Job? = null
     private var renovarTiempo: Job? = null
@@ -60,8 +66,8 @@ class ServicioGrabacion : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACCION_INICIAR -> iniciar()
-            ACCION_PAUSAR -> scope.launch { reuniones.pausar() }
-            ACCION_REANUDAR -> scope.launch { reuniones.reanudar() }
+            ACCION_PAUSAR -> scope.launch { if (app.prepararBase()) reuniones.pausar() }
+            ACCION_REANUDAR -> scope.launch { if (app.prepararBase()) reuniones.reanudar() }
             ACCION_TERMINAR -> terminar()
             else -> stopSelf()
         }
@@ -74,12 +80,13 @@ class ServicioGrabacion : Service() {
         ServiceCompat.startForeground(
             this,
             ID_NOTIFICACION,
-            notificacion(reuniones.enCurso.value, porLlamada = false),
+            notificacion(reunionesSiEstan?.enCurso?.value, porLlamada = false),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
         )
         terminando = false
         scope.launch {
             try {
+                check(app.prepararBase()) { "La base no está lista" }
                 reuniones.iniciar()
                 // Terminar pudo llegar mientras se abría el micrófono, o el servicio pudo
                 // destruirse: no se registra nada que después nadie desregistre.
@@ -101,6 +108,7 @@ class ServicioGrabacion : Service() {
         terminando = true
         scope.launch {
             try {
+                check(app.prepararBase()) { "La base no está lista" }
                 reuniones.terminar()
             } catch (e: CancellationException) {
                 throw e
@@ -191,7 +199,7 @@ class ServicioGrabacion : Service() {
      */
     private fun notificacion(reunion: Reunion?, porLlamada: Boolean): Notification {
         val pausada = reunion?.estado == EstadoReunion.PAUSADA
-        val tiempo = reuniones.tiempoGrabado()
+        val tiempo = reunionesSiEstan?.tiempoGrabado() ?: Duration.ZERO
         val abrir = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

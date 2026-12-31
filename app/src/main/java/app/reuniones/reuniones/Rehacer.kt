@@ -12,7 +12,12 @@ data class AvisoDeRehacer(val tareasHechas: Int, val dolares: Double?)
  * [tareasHechas]: las Tareas marcadas como hechas que se pierden con el Resumen nuevo.
  * [dolares]: lo que se estima que cuesta, la Transcripción en ElevenLabs más el Resumen en Claude.
  */
-data class AvisoDeTranscribirEnLaNube(val tareasHechas: Int, val dolares: Double)
+data class AvisoDeTranscribirEnLaNube(
+    val tareasHechas: Int,
+    val dolares: Double,
+    /** Solo se transcriben los audios que faltan: lo ya transcrito se queda. */
+    val conservaLoTranscrito: Boolean = false,
+)
 
 /**
  * Si Claude está escribiendo un Resumen nuevo (o espera para hacerlo) mientras la Reunión sigue con el [resumen] viejo.

@@ -7,16 +7,16 @@ fun nombreHablante(hablante: Int, nombres: Map<Int, String>): String = nombres[h
  * Cambia cada "Hablante N" del texto por el nombre de ese Hablante. Compara el número entero:
  * "Hablante 1" no cambia "Hablante 10". Los Hablantes sin nombre quedan como están.
  */
-fun conNombres(texto: String, nombres: Map<Int, String>): String =
+fun conNombres(texto: String, nombres: Map<Int, String>, palabra: String = "Hablante"): String =
     if (nombres.isEmpty()) {
         texto
     } else {
-        HABLANTE.replace(texto) { m -> m.groupValues[1].toIntOrNull()?.let { nombres[it] } ?: m.value }
+        palabraNumerada(palabra).replace(texto) { m -> m.groupValues[1].toIntOrNull()?.let { nombres[it] } ?: m.value }
     }
 
 /** El Resumen con los nombres de los Hablantes en todas sus partes, también en el responsable de las Tareas. */
-fun Resumen.conNombres(nombres: Map<Int, String>): Resumen {
-    fun String.n() = conNombres(this, nombres)
+fun Resumen.conNombres(nombres: Map<Int, String>, palabra: String = "Hablante"): Resumen {
+    fun String.n() = conNombres(this, nombres, palabra)
     return copy(
         titulo = titulo.n(),
         temas = temas.map { it.n() },
@@ -27,6 +27,8 @@ fun Resumen.conNombres(nombres: Map<Int, String>): Resumen {
 }
 
 private val HABLANTE = Regex("""\bHablante (\d+)(?!\d)""")
+
+private fun palabraNumerada(palabra: String): Regex = if (palabra == "Hablante") HABLANTE else Regex("""\b${Regex.escape(palabra)} (\d+)(?!\d)""")
 
 /** Para comparar nombres: no cuentan las mayúsculas ni los espacios al principio o al final. */
 internal fun claveDeNombre(nombre: String): String = nombre.trim().lowercase()
@@ -65,5 +67,5 @@ fun inicialHablante(hablante: Int, nombres: Map<Int, String>): String =
     nombreHablante(hablante, nombres).trim().firstOrNull()?.uppercase() ?: "H"
 
 /** Qué Hablante es el responsable guardado de una Tarea ("Hablante 2" es el 2). Null si es un nombre o no hay. */
-fun hablanteDeResponsable(responsable: String?): Int? =
-    responsable?.let { Regex("""Hablante (\d+)""").matchEntire(it.trim()) }?.groupValues?.get(1)?.toIntOrNull()
+fun hablanteDeResponsable(responsable: String?, palabra: String = "Hablante"): Int? =
+    responsable?.let { Regex("""${Regex.escape(palabra)} (\d+)""").matchEntire(it.trim()) }?.groupValues?.get(1)?.toIntOrNull()

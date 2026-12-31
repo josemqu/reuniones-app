@@ -2,6 +2,8 @@ package app.reuniones.ui
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.math.RoundingMode
@@ -26,6 +28,13 @@ fun formatoDuracion(duracion: Duration): String {
 fun formatoDia(instante: Instant): String =
     DIA.format(instante.atZone(ZoneId.systemDefault())).replace(".", "")
 
+/** "jue 18 dic". */
+fun formatoDia(dia: LocalDate): String = DIA.format(dia).replace(".", "")
+
+/** "vie 27 dic – sáb 28 dic". De un solo día, como [formatoDia]. */
+fun formatoDias(primero: LocalDate, ultimo: LocalDate): String =
+    if (primero == ultimo) formatoDia(ultimo) else formatoDia(primero) + " – " + formatoDia(ultimo)
+
 /** Un número en castellano: punto de miles (también desde 1.000) y coma decimal. DecimalFormat no es seguro entre hilos. */
 private fun numeroEspanol(patron: String) =
     DecimalFormat(patron, DecimalFormatSymbols(ESPANOL)).apply { roundingMode = RoundingMode.HALF_UP }
@@ -39,6 +48,9 @@ fun formatoMinutos(minutos: Double): String = numeroEspanol("#,##0.#").format(mi
 /** "US$ 0,10". Menos de un centavo (pero algo): "menos de US$ 0,01". */
 fun formatoDolares(dolares: Double): String =
     if (dolares > 0 && dolares < 0.005) "menos de US$ 0,01" else "US$ %.2f".format(ESPANOL, dolares)
+
+/** "unos US$ 0,10", para decir un precio estimado dentro de una frase. Menos de un centavo ya es aproximado: "menos de US$ 0,01". */
+fun formatoDolaresAproximados(dolares: Double): String = formatoDolares(dolares).let { if (it.startsWith("menos")) it else "unos $it" }
 
 /** "6 h 20 min", "1 h" o "25 min". */
 fun formatoHorasDeAudio(minutos: Long): String {
@@ -81,6 +93,9 @@ fun formatoCuandoSeLeyo(leida: Instant, ahora: Instant, zona: ZoneId = ZoneId.sy
 
 /** "10:05". */
 fun formatoHora(instante: Instant): String = HORA.format(instante.atZone(ZoneId.systemDefault()))
+
+/** "10:05". */
+fun formatoHora(fecha: LocalDateTime): String = HORA.format(fecha)
 
 /** El peso de un archivo en megabytes, redondeado: "672 MB". */
 fun formatoMegabytes(bytes: Long): String = "${formatoEntero(Math.round(bytes / 1_000_000.0))} MB"

@@ -5,7 +5,8 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.ListenableWorker
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -16,12 +17,18 @@ import java.util.concurrent.TimeUnit
  * Procesa cada Reunión con WorkManager: con internet (salvo la Transcripción en el teléfono, que no lo pide), aunque se cierre la app,
  * y con reintentos que esperan cada vez más (30 s, 1 min, 2 min…).
  */
-class ColaWorkManager(context: Context) : ColaDeProcesamiento {
+class ColaWorkManager(
+    context: Context,
+    /** El nombre del trabajo es `<prefijo>-<id>` (ver [nombreDelTrabajo]). Una Reunión y una Conversación con el mismo número no se pisan. */
+    private val prefijo: String = TRABAJO_DE_REUNION,
+    /** Quien corre el trabajo. Para las Conversaciones es [ProcesarConversacionTrabajo]. */
+    private val trabajo: Class<out ListenableWorker> = ProcesarReunionTrabajo::class.java,
+) : ColaDeProcesamiento {
     private val workManager = WorkManager.getInstance(context.applicationContext)
 
     override fun programar(reunionId: Long, deNuevo: Boolean, necesitaInternet: Boolean) {
         val red = if (necesitaInternet) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED
-        val pedido = OneTimeWorkRequestBuilder<ProcesarReunionTrabajo>()
+        val pedido = OneTimeWorkRequest.Builder(trabajo)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(red).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, ESPERA_INICIAL_SEGUNDOS, TimeUnit.SECONDS)
             .setInputData(
@@ -47,7 +54,7 @@ class ColaWorkManager(context: Context) : ColaDeProcesamiento {
         workManager.cancelUniqueWork(nombre(reunionId))
     }
 
-    private fun nombre(reunionId: Long) = "procesar-$reunionId"
+    private fun nombre(reunionId: Long) = nombreDelTrabajo(prefijo, reunionId)
 
     private companion object {
         /** La primera espera del reintento; cada vez se duplica. */

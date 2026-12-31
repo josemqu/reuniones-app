@@ -170,8 +170,12 @@ data class EstadisticasGlobales(
 
     companion object {
         /** Suma las estadísticas de cada Reunión con su Costo guardado (null: sin datos). */
-        internal fun de(reuniones: List<Pair<Reunion, Costo?>>): EstadisticasGlobales {
-            val todas = reuniones.map { (_, costo) -> Estadisticas.de(costo) }
+        internal fun de(reuniones: List<Pair<Reunion, Costo?>>): EstadisticasGlobales =
+            deCostos(reuniones.map { it.second }, sinDatos = reuniones.count { (reunion, costo) -> costo == null && reunion.estado == EstadoReunion.LISTA })
+
+        /** Suma los Costos guardados (null: sin datos). [sinDatos] es cuántos terminaron sin ningún dato y no suman. */
+        internal fun deCostos(costos: List<Costo?>, sinDatos: Int = 0): EstadisticasGlobales {
+            val todas = costos.map { Estadisticas.de(it) }
             return EstadisticasGlobales(
                 elevenLabs = todas.mapNotNull { it.elevenLabs }.reduceOrNull { a, b ->
                     CostoElevenLabs(a.minutos + b.minutos, a.dolares + b.dolares)
@@ -179,7 +183,7 @@ data class EstadisticasGlobales(
                 claude = todas.mapNotNull { it.claude }.reduceOrNull { a, b ->
                     CostoClaude(a.tokensEntrada + b.tokensEntrada, a.tokensSalida + b.tokensSalida, a.dolares + b.dolares)
                 },
-                reunionesSinDatos = reuniones.count { (reunion, costo) -> costo == null && reunion.estado == EstadoReunion.LISTA },
+                reunionesSinDatos = sinDatos,
             )
         }
     }

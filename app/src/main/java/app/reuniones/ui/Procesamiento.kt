@@ -3,7 +3,7 @@ package app.reuniones.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,6 +82,7 @@ fun detalleError(error: ErrorProcesamiento): String {
         TipoFallo.AUDIO_MUY_GRANDE -> stringResource(R.string.error_audio_muy_grande, servicio)
         TipoFallo.FALTA_EL_MODELO -> stringResource(R.string.error_falta_el_modelo)
         TipoFallo.FALLO_EN_EL_TELEFONO -> stringResource(R.string.error_fallo_en_el_telefono)
+        TipoFallo.RESUMEN_CORTADO -> stringResource(R.string.error_resumen_cortado)
         TipoFallo.FALLO_LA_DESCARGA -> if (error.detalle != null) {
             stringResource(R.string.error_fallo_la_descarga_con_causa, error.detalle)
         } else {
@@ -90,9 +91,9 @@ fun detalleError(error: ErrorProcesamiento): String {
     }
 }
 
-/** Chip de estado: 28 dp, radio 8, ícono de 16 dp. Con error: fondo error-container y texto rojo. Con [brillo], el texto brilla. */
+/** Chip de estado: 28 dp, radio 8, ícono de 16 dp. Con error: fondo error-container y texto rojo. Con [brillo], el texto brilla. [detalle] reemplaza el nombre del estado. */
 @Composable
-fun ChipEstado(estado: EstadoReunion, modifier: Modifier = Modifier, brillo: Boolean = false) {
+fun ChipEstado(estado: EstadoReunion, modifier: Modifier = Modifier, brillo: Boolean = false, detalle: String? = null) {
     val colores = Pizarra.colores
     val (icono, texto) = when (estado) {
         EstadoReunion.SIN_TRANSCRIBIR -> R.drawable.ic_mic to R.string.estado_sin_transcribir
@@ -107,13 +108,13 @@ fun ChipEstado(estado: EstadoReunion, modifier: Modifier = Modifier, brillo: Boo
     val tinta = if (conError) colores.pendientes else colores.tinta
     Row(
         modifier
-            .height(28.dp)
+            .heightIn(min = 28.dp)
             .background(fondo, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(painterResource(icono), contentDescription = null, tint = tinta, modifier = Modifier.size(16.dp))
-        Text(stringResource(texto), color = if (brillo) colores.tinta2 else tinta, modifier = Modifier.brillo(brillo), style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp))
+        Text(detalle ?: stringResource(texto), color = if (brillo) colores.tinta2 else tinta, modifier = Modifier.brillo(brillo), style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp))
     }
 }

@@ -4,10 +4,25 @@
     <string name="lista_titulo">Reuniones</string>
     <string name="ajustes">Ajustes</string>
     <string name="grabar">Grabar</string>
-    <string name="cargar_audio">Cargar audio</string>
+    <string name="cargar_audio">Cargar</string>
+    <string name="cargar_que">¿Qué querés cargar?</string>
+    <string name="cargar_un_audio">Un audio</string>
+    <string name="cargar_un_audio_detalle">Una reunión que ya grabaste</string>
+    <string name="cargar_un_chat">Un chat de WhatsApp</string>
+    <string name="cargar_un_chat_detalle">Mensajes y audios de los días que elijas</string>
+    <string name="pasos_titulo">Traé un chat de WhatsApp</string>
+    <string name="pasos_texto">Se hace desde WhatsApp. Después elegís qué días usar.</string>
+    <string name="paso_whatsapp_1">Abrí el chat en WhatsApp</string>
+    <string name="paso_whatsapp_2">Tocá el menú ⋮ y después «Más»</string>
+    <string name="paso_whatsapp_3">Tocá «Exportar chat»</string>
+    <string name="paso_whatsapp_4">Elegí «Incluir archivos»</string>
+    <string name="paso_whatsapp_5">Elegí «Reuniones»</string>
+    <string name="abrir_whatsapp">Abrir WhatsApp</string>
+    <string name="whatsapp_no_instalado">WhatsApp no está instalado en este teléfono. Instalalo y volvé a intentar.</string>
+    <string name="chat_ver_los_pasos">Ver los pasos</string>
     <string name="cargar_audio_error">No se pudo leer el audio. Probá con otro archivo.</string>
     <string name="error_audio_muy_grande_texto">Reintentar no sirve. Podés borrar la Reunión y cargar un audio más chico.</string>
-    <string name="lista_vacia_titulo">Todavía no hay Reuniones</string>
+    <string name="lista_vacia_titulo">Todavía no hay Reuniones ni Conversaciones</string>
     <string name="lista_vacia_texto">Tocá Grabar cuando empiece una reunión. Podés dejar el teléfono en la mesa con la pantalla apagada.</string>
     <string name="volver">Volver</string>
     <string name="guardar">Guardar</string>
@@ -19,8 +34,8 @@
     <string name="modelo_borrar_titulo">¿Borrar el Modelo?</string>
     <string name="modelo_borrar_texto">Se libera el espacio. Para transcribir en el teléfono hay que bajarlo de nuevo.</string>
     <plurals name="modelo_borrar_reuniones">
-        <item quantity="one">%1$d Reunión lo está esperando o usando: vuelve a Sin transcribir.</item>
-        <item quantity="other">%1$d Reuniones lo están esperando o usando: vuelven a Sin transcribir.</item>
+        <item quantity="one">%1$d Reunión o Conversación lo está esperando o usando: vuelve a Sin transcribir.</item>
+        <item quantity="other">%1$d Reuniones y Conversaciones lo están esperando o usando: vuelven a Sin transcribir.</item>
     </plurals>
     <string name="paso_descargando_modelo">Descargando el modelo</string>
     <string name="paso_descargando_modelo_texto">La Transcripción empieza sola al terminar</string>
@@ -28,6 +43,7 @@
     <string name="grupo_abierto">Abierto</string>
     <string name="grupo_plegado">Plegado</string>
     <plurals name="grupo_cantidad"><item quantity="one">%1$d Reunión</item><item quantity="other">%1$d Reuniones</item></plurals>
+    <plurals name="grupo_cantidad_conversaciones"><item quantity="one">%1$d Conversación</item><item quantity="other">%1$d Conversaciones</item></plurals>
     <plurals name="ajustes_estadisticas_sin_datos"><item quantity="one">%1$d Reunión no tiene datos de costo y no suma.</item><item quantity="other">%1$d Reuniones no tienen datos de costo y no suman.</item></plurals>
     <string name="tema_sistema">Sistema</string>
     <string name="tema_claro">Claro</string>
@@ -92,7 +108,7 @@
     <string name="forma_telefono_detalle">Gratis · unos %1$s · Sin Hablantes</string>
     <string name="forma_telefono_sin_modelo">Falta descargar el modelo (%1$s)</string>
     <string name="forma_nube">En la nube</string>
-    <string name="forma_nube_detalle">Unos %1$s · unos %2$s · Con Hablantes</string>
+    <string name="forma_nube_detalle">%1$s · unos %2$s · Con Hablantes</string>
     <string name="descargar_y_transcribir">Descargar y transcribir</string>
     <string name="transcribir_texto_corta">Duró menos de 30 segundos. Si la descartás, la Reunión no queda en la lista.</string>
     <string name="transcribir">Transcribir</string>
@@ -110,6 +126,14 @@
     <string name="mencion_ver_transcripcion">Ver en la Transcripción, %1$s</string>
     <string name="reproductor_tiempo">%1$s / %2$s</string>
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
+    <string name="audio_barra">Avance del audio</string>
+    <string name="audio_no_se_pudo">No se pudo abrir el audio.</string>
+    <string name="audio_reintentar">Reintentar</string>
+    <string name="audio_reintentar_de">Reintentar el audio de %1$s</string>
+    <string name="audio_reintentando">Reintentando. Sin internet, espera y sigue solo.</string>
+    <string name="resumen_sin_el_audio">Se transcribió un audio que el Resumen todavía no tiene.</string>
+    <string name="resumen_rehacer">Rehacer el Resumen</string>
+    <string name="mencion_escuchar_audio">Escuchar el audio de las %1$s</string>
 
     <string name="compartir">Compartir</string>
     <string name="compartir_resumen">Compartir el Resumen</string>
@@ -122,7 +146,7 @@
     <string name="rehacer_resumen_texto">Claude lo vuelve a escribir y agrega dónde se dijo cada Tarea, Decisión y Pendiente.</string>
     <string name="rehacer_resumen_perdes">Vas a perder las %1$d Tareas que marcaste como hechas.</string>
     <string name="rehacer_resumen_perdes_una">Vas a perder la Tarea que marcaste como hecha.</string>
-    <string name="rehacer_resumen_costo">Cuesta unos %1$s.</string>
+    <string name="rehacer_resumen_costo">Cuesta %1$s.</string>
     <string name="rehacer_resumen_boton">Rehacer</string>
     <string name="transcribir_en_la_nube">Transcribir en la nube</string>
     <string name="transcribir_en_la_nube_titulo">¿Transcribir en la nube?</string>
@@ -148,6 +172,11 @@
     <string name="estado_resumiendo">Resumiendo</string>
     <string name="estado_con_error">Con error</string>
     <string name="reintentar">Reintentar</string>
+    <string name="base_sin_actualizar_titulo">No se pudieron actualizar tus datos</string>
+    <string name="base_sin_actualizar_texto">Tus Reuniones siguen guardadas. No desinstales la app.</string>
+    <string name="base_sin_espacio_titulo">No hay espacio para actualizar tus datos</string>
+    <string name="base_sin_espacio_texto">Tus Reuniones siguen guardadas. No desinstales la app. Liberá %1$s en el teléfono y tocá Reintentar.</string>
+    <string name="base_detalle">Detalle del error:\n%1$s</string>
     <string name="canal_avisos">Avisos</string>
     <string name="aviso_sigue_grabando_titulo">Sigue grabando</string>
     <string name="aviso_sigue_grabando_texto">La Grabación ya lleva 3 horas. Si la Reunión terminó, tocá Terminar.</string>
@@ -210,6 +239,10 @@
     <string name="estadisticas_tokens">%1$s tokens de entrada · %2$s de salida</string>
     <string name="estadisticas_total">Total estimado</string>
     <string name="estadisticas_hablantes">Tiempo hablado por Hablante</string>
+    <string name="estadisticas_autores">Mensajes por Autor</string>
+    <string name="estadisticas_autor_cuenta">%1$s, %2$s</string>
+    <string name="transcribir_audios_en_la_nube_texto">ElevenLabs vuelve a transcribir los audios del chat, uno por uno, sin separar Hablantes. Reemplaza las Transcripciones y el Resumen.</string>
+    <string name="transcribir_lo_que_falta_en_la_nube_texto">ElevenLabs transcribe los audios que faltan, uno por uno, sin separar Hablantes. Lo ya transcrito se queda.</string>
     <string name="estadisticas_porcentaje">%1$s %%</string>
     <string name="estadisticas_sin_datos">Sin datos</string>
     <string name="estadisticas_dolares">≈ %1$s</string>
@@ -230,6 +263,9 @@
         <item quantity="other">Cambiar en sus %1$d voces</item>
     </plurals>
     <string name="transcripcion_todos">Todos</string>
+    <string name="autor_y_whatsapp">Autor %1$d (%2$s)</string>
+    <string name="nombre_autor_se_ve_en">Se ve en los mensajes, el Resumen, las Tareas y el texto compartido. Lo que se escribió o se dijo no cambia.</string>
+    <string name="cambiar_nombre_de">Cambiar el nombre de %1$s</string>
     <string name="nombre_se_ve_en">Se ve en la Transcripción, el Resumen y el texto compartido.</string>
     <string name="cambiar_titulo">Cambiar título</string>
     <string name="titulo_etiqueta">Título</string>
@@ -248,7 +284,7 @@
     <string name="resumen_parte_vacia">No hay %1$s en esta Reunión.</string>
     <string name="lista_buscar">Buscar en títulos y Resúmenes</string>
     <string name="lista_buscar_borrar">Borrar la búsqueda</string>
-    <string name="lista_sin_resultados">No hay Reuniones con «%1$s».</string>
+    <string name="lista_sin_resultados">No hay resultados con «%1$s».</string>
     <string name="tareas_abiertas">Tareas abiertas · %1$d</string>
     <string name="tareas_ver_todas">Ver las %1$d Tareas</string>
     <string name="tareas_ver_menos">Ver menos</string>
@@ -262,6 +298,90 @@
     <plurals name="cuenta_tareas"><item quantity="one">%1$d Tarea</item><item quantity="other">%1$d Tareas</item></plurals>
     <plurals name="cuenta_pendientes"><item quantity="one">%1$d Pendiente</item><item quantity="other">%1$d Pendientes</item></plurals>
     <plurals name="cuenta_hablantes"><item quantity="one">%1$d Hablante</item><item quantity="other">%1$d Hablantes</item></plurals>
+    <plurals name="cuenta_autores"><item quantity="one">%1$d Autor</item><item quantity="other">%1$d Autores</item></plurals>
+    <plurals name="cuenta_mensajes"><item quantity="one">%1$s mensaje</item><item quantity="other">%1$s mensajes</item></plurals>
+    <plurals name="cuenta_audios"><item quantity="one">%1$s audio</item><item quantity="other">%1$s audios</item></plurals>
+
+    <!-- Conversación -->
+    <string name="lista_conversacion">Conversación</string>
+    <string name="pestana_mensajes">Mensajes</string>
+    <string name="borrar_conversacion">Borrar Conversación</string>
+    <string name="borrar_conversacion_titulo">¿Borrás la Conversación?</string>
+    <string name="borrar_audios">Borrar los audios</string>
+    <string name="borrar_audios_titulo">¿Borrás los audios?</string>
+    <plurals name="borrar_audios_texto">
+        <item quantity="one">Se borra el audio que guardó la app y se libera su espacio. Los mensajes, la Transcripción y el Resumen se quedan, pero el audio ya no va a sonar. No se puede deshacer.</item>
+        <item quantity="other">Se borran los %1$d audios que guardó la app y se libera su espacio. Los mensajes, las Transcripciones y el Resumen se quedan, pero los audios ya no van a sonar. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="borrar_audios_sin_transcribir">
+        <item quantity="one">Hay un audio que no se pudo transcribir: ya no se va a poder reintentar.</item>
+        <item quantity="other">Hay %1$d audios que no se pudieron transcribir: ya no se van a poder reintentar.</item>
+    </plurals>
+    <string name="borrar_conversacion_texto">Se borran los mensajes y los audios que guardó la app. El chat de WhatsApp no cambia. No se puede deshacer.</string>
+
+    <!-- Hoja «Compartir» -->
+    <string name="chat_leyendo">Leyendo el chat…</string>
+    <string name="chat_leyendo_texto">Si tiene muchos archivos, tarda un poco.</string>
+    <string name="chat_dias_pregunta">¿Qué días querés usar?</string>
+    <string name="chat_dias_borra">Los demás días se borran de la app.</string>
+    <string name="chat_opcion_ultimo_dia">Solo el último día</string>
+    <string name="chat_opcion_3_dias">Los últimos 3 días</string>
+    <string name="chat_opcion_7_dias">Los últimos 7 días</string>
+    <string name="chat_opcion_todo">Todo el chat</string>
+    <string name="chat_opcion_otros">Otros días</string>
+    <string name="chat_desde">Desde</string>
+    <string name="chat_hasta">Hasta</string>
+    <string name="chat_desde_antes">Desde: un día antes</string>
+    <string name="chat_desde_despues">Desde: un día después</string>
+    <string name="chat_hasta_antes">Hasta: un día antes</string>
+    <string name="chat_hasta_despues">Hasta: un día después</string>
+    <string name="chat_sin_mensajes">No hay mensajes en estos días.</string>
+    <string name="chat_largo_aviso">Es demasiado para un solo Resumen. Elegí menos días.</string>
+    <string name="chat_largo_usar_desde">Usar desde el %1$s</string>
+    <string name="cuenta_minutos">%1$d min</string>
+    <string name="chat_aviso_sin_audios">Este chat llegó sin audios. Para incluirlos, exportá con «Incluir archivos».</string>
+    <plurals name="chat_aviso_audios_no_llegaron">
+        <item quantity="one">%1$d audio no llegó desde WhatsApp. El Resumen se hace sin él.</item>
+        <item quantity="other">%1$d audios no llegaron desde WhatsApp. El Resumen se hace sin ellos.</item>
+    </plurals>
+    <plurals name="permiso_audios_titulo"><item quantity="one">¿Transcribís el audio?</item><item quantity="other">¿Transcribís los %1$d audios?</item></plurals>
+    <string name="permiso_audios_telefono">Gratis · unos %1$s</string>
+    <string name="permiso_audios_nube">%1$s · unos %2$s</string>
+    <string name="permiso_audios_ahora_no">La Conversación queda Sin transcribir</string>
+    <string name="chat_crear">Crear Conversación</string>
+    <string name="chat_creando">Creando la Conversación…</string>
+    <string name="chat_descargar_y_crear">Descargar y crear</string>
+    <string name="chat_falta_clave_nube">Falta la clave de ElevenLabs para transcribir en la nube.</string>
+    <string name="chat_falta_clave_resumen">Falta la clave de Anthropic para escribir el Resumen.</string>
+    <string name="chat_falta_clave_pie">Podés crear la Conversación igual: espera y sigue sola cuando pegues la clave en Ajustes.</string>
+    <string name="chat_no_se_pudo">No se pudo leer este chat</string>
+    <string name="chat_formato_texto">La app no entiende este archivo. Tiene que ser un chat exportado desde WhatsApp. No se guardó nada.</string>
+    <string name="chat_sin_espacio">No hay espacio para este chat</string>
+    <string name="lista_sin_texto">Sin texto para resumir</string>
+    <string name="chat_resumen_claude">El Resumen lo escribe Claude y gasta Saldo de Anthropic.</string>
+    <string name="chat_resumen_claude_con_audios">El Resumen lo escribe siempre Claude y se cobra aparte.</string>
+    <string name="transcribiendo_audio_de">Transcribiendo audio %1$d de %2$d</string>
+    <string name="notificacion_procesando_conversacion">Procesando una Conversación</string>
+    <string name="conversacion_procesando_aviso">Podés cerrar la app. La Conversación se procesa igual.</string>
+    <string name="sin_transcribir_conversacion_texto">Todavía no transcribiste los audios. Podés transcribirlos, o resumir solo los textos y dejar los audios para después.</string>
+    <string name="sin_transcribir_conversacion_solo_audios">Todavía no transcribiste los audios. Este chat no tiene textos para resumir: son solo audios.</string>
+    <string name="transcribir_los_audios">Transcribir los audios</string>
+    <string name="resumir_solo_los_textos">Resumir solo los textos</string>
+    <string name="error_solo_textos_texto">No se transcribió ningún audio. Podés resumir solo los textos y dejar los audios para después.</string>
+    <string name="resumen_de_solo_textos_aviso">Este Resumen es solo de los textos: los audios todavía no están transcriptos.</string>
+    <string name="transcribir_audios_cobro">El Resumen lo escribe siempre Claude y se cobra aparte.</string>
+    <string name="transcribir_audios_otro_resumen">Al terminar se escribe otro Resumen, que reemplaza al de solo textos.</string>
+    <plurals name="tareas_hechas_se_pierden"><item quantity="one">Esta Tarea que marcaste como hecha se pierde:</item><item quantity="other">Estas %1$d Tareas que marcaste como hechas se pierden:</item></plurals>
+    <string name="conversacion_sin_texto">No hay texto para resumir. Los mensajes son fotos, videos u otros archivos.</string>
+    <string name="error_falta_clave_texto_conversacion">Pegá la clave en Ajustes. Al volver, la Conversación sigue sola.</string>
+    <string name="resumen_parte_vacia_conversacion">No hay %1$s en esta Conversación.</string>
+    <string name="mencion_ver_mensaje">Ver el mensaje de las %1$s</string>
+    <string name="volver_al_resumen">Volver al Resumen</string>
+    <string name="error_resumen_cortado">Claude cortó el Resumen por largo.</string>
+    <string name="error_resumen_cortado_texto">Lo que escribió no entró en el máximo que permite Claude. Cada intento se cobra, así que la app no reintenta sola. Si reintentás, puede pasar otra vez.</string>
+    <string name="chat_sin_espacio_texto">Liberá espacio en el teléfono y compartí el chat otra vez. No se guardó nada.</string>
+    <string name="cerrar">Cerrar</string>
+
     <!-- Ajustes: lista de pasos -->
     <string name="ajustes_faltan_dos">Faltan 2 pasos</string>
     <string name="ajustes_faltan_dos_texto">Después, la app transcribe y resume tus Reuniones.</string>
@@ -303,7 +423,7 @@
     <string name="ajustes_otros">Otros ajustes</string>
     <string name="ajustes_tema">Tema</string>
     <string name="ajustes_costo">Costo total</string>
-    <string name="ajustes_costo_total">%1$s en todas las Reuniones</string>
+    <string name="ajustes_costo_total">%1$s en total</string>
     <string name="ajustes_costo_vacio">Todavía no hay Costo</string>
     <string name="ajustes_version_de">Reuniones, versión %1$s</string>
     <string name="permiso_configuracion">Transcribir y resumir</string>

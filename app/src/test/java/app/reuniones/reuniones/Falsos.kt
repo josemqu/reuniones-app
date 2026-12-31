@@ -52,7 +52,11 @@ class TranscriptorFalso : Transcriptor {
     /** Avisa, como el Transcriptor real mientras manda el audio, cuánto se subió. Solo sirve dentro de [durante]. */
     fun subir(fraccion: Float) = alSubir(fraccion)
 
-    override suspend fun transcribir(rutaGrabacion: String, alSubir: (Float) -> Unit): Transcrita {
+    /** Si cada Transcripción pedida separaba Hablantes. */
+    val conHablantes = mutableListOf<Boolean>()
+
+    override suspend fun transcribir(rutaGrabacion: String, conHablantes: Boolean, alSubir: (Float) -> Unit): Transcrita {
+        this.conHablantes += conHablantes
         this.alSubir = alSubir
         transcritas += rutaGrabacion
         durante()

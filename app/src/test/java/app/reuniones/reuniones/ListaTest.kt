@@ -171,7 +171,7 @@ class ListaTest {
         assertEquals(listOf(hoy.id), grupos.single().filas.map { it.reunion.id })
     }
 
-    private fun filaDel(dia: String, id: Long): FilaDeLista = FilaDeLista(
+    private fun filaDel(dia: String, id: Long): FilaDeReunion = FilaDeReunion(
         reunion = Reunion(id, null, Instant.parse("${dia}T12:00:00Z"), Duration.ofMinutes(10), EstadoReunion.LISTA),
         cuentas = null,
         hablantes = emptyList(),
@@ -180,8 +180,8 @@ class ListaTest {
         textoBuscable = "",
     )
 
-    private fun nombres(grupos: List<GrupoDeFilas>) = grupos.map { it.grupo.nombre }
-    private fun ids(grupos: List<GrupoDeFilas>) = grupos.map { g -> g.filas.map { it.reunion.id } }
+    private fun nombres(grupos: List<GrupoDeFilas<FilaDeReunion>>) = grupos.map { it.grupo.nombre }
+    private fun ids(grupos: List<GrupoDeFilas<FilaDeReunion>>) = grupos.map { g -> g.filas.map { it.reunion.id } }
 
     @Test
     fun separaEnHoyEstaSemanaEsteMesYAntes() {

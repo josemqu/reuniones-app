@@ -87,4 +87,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    // SQLite de verdad en los tests de la JVM, para probar las actualizaciones de la base sin emulador.
+    testImplementation(libs.robolectric)
 }

@@ -32,6 +32,8 @@ import app.reuniones.reuniones.FormaDeTranscripcion
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
+import app.reuniones.conversaciones.AvisoDeBorrarAudios
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -101,7 +103,7 @@ fun TranscribirDialog(
             )
             OpcionConRadio(
                 titulo = stringResource(R.string.forma_nube),
-                detalle = stringResource(R.string.forma_nube_detalle, formatoDolares(pregunta.dolares), formatoDuracion(pregunta.tiempoEnLaNube)),
+                detalle = stringResource(R.string.forma_nube_detalle, formatoDolaresAproximados(pregunta.dolares).replaceFirstChar(Char::uppercase), formatoDuracion(pregunta.tiempoEnLaNube)),
                 icono = R.drawable.ic_cloud,
                 elegida = elegida == FormaDeTranscripcion.EN_LA_NUBE,
                 onClick = { elegida = FormaDeTranscripcion.EN_LA_NUBE },
@@ -125,7 +127,7 @@ fun TranscribirDialog(
 
 /** Una opción con botón de radio, texto e ícono. La elegida lleva borde de tinta y una sombra suave. */
 @Composable
-internal fun OpcionConRadio(titulo: String, detalle: String, icono: Int, elegida: Boolean, onClick: () -> Unit) {
+internal fun OpcionConRadio(titulo: String, detalle: String, icono: Int?, elegida: Boolean, onClick: () -> Unit) {
     val colores = Pizarra.colores
     val forma = RoundedCornerShape(14.dp)
     Row(
@@ -143,7 +145,7 @@ internal fun OpcionConRadio(titulo: String, detalle: String, icono: Int, elegida
             Text(titulo, style = MaterialTheme.typography.titleMedium, color = colores.tinta)
             Text(detalle, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
         }
-        Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
+        if (icono != null) Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -164,7 +166,7 @@ fun RehacerResumenDialog(aviso: AvisoDeRehacer, onRehacer: () -> Unit, onCancela
     val texto = listOfNotNull(
         stringResource(R.string.rehacer_resumen_texto),
         perdes,
-        aviso.dolares?.let { stringResource(R.string.rehacer_resumen_costo, formatoDolares(it)) },
+        aviso.dolares?.let { stringResource(R.string.rehacer_resumen_costo, formatoDolaresAproximados(it)) },
     ).joinToString(" ")
     DialogoDePapel(
         titulo = stringResource(R.string.rehacer_resumen_titulo),
@@ -188,7 +190,7 @@ fun TranscribirEnLaNubeDialog(aviso: AvisoDeTranscribirEnLaNube, onTranscribir: 
     val texto = listOfNotNull(
         stringResource(R.string.transcribir_en_la_nube_texto),
         perdes,
-        stringResource(R.string.rehacer_resumen_costo, formatoDolares(aviso.dolares)),
+        stringResource(R.string.rehacer_resumen_costo, formatoDolaresAproximados(aviso.dolares)),
     ).joinToString(" ")
     DialogoDePapel(
         titulo = stringResource(R.string.transcribir_en_la_nube_titulo),
@@ -205,17 +207,40 @@ fun TranscribirEnLaNubeDialog(aviso: AvisoDeTranscribirEnLaNube, onTranscribir: 
 fun BorrarReunionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
     BorrarDialog(R.string.borrar_reunion_titulo, R.string.borrar_reunion_texto, onBorrar, onCancelar)
 
+/** Confirma borrar la Conversación entera. */
 @Composable
-private fun BorrarDialog(titulo: Int, texto: Int, onBorrar: () -> Unit, onCancelar: () -> Unit) {
+fun BorrarConversacionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
+    BorrarDialog(R.string.borrar_conversacion_titulo, R.string.borrar_conversacion_texto, onBorrar, onCancelar)
+
+/** Confirma borrar solo los audios de la Conversación: avisa cuántos son y, si hay, cuántos ya no se van a poder reintentar. */
+@Composable
+fun BorrarAudiosDialog(aviso: AvisoDeBorrarAudios, onBorrar: () -> Unit, onCancelar: () -> Unit) {
+    val recursos = LocalContext.current.resources
+    val texto = buildString {
+        append(recursos.getQuantityString(R.plurals.borrar_audios_texto, aviso.audios, aviso.audios))
+        if (aviso.sinTranscribir > 0) {
+            append("\n\n")
+            append(recursos.getQuantityString(R.plurals.borrar_audios_sin_transcribir, aviso.sinTranscribir, aviso.sinTranscribir))
+        }
+    }
+    BorrarDialog(stringResource(R.string.borrar_audios_titulo), texto, onBorrar, onCancelar)
+}
+
+@Composable
+private fun BorrarDialog(titulo: Int, texto: Int, onBorrar: () -> Unit, onCancelar: () -> Unit) =
+    BorrarDialog(stringResource(titulo), stringResource(texto), onBorrar, onCancelar)
+
+@Composable
+private fun BorrarDialog(titulo: String, texto: String, onBorrar: () -> Unit, onCancelar: () -> Unit) {
     val colores = Pizarra.colores
     DialogoDePapel(
-        titulo = stringResource(titulo),
+        titulo = titulo,
         onCancelar = onCancelar,
         botones = {
             BotonPlano(stringResource(R.string.cancelar), onCancelar)
             BotonDeTinta(stringResource(R.string.borrar), onBorrar, peligro = true)
         },
-    ) { Text(stringResource(texto), style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) }
+    ) { Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta2) }
 }
 
 /** Cambia el título de la Reunión. Vacío, la Reunión queda sin título. */
@@ -239,6 +264,9 @@ fun TituloDialog(actual: String, onGuardar: (String) -> Unit, onCancelar: () -> 
  * [opciones] son nombres ya usados: tocar uno le pone ese nombre solo a este Hablante (así se une a esa persona).
  * [voces] es cuántos Hablantes tiene la persona: si son más de uno, una casilla (marcada al empezar) cambia
  * el nombre escrito en todos. [onGuardar] recibe el nombre y si cambia en todas sus voces.
+ *
+ * Sirve también para un Autor de una Conversación: [nombreDelNumero] reemplaza a "Hablante N", [iman] al imán y
+ * [seVeEn] a la línea que dice dónde se ve el nombre.
  */
 @Composable
 fun NombreHablanteHoja(
@@ -250,9 +278,12 @@ fun NombreHablanteHoja(
     voces: Int = 1,
     onGuardar: (nombre: String, todasSusVoces: Boolean) -> Unit,
     onCancelar: () -> Unit,
+    nombreDelNumero: String? = null,
+    iman: (@Composable () -> Unit)? = null,
+    seVeEn: String? = null,
 ) {
     val colores = Pizarra.colores
-    val numero = stringResource(R.string.hablante, hablante)
+    val numero = nombreDelNumero ?: stringResource(R.string.hablante, hablante)
     val actual = nombres[hablante].orEmpty()
     var valor by remember { mutableStateOf(TextFieldValue(actual, TextRange(0, actual.length))) }
     val foco = remember { FocusRequester() }
@@ -269,7 +300,7 @@ fun NombreHablanteHoja(
             style = MaterialTheme.typography.headlineSmall, color = colores.tinta)
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Iman(hablante, nombres)
+            if (iman != null) iman() else Iman(hablante, nombres)
             Spacer(Modifier.width(10.dp))
             Text(
                 if (frases > 1) {
@@ -292,7 +323,7 @@ fun NombreHablanteHoja(
             modifier = Modifier.fillMaxWidth().focusRequester(foco),
         )
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.nombre_se_ve_en), style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
+        Text(seVeEn ?: stringResource(R.string.nombre_se_ve_en), style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
         if (mostradas.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.nombres_usados), style = MaterialTheme.typography.labelMedium, color = colores.tinta2)

@@ -33,6 +33,8 @@ data class ReunionesColors(
     val sobreGrabando: Color,
     /** Banda de la hoja de calendario de las Reuniones del mes actual. */
     val mesActual: Color,
+    /** Banda de la hoja de una Conversación, en cualquier mes. */
+    val conversacion: Color,
     /** Texto e ícono sobre el relleno de Pendientes (paso con fallo). */
     val sobrePendientes: Color,
     /** Sombra de papeles, botones e imanes. Va siempre con transparencia. */
@@ -69,6 +71,7 @@ val PizarraClara = ReunionesColors(
     inicialIman = Color(0xFFFFFFFF),
     sobreGrabando = Color(0xFFFFFFFF),
     mesActual = Color(0xFF1A6F8C),
+    conversacion = Color(0xFF6B4FA3),
     sobrePendientes = Color(0xFFFFFFFF),
     sombra = Color(0xFF141C18),
     luz = Color(0xD9FFFFFF),
@@ -98,6 +101,7 @@ val PizarronVerde = ReunionesColors(
     inicialIman = Color(0xFF1C2622),
     sobreGrabando = Color(0xFF1C2622),
     mesActual = Color(0xFF6CC3E0),
+    conversacion = Color(0xFFB39AE6),
     sobrePendientes = Color(0xFF1C2622),
     sombra = Color(0xFF000000),
     luz = Color(0x42E9ECE6),

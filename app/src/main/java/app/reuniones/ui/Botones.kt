@@ -12,6 +12,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -20,15 +21,16 @@ import app.reuniones.ui.theme.Pizarra
 
 private val FormaDeBoton = RoundedCornerShape(16.dp)
 
-/** El botón principal: tinta con volumen. Al apretarlo se hunde. Con [peligro] es rojo: borra algo que no vuelve. */
+/** El botón principal: tinta con volumen. Al apretarlo se hunde. Con [peligro] es rojo: borra algo que no vuelve. Con [activo] en falso queda apagado: se ve pálido y no responde. */
 @Composable
-fun BotonDeTinta(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, alto: Dp = 48.dp, peligro: Boolean = false) {
+fun BotonDeTinta(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, alto: Dp = 48.dp, peligro: Boolean = false, activo: Boolean = true) {
     val colores = Pizarra.colores
     BotonConVolumen(
         texto, onClick, modifier, alto,
         fondo = if (peligro) colores.pendientes else colores.tinta,
         contenido = if (peligro) colores.sobrePendientes else colores.fondo,
         enTinta = true,
+        activo = activo,
     )
 }
 
@@ -46,13 +48,20 @@ private fun BotonConVolumen(
     fondo: Color,
     contenido: Color,
     enTinta: Boolean,
+    activo: Boolean = true,
 ) {
     val fuente = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier.hundir(fuente).heightIn(min = alto).volumen(FormaDeBoton, fondo, enTinta),
+        enabled = activo,
+        modifier = modifier.alpha(if (activo) 1f else 0.4f).hundir(fuente).heightIn(min = alto).volumen(FormaDeBoton, fondo, enTinta),
         shape = FormaDeBoton,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = contenido),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = contenido,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = contenido,
+        ),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
         interactionSource = fuente,
     ) { Text(texto, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }

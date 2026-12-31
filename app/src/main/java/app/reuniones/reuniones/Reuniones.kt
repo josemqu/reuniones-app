@@ -33,7 +33,7 @@ class Reuniones(
     private val transcriptor: Transcriptor,
     private val resumidor: Resumidor,
     private val cola: ColaDeProcesamiento,
-    private val sinSaldo: AlmacenDeSinSaldo = AlmacenDeSinSaldoEnMemoria(),
+    sinSaldo: AlmacenDeSinSaldo = AlmacenDeSinSaldoEnMemoria(),
     private val consultaDeSaldo: ConsultaDeSaldo? = null,
     private val esperaAntesDeLeerElSaldo: Duration = ESPERA_ANTES_DE_LEER_EL_SALDO,
     /** Transcribe Reuniones pedidas «En el teléfono». Sin modelo, la app usa uno que dice que falta. */
@@ -44,6 +44,10 @@ class Reuniones(
     private val almacenDeForma: AlmacenDeFormaDeTranscripcion = AlmacenDeFormaEnMemoria(),
     /** Baja el modelo de [almacenDelModelo] cuando falta. */
     private val descargador: DescargadorDelModelo = SinDescargador,
+    /** La marca «Sin Saldo» de Anthropic. Se comparte con las Conversaciones; si no se pasa, usa [sinSaldo]. */
+    private val marcaDeAnthropic: SinSaldoDeAnthropic = SinSaldoDeAnthropic(sinSaldo),
+    /** Los nombres que el usuario puso a los Autores de las Conversaciones: se ofrecen al nombrar un Hablante. */
+    private val nombresDeConversaciones: Flow<List<String>> = flowOf(emptyList()),
 ) {
 
     /**
@@ -54,7 +58,7 @@ class Reuniones(
         consultaDeSaldo?.lectura?.map { lectura -> lectura?.saldo?.takeIf { it.esBajo } } ?: flowOf(null)
 
     /** Si Anthropic rechazó el último Resumen por falta de crédito. Se borra cuando un Resumen sale bien. */
-    private val anthropicMarcado = MutableStateFlow(sinSaldo.leer())
+    private val anthropicMarcado: StateFlow<Boolean> get() = marcaDeAnthropic.marcada
 
     fun anthropicSinSaldo(): Boolean = anthropicMarcado.value
 
@@ -73,11 +77,7 @@ class Reuniones(
         )
     }
 
-    private fun marcarAnthropic(marcada: Boolean) {
-        if (anthropicMarcado.value == marcada) return
-        sinSaldo.guardar(marcada)
-        anthropicMarcado.value = marcada
-    }
+    private fun marcarAnthropic(marcada: Boolean) = marcaDeAnthropic.marcar(marcada)
 
     /** Las Reuniones, de la más nueva a la más vieja. */
     fun lista(): Flow<List<Reunion>> =
@@ -397,7 +397,15 @@ class Reuniones(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun nombresParaElegir(id: Long): Flow<List<String>> = lista().flatMapLatest { todas ->
         val orden = listOf(id) + todas.map { it.id }.filter { it != id }
-        combine(orden.map { repositorio.observarNombresHablantes(it) }) { porReunion -> nombresParaElegir(porReunion.toList()) }
+        combine(combine(orden.map { repositorio.observarNombresHablantes(it) }) { porReunion -> nombresParaElegir(porReunion.toList()) }, nombresDeConversaciones) { deReuniones, deConversaciones ->
+            (deReuniones + deConversaciones).distinctBy(::claveDeNombre)
+        }
+    }
+
+    /** Todos los nombres que el usuario puso a Hablantes, de la Reunión más nueva a la más vieja, sin repetir. Se ofrecen en las Conversaciones. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun nombresUsados(): Flow<List<String>> = lista().flatMapLatest { todas ->
+        if (todas.isEmpty()) flowOf(emptyList()) else combine(todas.map { repositorio.observarNombresHablantes(it.id) }) { porReunion -> nombresParaElegir(porReunion.toList()) }
     }
 
     /** Los nombres de los Hablantes de una Reunión, por número de Hablante. Los que no tienen nombre no están. */
@@ -485,12 +493,12 @@ class Reuniones(
 
     /** Las Reuniones con lo que muestra la Lista (cuentas, Hablantes, Costo), de la más nueva a la más vieja. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun filas(): Flow<List<FilaDeLista>> = lista().flatMapLatest { todas ->
+    fun filas(): Flow<List<FilaDeReunion>> = lista().flatMapLatest { todas ->
         if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
         combine(todas.map { reunion -> fila(reunion) }) { filas -> filas.toList() }
     }
 
-    private fun fila(reunion: Reunion): Flow<FilaDeLista> = combine(
+    private fun fila(reunion: Reunion): Flow<FilaDeReunion> = combine(
         repositorio.observarResumen(reunion.id),
         repositorio.observarTranscripcion(reunion.id),
         repositorio.observarNombresHablantes(reunion.id),
@@ -513,16 +521,16 @@ class Reuniones(
 
     /** Las Tareas abiertas de todas las Reuniones: de la Reunión más nueva a la más vieja, en el orden del Resumen. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun tareasAbiertas(): Flow<List<TareaAbierta>> = lista().flatMapLatest { todas ->
+    fun tareasAbiertas(): Flow<List<TareaAbiertaDeReunion>> = lista().flatMapLatest { todas ->
         if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
         combine(todas.map { reunion -> tareasAbiertas(reunion) }) { porReunion -> porReunion.flatMap { it } }
     }
 
-    private fun tareasAbiertas(reunion: Reunion): Flow<List<TareaAbierta>> =
+    private fun tareasAbiertas(reunion: Reunion): Flow<List<TareaAbiertaDeReunion>> =
         combine(repositorio.observarResumen(reunion.id), repositorio.observarNombresHablantes(reunion.id)) { resumen, nombres ->
             if (resumen == null) return@combine emptyList()
             resumen.tareas.zip(resumen.conNombres(nombres).tareas).mapIndexedNotNull { indice, (tarea, conNombres) ->
-                if (tarea.hecha) null else TareaAbierta(reunion, indice, tarea, conNombres)
+                if (tarea.hecha) null else TareaAbiertaDeReunion(reunion, indice, tarea, conNombres)
             }
         }
 
@@ -618,12 +626,10 @@ class Reuniones(
     ): ResultadoProcesamiento {
         var resultado = ResultadoProcesamiento.TERMINADO
         actualizar(id) {
-            val espera = tipo == TipoFallo.SIN_CONEXION || tipo == TipoFallo.FALTA_EL_MODELO
-            val fallos = if (espera) fallosSeguidos else fallosSeguidos + 1
-            val limite = if (tipo == TipoFallo.FALLO_EN_EL_TELEFONO) INTENTOS_EN_EL_TELEFONO else INTENTOS_AUTOMATICOS
-            if (tipo.reintentable && fallos < limite) {
+            val decision = decidirTrasFallo(tipo, fallosSeguidos)
+            if (decision.reintentar) {
                 resultado = ResultadoProcesamiento.REINTENTAR_MAS_TARDE
-                copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, fallosSeguidos = fallos)
+                copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, fallosSeguidos = decision.fallosSeguidos)
             } else {
                 copy(estado = EstadoReunion.CON_ERROR, error = ErrorProcesamiento(paso, tipo, detalle), fallosSeguidos = 0)
             }
@@ -761,26 +767,13 @@ class Reuniones(
         val hacer: suspend (Reunion) -> Unit,
     )
 
-    /**
-     * Sin el modelo no se transcribe: pide la descarga si no corre, o cuenta por qué falló. Siempre lanza:
-     * [TipoFallo.FALTA_EL_MODELO] (la Reunión espera y sigue sola cuando el modelo esté) o [TipoFallo.FALLO_LA_DESCARGA].
-     * La descarga fallida no se toca: Ajustes sigue mostrando la causa hasta que alguien reintente ([reintentar]).
-     */
-    private fun fallarSinElModelo(): Nothing {
-        val descarga = descargador.estado.value
-        if (descarga is EstadoDeLaDescarga.Fallida) {
-            throw FalloDeServicio(TipoFallo.FALLO_LA_DESCARGA, "Falló la descarga del modelo", detalle = descarga.mensaje)
-        }
-        descargador.pedir()
-        throw FalloDeServicio(TipoFallo.FALTA_EL_MODELO, "Falta descargar el modelo")
-    }
 
     /**
-     * Transcribe en el teléfono. Sin el modelo no llama a nadie ([fallarSinElModelo]).
+     * Transcribe en el teléfono. Sin el modelo no llama a nadie ([DescargadorDelModelo.fallarSinElModelo]).
      * No gasta Saldo ni suma Costo, y nunca prueba con ElevenLabs.
      */
     private suspend fun transcribirEnElTelefono(reunion: Reunion, ruta: String) {
-        if (!almacenDelModelo.estaListo()) fallarSinElModelo()
+        if (!almacenDelModelo.estaListo()) descargador.fallarSinElModelo()
         val segmentos = transcriptorEnElTelefono.transcribir(ruta) { avanzado(reunion.id, it) }
         // Si la borraron mientras se transcribía, no queda una Transcripción suelta. Si borraron el modelo, la Reunión
         // volvió a Sin transcribir: esta Transcripción tampoco se guarda.
@@ -974,7 +967,7 @@ class Reuniones(
 
     companion object {
         /** Cuánto se espera tras la Transcripción antes de leer el Saldo: ElevenLabs tarda hasta 15 s en contarla. */
-        private val ESPERA_ANTES_DE_LEER_EL_SALDO: Duration = Duration.ofSeconds(8)
+        internal val ESPERA_ANTES_DE_LEER_EL_SALDO: Duration = Duration.ofSeconds(8)
 
         /** Cada cuánto se recalcula el avance estimado de un paso, en milisegundos. */
         private const val CADA_CUANTO_AVANZA: Long = 500

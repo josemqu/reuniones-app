@@ -60,7 +60,6 @@ import app.reuniones.ui.Vineta
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import app.reuniones.ui.Trazo
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.TextButton
 import app.reuniones.reuniones.conNombres
 import app.reuniones.reuniones.TextosParaCompartir
@@ -158,12 +157,14 @@ import androidx.compose.material3.ButtonDefaults
 import app.reuniones.ui.formatoDia
 import app.reuniones.ui.EscuchaDeMenciones
 import app.reuniones.ui.TextoConMencion
+import app.reuniones.ui.ControlesDeAudio
 import app.reuniones.ui.formatoDuracion
 import app.reuniones.ui.formatoHora
 import app.reuniones.ui.ALTO_BORDE_RASGADO
 import app.reuniones.ui.BordeDelHeader
 import app.reuniones.ui.Papel
 import app.reuniones.ui.PapelesApilados
+import app.reuniones.ui.Pestanas
 import app.reuniones.ui.VistaDeLaLista
 import app.reuniones.ui.hundir
 import app.reuniones.ui.planoConSombra
@@ -428,7 +429,7 @@ fun ReunionScreen(
         Column(Modifier.fillMaxSize()) {
         // Las pestañas quedan fuera de las listas: fijas arriba mientras el contenido se desplaza.
         if (hayTranscripcion) Box(Modifier.padding(horizontal = 20.dp)) {
-            Pestanas(pestana, { paginas.currentPage + paginas.currentPageOffsetFraction }) { alcance.launch { paginas.animateScrollToPage(it) } }
+            Pestanas(PESTANAS, pestana, { paginas.currentPage + paginas.currentPageOffsetFraction }) { alcance.launch { paginas.animateScrollToPage(it) } }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // Deslizar a los lados cambia de pestaña. El reproductor está fuera, en la barra de abajo,
@@ -611,7 +612,7 @@ fun ReunionScreen(
 private enum class Borrado { GRABACION, REUNION }
 
 /** Abre el menú de compartir de Android con el [texto] plano. */
-private fun compartir(contexto: Context, titulo: String, texto: String) {
+internal fun compartir(contexto: Context, titulo: String, texto: String) {
     val envio = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, texto)
@@ -720,7 +721,7 @@ private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance:
 
 /** Un papel azul que termina rasgado. Arriba sale de abajo del header; si hay un aviso antes, también está rasgado. */
 @Composable
-private fun PapelDeEstado(bajoElHeader: Boolean, contenido: @Composable () -> Unit) {
+internal fun PapelDeEstado(bajoElHeader: Boolean, contenido: @Composable () -> Unit) {
     Column(
         Modifier.sangrar(20.dp).fillMaxWidth()
             .papelSuelto(Pizarra.colores.fondoTareas, semilla = 52, rasgadoArriba = !bajoElHeader, pintado = avanceDeFranja(0))
@@ -744,33 +745,37 @@ private fun SinTranscribir(onTranscribir: () -> Unit, bajoElHeader: Boolean) {
 
 /** Las cuatro partes del Resumen, en el orden del texto compartido: un papel rasgado por parte, apilados. Una parte vacía lo dice. */
 @Composable
-private fun PartesDelResumen(
+internal fun PartesDelResumen(
     vista: VistaDeLaLista,
     guardado: Resumen,
     nombres: Map<Int, String>,
     onMarcarTarea: (Int, Tarea, Boolean) -> Unit,
     escucha: EscuchaDeMenciones? = null,
     primeroRasgado: Boolean,
+    /** Cómo se escribe quien habla en el Resumen guardado: «Hablante» en una Reunión, «Autor» en una Conversación. */
+    palabra: String = "Hablante",
+    /** Lo que dice una parte sin nada: «No hay %1$s en esta Reunión.» o su versión de Conversación. */
+    textoVacio: Int = R.string.resumen_parte_vacia,
 ) {
-    val resumen = guardado.conNombres(nombres)
+    val resumen = guardado.conNombres(nombres, palabra)
     val colores = Pizarra.colores
     PapelesApilados(
         vista,
         listOf(
-            parte(0, stringResource(R.string.resumen_temas), colores.temas, colores.fondoTemas, resumen.temas.size) {
+            parte(0, stringResource(R.string.resumen_temas), colores.temas, colores.fondoTemas, resumen.temas.size, textoVacio) {
                 resumen.temas.forEachIndexed { i, tema -> FilaDePunto(i, tema, tinta = colores.temas) }
             },
-            parte(1, stringResource(R.string.resumen_decisiones), colores.decisiones, colores.fondoDecisiones, resumen.decisiones.size) {
+            parte(1, stringResource(R.string.resumen_decisiones), colores.decisiones, colores.fondoDecisiones, resumen.decisiones.size, textoVacio) {
                 // Cada parte empieza por otra viñeta, para que no se repita el mismo orden.
                 resumen.decisiones.forEachIndexed { i, punto -> FilaDePunto(i + 2, punto.texto, punto.mencion, colores.decisiones, escucha) }
             },
-            parte(2, stringResource(R.string.resumen_tareas), colores.tareas, colores.fondoTareas, resumen.tareas.size) {
+            parte(2, stringResource(R.string.resumen_tareas), colores.tareas, colores.fondoTareas, resumen.tareas.size, textoVacio) {
                 // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
                 guardado.tareas.zip(resumen.tareas).forEachIndexed { i, (original, conNombre) ->
-                    FilaTarea(i, original, conNombre, nombres, escucha) { onMarcarTarea(i, original, it) }
+                    FilaTarea(i, original, conNombre, nombres, escucha, palabra) { onMarcarTarea(i, original, it) }
                 }
             },
-            parte(3, stringResource(R.string.resumen_pendientes), colores.pendientes, colores.fondoPendientes, resumen.pendientes.size) {
+            parte(3, stringResource(R.string.resumen_pendientes), colores.pendientes, colores.fondoPendientes, resumen.pendientes.size, textoVacio) {
                 resumen.pendientes.forEachIndexed { i, punto -> FilaDePunto(i + 4, punto.texto, punto.mencion, colores.pendientes, escucha) }
             },
         ),
@@ -780,7 +785,7 @@ private fun PartesDelResumen(
 }
 
 /** Una parte del Resumen en su papel. Título con su trazo y la cuenta a la derecha; abajo, su contenido o que no hay nada. */
-private fun parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta: Int, contenido: @Composable () -> Unit) = Papel(
+private fun parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta: Int, textoVacio: Int, contenido: @Composable () -> Unit) = Papel(
     color = fondo,
     titulo = {
         // El primero deja lugar al borde rasgado del header, que cuelga sobre él.
@@ -804,7 +809,7 @@ private fun parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 34.dp)) {
             if (cuenta == 0) {
                 Text(
-                    stringResource(R.string.resumen_parte_vacia, nombre),
+                    stringResource(textoVacio, nombre),
                     style = MaterialTheme.typography.bodyLarge,
                     color = Pizarra.colores.tinta2,
                     modifier = Modifier.padding(vertical = 6.dp),
@@ -837,12 +842,12 @@ private fun FilaDePunto(orden: Int, texto: String, mencion: Mencion? = null, tin
  * Hecha, va tachada. [original] es la Tarea guardada, con "Hablante N"; [tarea], la misma con los nombres puestos.
  */
 @Composable
-private fun FilaTarea(orden: Int, original: Tarea, tarea: Tarea, nombres: Map<Int, String>, escucha: EscuchaDeMenciones?, onCambio: (Boolean) -> Unit) {
+private fun FilaTarea(orden: Int, original: Tarea, tarea: Tarea, nombres: Map<Int, String>, escucha: EscuchaDeMenciones?, palabra: String, onCambio: (Boolean) -> Unit) {
     val colores = Pizarra.colores
     val tachado by avanceDelTachado(tarea.hecha)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         CasillaDeFila(tarea.hecha, colores.tareas, orden = orden, onCambio = onCambio)
-        val numero = hablanteDeResponsable(original.responsable)
+        val numero = hablanteDeResponsable(original.responsable, palabra)
         if (tarea.responsable != null) {
             Box(Modifier.padding(top = 12.dp, end = 10.dp)) {
                 if (numero != null) {
@@ -874,7 +879,7 @@ private fun FilaTarea(orden: Int, original: Tarea, tarea: Tarea, nombres: Map<In
 
 /** Un aviso con ícono, en el lugar del contenido que falta. */
 @Composable
-private fun Aviso(icono: Int, texto: String, brillo: Boolean = false) {
+internal fun Aviso(icono: Int, texto: String, brillo: Boolean = false) {
     val colores = Pizarra.colores
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2)
@@ -1140,7 +1145,7 @@ private fun FilaSegmento(
 
 /** La frase que suena va en amarillo, de borde a borde, como marcada con resaltador. El color pasa de una a otra con suavidad. */
 @Composable
-private fun fondoDeSegmento(resaltado: Boolean): Color {
+internal fun fondoDeSegmento(resaltado: Boolean): Color {
     val amarillo = Pizarra.colores.fondoTemas
     return animateColorAsState(if (resaltado) amarillo else amarillo.copy(alpha = 0f), tween(300), label = "resaltado").value
 }
@@ -1167,49 +1172,8 @@ private fun FilaSegmentoSinHablante(segmento: Segmento, resaltado: Boolean, onEs
 
 private const val PESTANA_RESUMEN = 0
 private const val PESTANA_TRANSCRIPCION = 1
+private val PESTANAS = listOf(R.string.pestana_resumen, R.string.transcripcion_titulo)
 
-/**
- * Pestañas Resumen / Transcripción: áreas de 52 dp, sin divisor. El trazo de 64×7 dp marca la activa
- * y acompaña al dedo mientras se desliza la página. [posicion] va de 0 a 1 entre las dos pestañas.
- */
-@Composable
-private fun Pestanas(seleccionada: Int, posicion: () -> Float, onElegir: (Int) -> Unit) {
-    val colores = Pizarra.colores
-    val titulos = listOf(R.string.pestana_resumen, R.string.transcripcion_titulo)
-    Box(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
-            titulos.forEachIndexed { i, titulo ->
-                val activa = i == seleccionada
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) })
-                        .padding(bottom = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(titulo),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (activa) colores.tinta else colores.tinta2,
-                    )
-                }
-            }
-        }
-        // Mide lo mismo que una pestaña: correrlo su propio ancho lo lleva a la siguiente.
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(1f / titulos.size)
-                .graphicsLayer { translationX = size.width * posicion() }
-                .padding(bottom = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Trazo(colores.tinta, ancho = 64.dp, alto = 7.dp)
-        }
-    }
-}
 
 /** Reproductor fijo abajo: Reproducir o Pausar, barra de avance y "12:40 / 47:12". */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1240,64 +1204,21 @@ private fun Reproductor(reproduccion: Reproduccion, ruta: String) {
             )
             return@Column
         }
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val fuente = remember { MutableInteractionSource() }
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .hundir(fuente)
-                    .volumen(CircleShape, colores.tinta, enTinta = true, altura = 3.dp)
-                    .clip(CircleShape)
-                    .clickable(fuente, ripple(), role = Role.Button, onClickLabel = stringResource(if (sonando) R.string.pausar else R.string.reproducir)) {
-                        reproduccion.alternar()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(if (sonando) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = stringResource(if (sonando) R.string.pausar else R.string.reproducir),
-                    tint = colores.fondo,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            // Barra de 4 dp con pulgar redondo de 16 dp.
-            Slider(
-                value = if (total > 0) posicion.toFloat() / total else 0f,
-                onValueChange = { fraccion -> reproduccion.ir((fraccion * total).toInt()) },
-                thumb = { Box(Modifier.size(16.dp).background(colores.tinta, CircleShape)) },
-                track = { estado ->
-                    Box(Modifier.fillMaxWidth().height(4.dp).background(colores.divisor, RoundedCornerShape(2.dp))) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(estado.value.coerceIn(0f, 1f))
-                                .height(4.dp)
-                                .background(colores.tinta, RoundedCornerShape(2.dp)),
-                        )
-                    }
-                },
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                stringResource(
-                    R.string.reproductor_tiempo,
-                    formatoDuracion(Duration.ofMillis(posicion.toLong())),
-                    formatoDuracion(Duration.ofMillis(total.toLong())),
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = colores.tinta2,
-            )
-        }
+        ControlesDeAudio(
+            sonando = sonando,
+            posicionMs = posicion,
+            totalMs = total,
+            onAlternar = { reproduccion.alternar() },
+            onIr = { reproduccion.ir(it) },
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
+        )
     }
 }
 
-/** Los textos fijos del Resumen compartido, desde strings.xml. */
+/** Los textos fijos del Resumen compartido, desde strings.xml. [parteVacia] es el texto de una parte sin puntos: dice «Reunión» o «Conversación». */
 @Composable
-private fun textosParaCompartir(): TextosParaCompartir {
-    val vacia = stringResource(R.string.compartir_parte_vacia)
+internal fun textosParaCompartir(parteVacia: Int = R.string.compartir_parte_vacia): TextosParaCompartir {
+    val vacia = stringResource(parteVacia)
     return TextosParaCompartir(
         sinTitulo = stringResource(R.string.reunion_sin_titulo),
         temas = stringResource(R.string.resumen_temas),

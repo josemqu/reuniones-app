@@ -52,8 +52,10 @@ import androidx.compose.ui.unit.sp
 import app.reuniones.R
 import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.Reunion
+import app.reuniones.conversaciones.Conversacion
 import app.reuniones.reuniones.TareaAbierta
-import app.reuniones.reuniones.hablanteDeResponsable
+import app.reuniones.reuniones.TareaAbiertaDeConversacion
+import app.reuniones.reuniones.TareaAbiertaDeReunion
 import app.reuniones.ui.Trazo
 import app.reuniones.ui.colorDeHablante
 import app.reuniones.ui.EscuchaDeMenciones
@@ -78,6 +80,7 @@ internal fun TareasAbiertasBloque(
     onMarcar: (TareaAbierta) -> Unit,
     onAbrir: (Reunion) -> Unit,
     onAbrirMencion: (Reunion, Mencion) -> Unit = { reunion, _ -> onAbrir(reunion) },
+    onAbrirConversacion: (Conversacion) -> Unit = {},
 ) {
     val colores = Pizarra.colores
     val pintar = remember { !franjaPintada }
@@ -98,8 +101,19 @@ internal fun TareasAbiertasBloque(
         }
         val visibles = if (verTodas) tareas else tareas.take(TAREAS_VISIBLES)
         visibles.forEach { abierta ->
-            key(abierta.reunion.id, abierta.indice) {
-                FilaTareaAbierta(abierta, onMarcar = { onMarcar(abierta) }, onAbrir = { onAbrir(abierta.reunion) }, onAbrirMencion = { onAbrirMencion(abierta.reunion, it) })
+            key(abierta.clave(), abierta.indice) {
+                FilaTareaAbierta(
+                    abierta,
+                    onMarcar = { onMarcar(abierta) },
+                    onAbrir = {
+                        when (abierta) {
+                            is TareaAbiertaDeReunion -> onAbrir(abierta.reunion)
+                            is TareaAbiertaDeConversacion -> onAbrirConversacion(abierta.conversacion)
+                        }
+                    },
+                    // La Mención de una Conversación es un mensaje: de acá se abre la Conversación, no el mensaje.
+                    onAbrirMencion = { if (abierta is TareaAbiertaDeReunion) onAbrirMencion(abierta.reunion, it) else onAbrirConversacion((abierta as TareaAbiertaDeConversacion).conversacion) },
+                )
             }
         }
         if (tareas.size > TAREAS_VISIBLES) {
@@ -139,14 +153,18 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
             orden = abierta.indice,
             onCambio = { tildada = it },
         )
-        if (abierta.tarea.responsable != null) {
-            ImanDeResponsable(abierta.tarea.responsable, tarea.responsable.orEmpty(), Modifier.padding(top = 13.dp, end = 10.dp))
+        val responsable = abierta.tarea.responsable
+        if (responsable != null) {
+            ImanDeNumero(abierta.numeroDeResponsable, tarea.responsable.orEmpty().firstOrNull()?.uppercase().orEmpty(), Modifier.padding(top = 13.dp, end = 10.dp))
         }
         Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onAbrir).padding(start = if (abierta.tarea.responsable != null) 4.dp else 0.dp, end = 4.dp, top = 15.dp, bottom = 8.dp)) {
             // Como en el Resumen: quién, cuándo y de qué Reunión, arriba; abajo quedaban pegados al chip de la hora.
-            val reunion = abierta.reunion.titulo ?: stringResource(R.string.reunion_sin_titulo)
+            val origen = when (abierta) {
+                is TareaAbiertaDeReunion -> abierta.reunion.titulo ?: stringResource(R.string.reunion_sin_titulo)
+                is TareaAbiertaDeConversacion -> abierta.conversacion.titulo
+            }
             Text(
-                listOfNotNull(tarea.responsable, tarea.fecha, reunion).joinToString(" · "),
+                listOfNotNull(tarea.responsable, tarea.fecha, origen).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 color = colores.tinta2,
                 maxLines = 1,
@@ -155,12 +173,17 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
             Spacer(Modifier.height(4.dp))
             TextoConMencion(
                 tarea.descripcion, abierta.tarea.mencion, colores.tareas,
-                abierta.tarea.mencion?.let { mencion ->
-                    EscuchaDeMenciones(
-                        suena = { false },
-                        onTocar = { onAbrirMencion(mencion) },
-                        conAudio = abierta.reunion.rutaGrabacion != null,
-                    )
+                // Solo las Reuniones tienen la Mención con su chip: la de una Conversación se ve en su Resumen.
+                if (abierta is TareaAbiertaDeReunion) {
+                    abierta.tarea.mencion?.let { mencion ->
+                        EscuchaDeMenciones(
+                            suena = { false },
+                            onTocar = { onAbrirMencion(mencion) },
+                            conAudio = abierta.reunion.rutaGrabacion != null,
+                        )
+                    }
+                } else {
+                    null
                 },
                 estilo = MaterialTheme.typography.bodyLarge,
                 color = if (tildada) colores.tinta2 else colores.tinta,
@@ -172,10 +195,10 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
     }
 }
 
-/** Imán de 22 dp del responsable de una Tarea: el color sale de su número ("Hablante 2"); la inicial, de su nombre. */
-@Composable
-private fun ImanDeResponsable(responsableGuardado: String, nombre: String, modifier: Modifier = Modifier) {
-    ImanDeNumero(hablanteDeResponsable(responsableGuardado), nombre.firstOrNull()?.uppercase().orEmpty(), modifier)
+/** Identifica el origen de una Tarea en la Lista: una Reunión y una Conversación pueden tener el mismo id. */
+private fun TareaAbierta.clave(): String = when (this) {
+    is TareaAbiertaDeReunion -> "reunion-${reunion.id}"
+    is TareaAbiertaDeConversacion -> "conversacion-${conversacion.id}"
 }
 
 /** Imán de 22 dp: el color del Hablante [numero] (o el de las Tareas, si no se sabe) y una [inicial]. */

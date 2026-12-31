@@ -30,7 +30,7 @@ import app.reuniones.servicios.enviar
 import okhttp3.RequestBody.Companion.asRequestBody
 
 /**
- * Transcriptor con ElevenLabs Scribe v3: manda la Grabación entera y separa por Hablante.
+ * Transcriptor con ElevenLabs Scribe v3: manda el audio entero y, si se pide, separa por Hablante.
  * [clave] se lee en cada envío, así una clave nueva de Ajustes sirve sin reiniciar la app.
  * Nunca registra la clave ni los encabezados.
  */
@@ -40,7 +40,11 @@ class TranscriptorElevenLabs(
     private val cliente: OkHttpClient = clientePorDefecto,
 ) : Transcriptor {
 
-    override suspend fun transcribir(rutaGrabacion: String, alSubir: (Float) -> Unit): Transcrita = withContext(Dispatchers.IO) {
+    override suspend fun transcribir(
+        rutaGrabacion: String,
+        conHablantes: Boolean,
+        alSubir: (Float) -> Unit,
+    ): Transcrita = withContext(Dispatchers.IO) {
         val clave = claveDe(SERVICIO, clave)
         val archivo = File(rutaGrabacion)
         if (archivo.length() > Reuniones.LIMITE_AUDIO_BYTES) {
@@ -50,7 +54,7 @@ class TranscriptorElevenLabs(
             .setType(MultipartBody.FORM)
             .addFormDataPart("model_id", "scribe_v3")
             .addFormDataPart("language_code", "spa")
-            .addFormDataPart("diarize", "true")
+            .addFormDataPart("diarize", conHablantes.toString())
             .addFormDataPart("tag_audio_events", "false")
             .addFormDataPart("timestamps_granularity", "word")
             .addFormDataPart("file", archivo.name, archivo.asRequestBody(tipoDeAudio(archivo).toMediaType()))

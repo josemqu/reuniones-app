@@ -1,6 +1,11 @@
 package app.reuniones.reuniones
 
+import app.reuniones.conversaciones.Conversacion
+import app.reuniones.conversaciones.PALABRA_AUTOR
+import app.reuniones.conversaciones.representanteDe
 import java.time.Duration
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * El lugar de la Grabación donde se dijo algo. [inicio] es dónde empieza el Segmento de la Transcripción.
@@ -26,8 +31,17 @@ data class Mencion(val inicio: Duration) {
      */
     fun indiceEn(segmentos: List<Segmento>): Int? = segmentos.indexOfFirst { it.inicio.seconds == inicio.seconds }.takeIf { it >= 0 }
 
+    /** El número del mensaje de una Mención de Conversación (ver [deMensaje]). */
+    val numeroDeMensaje: Int get() = inicio.toMillis().toInt()
+
     companion object {
         val ANTES: Duration = Duration.ofSeconds(3)
+
+        /**
+         * La Mención de una Conversación: el número de un mensaje. Se guarda en el mismo campo que el inicio de un Segmento,
+         * con el número como milisegundos; por eso hay que leerla con [numeroDeMensaje] y nunca como un lugar de una Grabación.
+         */
+        fun deMensaje(numero: Int): Mencion = Mencion(Duration.ofMillis(numero.toLong()))
 
         private val HORA = Regex("""\[?\s*(\d+):(\d{2}):(\d{2})\s*]?""")
 
@@ -71,12 +85,52 @@ data class Resumen(
  * Una Tarea abierta, con la Reunión de donde salió. [indice] es su lugar en las Tareas del Resumen.
  * [tarea] es la Tarea guardada, con "Hablante N"; [conNombres], la misma con los nombres de los Hablantes.
  */
-data class TareaAbierta(
+sealed interface TareaAbierta {
+    /** El lugar de la Tarea en el Resumen de su origen. */
+    val indice: Int
+    val tarea: Tarea
+
+    /** La misma Tarea con los nombres puestos en lugar de «Hablante N» o «Autor N». */
+    val conNombres: Tarea
+
+    /** Cómo se escribe quien es responsable en el Resumen guardado: «Hablante» en una Reunión, «Autor» en una Conversación. */
+    val palabraDeResponsable: String
+
+    /** El número de quien es responsable, que da el color de su imán. Vacío (null) si es un nombre suelto o no hay. */
+    val numeroDeResponsable: Int? get() = hablanteDeResponsable(tarea.responsable, palabraDeResponsable)
+
+    /** Cuándo pasó su origen, para ordenar: el inicio de la Reunión o el último mensaje de la Conversación. */
+    fun momento(zona: ZoneId): LocalDateTime
+}
+
+/** Una Tarea sin hacer del Resumen de una Reunión. */
+data class TareaAbiertaDeReunion(
     val reunion: Reunion,
-    val indice: Int,
-    val tarea: Tarea,
-    val conNombres: Tarea,
-)
+    override val indice: Int,
+    override val tarea: Tarea,
+    override val conNombres: Tarea,
+) : TareaAbierta {
+    override val palabraDeResponsable get() = "Hablante"
+    override fun momento(zona: ZoneId): LocalDateTime = reunion.inicio.atZone(zona).toLocalDateTime()
+}
+
+/** Una Tarea sin hacer del Resumen de una Conversación. */
+data class TareaAbiertaDeConversacion(
+    val conversacion: Conversacion,
+    override val indice: Int,
+    override val tarea: Tarea,
+    override val conNombres: Tarea,
+) : TareaAbierta {
+    override val palabraDeResponsable get() = PALABRA_AUTOR
+
+    /** Dos Autores con el mismo nombre son una persona: vale el que la representa. */
+    override val numeroDeResponsable get() = super.numeroDeResponsable?.let { conversacion.autores.representanteDe(it) }
+    override fun momento(zona: ZoneId): LocalDateTime = conversacion.ultimoMensaje
+}
+
+/** Las Tareas abiertas de las Reuniones y de las Conversaciones en un solo bloque: las de lo más nuevo primero, cada una en el orden de su Resumen. */
+fun juntarTareas(reuniones: List<TareaAbierta>, conversaciones: List<TareaAbierta>, zona: ZoneId): List<TareaAbierta> =
+    (reuniones + conversaciones).sortedByDescending { it.momento(zona) }
 
 /** Escribe el Resumen de una Transcripción. La implementación usa Claude. */
 interface Resumidor {
@@ -90,6 +144,19 @@ interface Resumidor {
 
 /** Lo que devuelve el Resumidor: el [resumen] y los tokens que costó escribirlo. */
 data class Resumida(val resumen: Resumen, val tokensEntrada: Long?, val tokensSalida: Long?)
+
+/**
+ * El Resumen de una Conversación con las Menciones que no llevan a un mensaje descartadas: [numeros] son los mensajes que hay.
+ * Esa parte queda sin Mención.
+ */
+fun Resumen.conMencionesAMensajes(numeros: Set<Int>): Resumen {
+    fun Mencion?.existente(): Mencion? = this?.takeIf { it.numeroDeMensaje in numeros }
+    return copy(
+        decisiones = decisiones.map { it.copy(mencion = it.mencion.existente()) },
+        tareas = tareas.map { it.copy(mencion = it.mencion.existente()) },
+        pendientes = pendientes.map { it.copy(mencion = it.mencion.existente()) },
+    )
+}
 
 /**
  * El Resumen con cada Mención puesta en el primer Segmento que empieza en ese segundo.

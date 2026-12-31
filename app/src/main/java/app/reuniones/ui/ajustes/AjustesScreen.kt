@@ -72,6 +72,7 @@ import app.reuniones.reuniones.EstadoDeClave
 import app.reuniones.reuniones.EstadoDeSaldo
 import app.reuniones.reuniones.EstadoDelModelo
 import app.reuniones.reuniones.Precios
+import app.reuniones.conversaciones.Conversaciones
 import app.reuniones.reuniones.Reuniones
 import app.reuniones.reuniones.Tema
 import app.reuniones.reuniones.TituloDeAjustes
@@ -103,6 +104,7 @@ fun AjustesScreen(
     contexto: Context = LocalContext.current,
     consultaDeSaldo: ConsultaDeSaldo = (contexto.applicationContext as app.reuniones.ReunionesApp).consultaDeSaldo,
     reuniones: Reuniones = (contexto.applicationContext as app.reuniones.ReunionesApp).reuniones,
+    conversaciones: Conversaciones = (contexto.applicationContext as app.reuniones.ReunionesApp).conversaciones,
 ) {
     val scope = rememberCoroutineScope()
     // El Saldo se pide al abrir Ajustes y cada vez que cambia la clave. Sin clave de ElevenLabs no hay bloque.
@@ -167,8 +169,12 @@ fun AjustesScreen(
         onPegar = ::pegar,
         onAbrir = contexto::abrirUrl,
         onBajarModelo = reuniones::descargarModelo,
-        reunionesQueUsanElModelo = { reuniones.reunionesQueUsanElModelo().size },
-        onBorrarModelo = { reuniones.borrarModelo() },
+        // Reuniones y Conversaciones: las dos vuelven a Sin transcribir al borrar el Modelo.
+        reunionesQueUsanElModelo = { reuniones.reunionesQueUsanElModelo().size + conversaciones.queUsanElModelo().size },
+        onBorrarModelo = {
+            conversaciones.devolverLasDelModelo()
+            reuniones.borrarModelo()
+        },
     )
 }
 

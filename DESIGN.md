@@ -319,6 +319,12 @@ Solo en momentos clave, con llegada rápida y frenada larga (`Llegada`, sin rebo
 ### Fila de Reunión
 Abre con una hoja de calendario de 72 dp (radio 12): banda de 20 dp con el mes y el día en 38 sp. La banda es `mesActual` (#1A6F8C claro, #6CC3E0 oscuro) en las Reuniones del mes actual, tinta en las demás y rojo de grabación al grabar. La hoja lleva 12 dp a la izquierda, arriba, abajo y hasta el texto; el borde derecho de la fila es de 20 dp. Hoja y texto van centrados en el alto. Tres líneas: título (un renglón, cortado con «…»); ícono de origen, hora y duración, con los imanes a la derecha (24 dp, superpuestos 6 dp, con un borde del color del fondo); y una línea de 24 dp con el estado o las cuentas. Procesando, la barra de 4 dp va al lado del chip. Divisor inferior. Cuentas en una tira partida en los colores de cada parte: el tramo crece con la cantidad y lleva su número. Grabando o en pausa, la fila entera toma color.
 
+### Fila de Conversación
+La misma fila que una Reunión. La hoja de 72 dp tiene forma de globo de chat, con una cola de 8 dp abajo a la izquierda, y su banda es siempre `conversacion` (#6B4FA3 claro, #B39AE6 oscuro). La segunda línea lleva el ícono de chat, «14 mensajes · 4 audios» y los imanes de los Autores. Al transcribir, el chip dice «Transcribiendo audio 3 de 6» y la barra muestra lo que va de todos los audios juntos.
+
+### Mensajes de una Conversación
+Sin globos, separados por día («mié 30 dic», en Label Medium). Cada mensaje: imán de 26 dp, Autor, hora a la derecha y texto de 16 dp. Lo que no es texto se lee como una marca entre corchetes: «[foto]», «[audio]», «[audio sin voz]», «[mensaje eliminado]». La Transcripción de un audio va debajo de su marca, con el mismo texto de 16 dp.
+
 ### Resumen
 Cuatro papeles rasgados y apilados, en el orden Temas, Decisiones, Tareas, Pendientes. Cada uno: trazo de 34×10 dp, título en Title Large con la tinta de la parte, cuenta a la derecha y su lista, sin divisores. Temas, Decisiones y Pendientes: cada ítem abre con un puntito de fibrón (unos 5,6 dp, en una caja de 12 dp) con la tinta de la parte; hay seis variantes casi iguales y dos seguidas nunca se repiten. Va a 8 dp del texto y centrado con su primer renglón. Entre ítems hay 16 dp, con o sin chip de hora (24 dp de alto). Tareas: imán del responsable de 26–30 dp; a su lado, "quién · fecha" en tinta secundaria y, debajo, el texto con su chip.
 
@@ -332,7 +338,7 @@ Arriba, un chip por persona para filtrar (36 dp, radio 14, con volumen), de bord
 Fijo abajo, fondo riel, borde superior de 1 dp. Botón de reproducir de 48 dp en tinta; barra de 4 dp con pulgar de 16 dp.
 
 ### Hoja inferior, preguntas y notificación
-Hoja (`HojaRasgada`): sube desde abajo, rasgada arriba, sin asa; se baja al deslizarla. La usan «¿Transcribís la Reunión?» y «Ponerle nombre». Pregunta corta (`DialogoDePapel`): papel rasgado en el centro, con «Cancelar» plano y la acción en tinta, o en rojo si borra. Notificación fija: radio 24, acciones de 40 dp de alto.
+Hoja (`HojaRasgada`): sube desde abajo, rasgada arriba, sin asa; se baja al deslizarla. La usan «¿Transcribís la Reunión?», «Ponerle nombre» y «Compartir», que lee un chat de WhatsApp. Pregunta corta (`DialogoDePapel`): papel rasgado en el centro, con «Cancelar» plano y la acción en tinta, o en rojo si borra. Notificación fija: radio 24, acciones de 40 dp de alto.
 
 ## Do's and Don'ts
 
