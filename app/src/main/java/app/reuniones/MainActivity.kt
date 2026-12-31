@@ -601,6 +601,7 @@ private fun AppReuniones(
             onMoverHasta = conversaciones::moverHasta,
             onCrear = { conLasConversaciones { crear() } },
             onCancelar = { conLasConversaciones { cancelar() } },
+            onUsarLosDiasQueEntran = conversaciones::usarLosDiasQueEntran,
             onVerLosPasos = { noEstaWhatsApp = false; cargar = PasoDeCarga.PASOS },
         )
     }

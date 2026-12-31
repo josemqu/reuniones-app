@@ -315,6 +315,8 @@
     <string name="chat_hasta_antes">Hasta: un día antes</string>
     <string name="chat_hasta_despues">Hasta: un día después</string>
     <string name="chat_sin_mensajes">No hay mensajes en estos días.</string>
+    <string name="chat_largo_aviso">Es demasiado para un solo Resumen. Elegí menos días.</string>
+    <string name="chat_largo_usar_desde">Usar desde el %1$s</string>
     <string name="cuenta_minutos">%1$d min</string>
     <string name="chat_aviso_sin_audios">Este chat llegó sin audios. Para incluirlos, exportá con «Incluir archivos».</string>
     <plurals name="chat_aviso_audios_no_llegaron">
