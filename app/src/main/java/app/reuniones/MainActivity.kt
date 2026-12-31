@@ -535,6 +535,7 @@ private fun AppReuniones(
                 val nombresDeAutores by remember(id) { conversaciones.nombresParaElegir(id) }.collectAsState(initial = emptyList())
                 val avanceDeAudios by remember(id) { conversaciones.avance(id) }.collectAsState(initial = null)
                 val ofrecerRehacer by remember(id) { conversaciones.ofrecerRehacer(id) }.collectAsState(initial = false)
+                val fallasAlReintentar by remember(id) { conversaciones.fallasAlReintentar(id) }.collectAsState(initial = emptyMap())
                 val estadisticasDeConversacion by remember(id) { conversaciones.estadisticas(id) }.collectAsState(initial = EstadisticasDeConversacion())
                 // Se vuelven a calcular cuando cambia lo que decide si se puede, o qué se pierde.
                 val avisoDeRehacerConversacion by produceState<AvisoDeRehacer?>(null, id, conversacion?.estado, resumenDeConversacion, mensajes) {
@@ -553,6 +554,7 @@ private fun AppReuniones(
                           puedeReintentar = it.estado == EstadoReunion.LISTA && it.forma != null,
                           onReintentar = { numero -> conLasConversaciones { reintentarAudio(id, numero) } },
                           ofrecerRehacer = ofrecerRehacer && it.estado == EstadoReunion.LISTA,
+                          fallas = fallasAlReintentar,
                       ),
                   ) {
                     ConversacionScreen(

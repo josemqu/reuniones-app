@@ -139,6 +139,7 @@ internal class ProcesadorDeConversaciones(
             // Una falla de este audio solo, ya sin reintentos, no frena a los demás.
             if (fallo.tipo in FALLAS_DE_UN_AUDIO && !decidirTrasFallo(fallo.tipo, actual.fallosSeguidos).reintentar) {
                 guardarAudio(id, mensaje, EstadoDeAudio.FALLO)
+                if (suelto) anotarFalla(id, mensaje, fallo)
                 ultimaFalla = fallo
                 continue
             }
@@ -176,7 +177,19 @@ internal class ProcesadorDeConversaciones(
         }
         if (reintentar) return ResultadoProcesamiento.REINTENTAR_MAS_TARDE
         guardarAudio(id, mensaje, EstadoDeAudio.FALLO)
+        anotarFalla(id, mensaje, fallo)
         return ResultadoProcesamiento.TERMINADO
+    }
+
+    /** Por qué falló el último Reintentar de cada audio: la Conversación y el número de su mensaje. En memoria. */
+    private val fallasAlReintentar = MutableStateFlow<Map<Pair<Long, Int>, ErrorProcesamiento>>(emptyMap())
+
+    /** Por qué falló el último Reintentar de cada audio de la Conversación, por el número de su mensaje. */
+    fun fallasAlReintentar(id: Long): Flow<Map<Int, ErrorProcesamiento>> =
+        fallasAlReintentar.map { todas -> todas.filterKeys { it.first == id }.mapKeys { it.key.second } }.distinctUntilChanged()
+
+    private fun anotarFalla(id: Long, mensaje: Mensaje, fallo: FalloDeServicio) {
+        fallasAlReintentar.update { it + ((id to mensaje.numero) to ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, fallo.tipo, fallo.detalle)) }
     }
 
     /** El audio que falló vuelve a intentarse, con la forma de la Conversación y sin tocar los demás ni el Resumen. */
@@ -185,6 +198,7 @@ internal class ProcesadorDeConversaciones(
         if (conversacion.estado != EstadoReunion.LISTA || conversacion.forma == null) return
         val audio = repositorio.mensajes(id).firstOrNull { it.numero == numero }?.audio ?: return
         if (audio.estado != EstadoDeAudio.FALLO || audio.ruta == null) return
+        fallasAlReintentar.update { it - (id to numero) }
         repositorio.guardarAudio(id, numero, audio.copy(estado = EstadoDeAudio.PENDIENTE), null)
         repositorio.guardar(conversacion.copy(fallosSeguidos = 0))
         cola.programar(id, deNuevo = true, necesitaInternet = !conversacion.enElTelefono)

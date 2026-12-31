@@ -424,7 +424,8 @@ private fun PaginaResumen(
     val error = conversacion.error
     val estado = conversacion.estado
     // Los papeles de estado salen de abajo del header; el Resumen también, si no hay nada antes.
-    val empiezaConPapel = estado != EstadoReunion.CON_ERROR
+    val ofreceRehacer = LocalReintentoDeAudios.current?.ofrecerRehacer == true && resumen != null && complementos.avisoDeRehacer != null
+    val empiezaConPapel = estado != EstadoReunion.CON_ERROR && !ofreceRehacer
     LazyColumn(
         Modifier.fillMaxSize().onPlaced { vista.coordenadas = it },
         state = lista,
@@ -475,8 +476,9 @@ private fun PaginaResumen(
                 }
             }
             else -> {
-                item { AvisoDeRehacerResumen({ onPedir(PedidoDeAviso.REHACER) }.takeIf { complementos.avisoDeRehacer != null }) }
-                item { Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = false) }
+                // Solo si hace falta: un ítem vacío arriba de todo deja el aviso escondido cuando aparece.
+                if (ofreceRehacer) item { AvisoDeRehacerResumen { onPedir(PedidoDeAviso.REHACER) } }
+                item { Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = ofreceRehacer) }
             }
         }
         item { SeccionEstadisticasDeConversacion(complementos.estadisticas) }
@@ -695,6 +697,7 @@ private fun FilaMensaje(mensaje: Mensaje, autor: Autor, representante: Int, resa
             mensaje.audio?.let { audio ->
                 AudioDeMensaje(mensaje.numero, audio)
                 audio.transcripcion?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = colores.tinta, modifier = Modifier.padding(top = 2.dp)) }
+                if (audio.estado == EstadoDeAudio.PENDIENTE) ReintentandoAudio()
                 if (audio.estado == EstadoDeAudio.FALLO) ReintentarAudio(mensaje.numero, autor.nombre)
             }
         }

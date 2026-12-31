@@ -24,6 +24,7 @@ import app.reuniones.reuniones.tiempoDeTranscribirEnElTelefono
 import app.reuniones.reuniones.tiempoEsperado
 import app.reuniones.reuniones.Configuracion
 import app.reuniones.reuniones.Costo
+import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FilaDeConversacion
 import app.reuniones.reuniones.Reloj
@@ -441,6 +442,9 @@ class Conversaciones(
 
     /** El botón Reintentar de un audio sin transcribir: lo prueba de nuevo, solo ese, con la forma de la Conversación. */
     suspend fun reintentarAudio(id: Long, numero: Int) = procesador.reintentarAudio(id, numero)
+
+    /** Por qué falló el último Reintentar de cada audio, por el número de su mensaje. Se borra al volver a probarlo. */
+    fun fallasAlReintentar(id: Long): Flow<Map<Int, ErrorProcesamiento>> = procesador.fallasAlReintentar(id)
 
     /** Si hay que ofrecer «Rehacer el Resumen»: un audio se transcribió después de escribirlo. No se rehace solo. */
     fun ofrecerRehacer(id: Long): Flow<Boolean> = procesador.ofrecerRehacer(id)

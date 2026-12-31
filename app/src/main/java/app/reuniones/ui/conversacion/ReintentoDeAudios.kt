@@ -14,7 +14,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
+import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.ui.ajustes.BotonDeTexto
+import app.reuniones.ui.detalleError
 import app.reuniones.ui.theme.Pizarra
 
 /**
@@ -26,6 +28,8 @@ class ReintentoDeAudios(
     val puedeReintentar: Boolean,
     val onReintentar: (numeroDeMensaje: Int) -> Unit,
     val ofrecerRehacer: Boolean,
+    /** Por qué falló el último Reintentar de cada audio, por el número de su mensaje. */
+    val fallas: Map<Int, ErrorProcesamiento> = emptyMap(),
 )
 
 val LocalReintentoDeAudios = staticCompositionLocalOf<ReintentoDeAudios?> { null }
@@ -35,18 +39,25 @@ val LocalReintentoDeAudios = staticCompositionLocalOf<ReintentoDeAudios?> { null
 fun ReintentarAudio(numero: Int, autor: String) {
     val reintento = LocalReintentoDeAudios.current?.takeIf { it.puedeReintentar } ?: return
     val descripcion = stringResource(R.string.audio_reintentar_de, autor)
+    reintento.fallas[numero]?.let { Text(detalleError(it), style = MaterialTheme.typography.bodyMedium, color = Pizarra.colores.pendientes) }
     Box(Modifier.semantics { contentDescription = descripcion }) {
         BotonDeTexto(stringResource(R.string.audio_reintentar), onClick = { reintento.onReintentar(numero) })
     }
 }
 
+/** Lo que dice un audio que se está reintentando, hasta que llega su Transcripción. */
+@Composable
+fun ReintentandoAudio() {
+    if (LocalReintentoDeAudios.current?.puedeReintentar != true) return
+    Text(stringResource(R.string.audio_reintentando), style = MaterialTheme.typography.bodyMedium, color = Pizarra.colores.tinta2)
+}
+
 /**
  * Un audio se transcribió después del Resumen: se ofrece rehacerlo, nunca se rehace solo.
- * [onRehacer] abre la ventana con el precio y las Tareas que se pierden; vacío (null) si ahora no se puede.
+ * [onRehacer] abre la ventana con el precio y las Tareas que se pierden.
  */
 @Composable
-fun AvisoDeRehacerResumen(onRehacer: (() -> Unit)?) {
-    if (LocalReintentoDeAudios.current?.ofrecerRehacer != true || onRehacer == null) return
+fun AvisoDeRehacerResumen(onRehacer: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)) {
         Text(stringResource(R.string.resumen_sin_el_audio), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
         BotonDeTexto(stringResource(R.string.resumen_rehacer), onClick = onRehacer)
