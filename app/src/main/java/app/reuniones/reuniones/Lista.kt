@@ -3,6 +3,7 @@ package app.reuniones.reuniones
 import app.reuniones.conversaciones.AvanceDeAudios
 import app.reuniones.conversaciones.Conversacion
 import app.reuniones.conversaciones.PALABRA_AUTOR
+import app.reuniones.conversaciones.personas
 import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
@@ -54,7 +55,9 @@ data class FilaDeConversacion(
 ) : FilaDeLista {
     override val clave get() = "conversacion-${conversacion.id}"
     override fun momento(zona: ZoneId): LocalDateTime = conversacion.ultimoMensaje
-    val autores: List<HablanteDeFila> get() = conversacion.autores.map { HablanteDeFila(it.numero, it.nombre) }
+
+    /** Las personas de la Conversación: dos Autores con el mismo nombre cuentan una vez. */
+    val autores: List<HablanteDeFila> get() = conversacion.autores.personas().map { HablanteDeFila(it.autor, it.nombre) }
 }
 
 /** Lo que se busca en una Conversación: su título, su Resumen (con los nombres de los Autores) y el nombre original del chat. Nunca sus mensajes. */

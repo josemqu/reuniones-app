@@ -2,6 +2,7 @@ package app.reuniones.reuniones
 
 import app.reuniones.conversaciones.Conversacion
 import app.reuniones.conversaciones.PALABRA_AUTOR
+import app.reuniones.conversaciones.representanteDe
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -95,6 +96,9 @@ sealed interface TareaAbierta {
     /** Cómo se escribe quien es responsable en el Resumen guardado: «Hablante» en una Reunión, «Autor» en una Conversación. */
     val palabraDeResponsable: String
 
+    /** El número de quien es responsable, que da el color de su imán. Vacío (null) si es un nombre suelto o no hay. */
+    val numeroDeResponsable: Int? get() = hablanteDeResponsable(tarea.responsable, palabraDeResponsable)
+
     /** Cuándo pasó su origen, para ordenar: el inicio de la Reunión o el último mensaje de la Conversación. */
     fun momento(zona: ZoneId): LocalDateTime
 }
@@ -118,6 +122,9 @@ data class TareaAbiertaDeConversacion(
     override val conNombres: Tarea,
 ) : TareaAbierta {
     override val palabraDeResponsable get() = PALABRA_AUTOR
+
+    /** Dos Autores con el mismo nombre son una persona: vale el que la representa. */
+    override val numeroDeResponsable get() = super.numeroDeResponsable?.let { conversacion.autores.representanteDe(it) }
     override fun momento(zona: ZoneId): LocalDateTime = conversacion.ultimoMensaje
 }
 

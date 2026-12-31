@@ -56,7 +56,6 @@ import app.reuniones.conversaciones.Conversacion
 import app.reuniones.reuniones.TareaAbierta
 import app.reuniones.reuniones.TareaAbiertaDeConversacion
 import app.reuniones.reuniones.TareaAbiertaDeReunion
-import app.reuniones.reuniones.hablanteDeResponsable
 import app.reuniones.ui.Trazo
 import app.reuniones.ui.colorDeHablante
 import app.reuniones.ui.EscuchaDeMenciones
@@ -156,7 +155,7 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
         )
         val responsable = abierta.tarea.responsable
         if (responsable != null) {
-            ImanDeResponsable(responsable, tarea.responsable.orEmpty(), abierta.palabraDeResponsable, Modifier.padding(top = 13.dp, end = 10.dp))
+            ImanDeNumero(abierta.numeroDeResponsable, tarea.responsable.orEmpty().firstOrNull()?.uppercase().orEmpty(), Modifier.padding(top = 13.dp, end = 10.dp))
         }
         Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onAbrir).padding(start = if (abierta.tarea.responsable != null) 4.dp else 0.dp, end = 4.dp, top = 15.dp, bottom = 8.dp)) {
             // Como en el Resumen: quién, cuándo y de qué Reunión, arriba; abajo quedaban pegados al chip de la hora.
@@ -200,12 +199,6 @@ private fun FilaTareaAbierta(abierta: TareaAbierta, onMarcar: () -> Unit, onAbri
 private fun TareaAbierta.clave(): String = when (this) {
     is TareaAbiertaDeReunion -> "reunion-${reunion.id}"
     is TareaAbiertaDeConversacion -> "conversacion-${conversacion.id}"
-}
-
-/** Imán de 22 dp del responsable de una Tarea: el color sale de su número ("Hablante 2"); la inicial, de su nombre. */
-@Composable
-private fun ImanDeResponsable(responsableGuardado: String, nombre: String, palabra: String, modifier: Modifier = Modifier) {
-    ImanDeNumero(hablanteDeResponsable(responsableGuardado, palabra), nombre.firstOrNull()?.uppercase().orEmpty(), modifier)
 }
 
 /** Imán de 22 dp: el color del Hablante [numero] (o el de las Tareas, si no se sabe) y una [inicial]. */

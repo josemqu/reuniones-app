@@ -2,8 +2,10 @@ package app.reuniones.conversaciones
 
 import app.reuniones.reuniones.AlmacenDeSinSaldoEnMemoria
 import app.reuniones.reuniones.ColaFalsa
+import app.reuniones.reuniones.HablanteDeFila
 import app.reuniones.reuniones.RelojFalso
 import app.reuniones.reuniones.SinSaldoDeAnthropic
+import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.conNombres
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -90,6 +92,18 @@ class AutoresTest {
         val personas = autores(id).personas()
         assertEquals(listOf(1, 2), personas.map { it.autor })
         assertEquals(listOf(1, 3), personas.first().autores)
+    }
+
+    @Test
+    fun `en la Lista y en las Tareas abiertas dos Autores con el mismo nombre son una sola persona`() = runTest {
+        resumidor.resumen = resumidor.resumen.copy(tareas = listOf(Tarea("Llevar las sillas", "Autor 3", null), Tarea("Avisar", "Dani", null)))
+        val id = crear()
+        conversaciones.procesar(id)
+        conversaciones.nombrarAutor(id, 1, "Ana")
+        conversaciones.nombrarAutor(id, 3, "Ana")
+
+        assertEquals(listOf(HablanteDeFila(1, "Ana"), HablanteDeFila(2, "Beto Inventado")), conversaciones.filas().first().single().autores)
+        assertEquals(listOf(1, null), conversaciones.tareasAbiertas().first().map { it.numeroDeResponsable })
     }
 
     @Test
