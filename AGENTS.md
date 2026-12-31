@@ -6,7 +6,9 @@ App para Android que graba reuniones, las transcribe y resume los puntos más im
 
 App completa de la spec #1. Graba una Reunión con un servicio en primer plano (pantalla apagada, pausa sola durante las llamadas), en Pedazos de 5 minutos para no perder audio si la app se cierra de golpe. Al terminar (o al cargar un audio), la app pregunta si transcribir: nunca transcribe sin permiso, y si no, la Reunión queda Sin transcribir. Cuando el usuario lo pide, elige la forma: Transcripción en la nube (ElevenLabs, con Hablantes) o Transcripción en el teléfono (sherpa-onnx con el Modelo Parakeet, gratis, sin Hablantes y sin internet). El Modelo se descarga aparte, solo con wifi, y se borra desde Ajustes. WorkManager une los Pedazos, transcribe y resume con Claude; sin internet espera y reintenta solo. La app nunca cambia sola de una forma a la otra. El usuario puede ponerle nombre a los Hablantes, cambiar el título, compartir el Resumen como texto y borrar la Grabación o la Reunión. Las claves de ElevenLabs y Anthropic se cargan en Ajustes y se guardan cifradas. Ajustes es una lista de dos pasos: con qué transcribir (alcanza con la clave de ElevenLabs o el Modelo) y la clave de Anthropic; la regla está en `Configuracion.kt` y la comparte «Antes de grabar».
 
-Toda la lógica está en el módulo Reuniones (`app.reuniones.reuniones`), probado por su interfaz pública con dobles falsos. Los adaptadores de Android (Room, MediaRecorder, WorkManager, HTTP, sherpa-onnx y la descarga del Modelo) son delgados. El diseño de todas las pantallas está en `design/pantallas.html`; los tokens, en `DESIGN.md`.
+También recibe un chat exportado desde WhatsApp (menú «Compartir», un ZIP) y crea una Conversación con el último día de mensajes: aparece en la misma Lista y se leen sus mensajes. Esa lógica está en el módulo Conversaciones (`app.reuniones.conversaciones`), al lado del módulo Reuniones y sin Android. Los audios quedan en `filesDir/conversaciones/<carpeta>/`; el ZIP pasa por `filesDir/chat-recibido/` y se borra al crear o cancelar.
+
+Toda la lógica de las Reuniones está en el módulo Reuniones (`app.reuniones.reuniones`), probado por su interfaz pública con dobles falsos. Los adaptadores de Android (Room, MediaRecorder, WorkManager, HTTP, sherpa-onnx y la descarga del Modelo) son delgados. El diseño de todas las pantallas está en `design/pantallas.html`; los tokens, en `DESIGN.md`.
 
 ## Stack
 
@@ -32,6 +34,9 @@ Para instalar en el teléfono: mandar `app-debug.apk` por Blip y abrirlo. Emulad
 
 - Las tareas viven en GitHub Issues de `josemqu/reuniones-app`, no en archivos locales.
 - El APK de debug se firma con `~/.android/debug.keystore` de la Mac. Si cambia esa clave, la versión nueva no se instala encima y hay que desinstalar (se pierden las Reuniones).
+- `MainActivity` es `singleTask` para que un chat compartido llegue a la app ya abierta (`onNewIntent`) y no a una segunda copia dentro de WhatsApp. No la cambies a `singleTop`.
+- Una Reunión y una Conversación pueden tener el mismo id: las claves de la Lista, la navegación, los trabajos y las notificaciones van separados.
+- Los nombres de adentro del ZIP de un chat vienen de afuera: se comparan, nunca se usan para elegir dónde escribir (`ArchivosDeChatsEnDisco`).
 - Antes de tocar la UI, leé `DESIGN.md`: colores por parte del Resumen (`Pizarra.colores`), sin sombras, sin Dynamic Color, áreas táctiles de 48 dp.
 - La letra Roboto Flex está en `app/src/main/assets/fonts/` y se arma con `Typeface.Builder` en `ui/theme/Type.kt`. Desde `res/font` Android ignoraba el eje de ancho (`wdth`), y los títulos salían anchos.
 - La base se abre solo por `PreparacionDeLaBase`, al arrancar: antes de actualizar hace una copia (`reuniones.db.copia`) y, si la versión nueva no abre, la vuelve a poner. Todo lo que pueda correr sin la pantalla (trabajos de WorkManager, servicios) espera `ReunionesApp.prepararBase()` antes de usar el núcleo.
