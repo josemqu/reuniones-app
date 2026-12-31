@@ -79,5 +79,5 @@ Una pregunta que quedó sin respuesta en la Reunión o en la Conversación.
 _Avoid_: Duda, tema abierto
 
 **Mención**:
-El lugar donde se dijo una Tarea, una Decisión o un Pendiente. Cada una tiene como mucho una Mención. En una Reunión es un lugar de la Grabación: al tocarla, la Grabación suena desde ahí, y si se borró, se ve esa parte de la Transcripción. En una Conversación es un mensaje entero: al tocarla se ve ese mensaje, y si es un audio, suena desde el principio.
+El lugar donde se dijo una Tarea, una Decisión o un Pendiente. Cada una tiene como mucho una Mención. En una Reunión es un lugar de la Grabación: al tocarla, la Grabación suena desde ahí, y si se borró, se ve esa parte de la Transcripción. En una Conversación es un mensaje entero: al tocarla se ve ese mensaje, y si es un audio, suena desde el principio; si se borraron los audios, se ve su Transcripción.
 _Avoid_: Momento, marca, timestamp, enlace
