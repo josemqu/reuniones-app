@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.time.Duration
+import java.time.LocalDate
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.Flow
@@ -78,6 +79,9 @@ class ArchivosDeChatsEnMemoria : ArchivosDeChats {
     /** Se llama con los audios ya en su carpeta y antes de devolverlos. */
     var alGuardar: suspend () -> Unit = {}
 
+    /** Lo que dura cada audio por su nombre en el ZIP; los que no están duran [duracion]. */
+    val duracionesPorNombre = mutableMapOf<String, Duration?>()
+
     /** El ZIP que está en el lugar temporal. */
     var temporal: ChatInventado? = null
 
@@ -101,6 +105,11 @@ class ArchivosDeChatsEnMemoria : ArchivosDeChats {
         }
     }
 
+    override suspend fun duraciones(nombres: List<String>): Map<String, Duration?> {
+        val trae = temporal?.adjuntos.orEmpty().toSet()
+        return nombres.filter { it in trae }.associateWith { if (it in duracionesPorNombre) duracionesPorNombre[it] else duracion }
+    }
+
     override suspend fun descartarRecibido() {
         temporal = null
     }
@@ -119,6 +128,15 @@ class ArchivosDeChatsEnMemoria : ArchivosDeChats {
     override suspend fun borrarSalvo(carpetas: Set<String>) {
         this.carpetas.keys.retainAll(carpetas)
     }
+}
+
+/** La hoja de un chat recién leído, con el último día elegido y su cuenta. Las otras opciones valen lo mismo que ese día. */
+fun hojaDeUnDia(nombre: String, dia: LocalDate, mensajes: Int, audios: Int = 0, minutos: Int = 0, noLlegaron: Int = 0, sinAudios: Boolean = true): ChatEnLaHoja.Leido {
+    val cuenta = CuentaDeDias(mensajes, audios, minutos, noLlegaron)
+    return ChatEnLaHoja.Leido(
+        nombre, primerDia = dia, ultimoDia = dia, opcion = OpcionDeDias.ULTIMO_DIA, desde = dia, hasta = dia, cuenta = cuenta,
+        opciones = OpcionDeDias.entries.filter { it != OpcionDeDias.OTROS }.associateWith { cuenta }, sinAudios = sinAudios,
+    )
 }
 
 /** Comparte [chat], crea la Conversación con el último día y cierra la hoja. Devuelve su id. */

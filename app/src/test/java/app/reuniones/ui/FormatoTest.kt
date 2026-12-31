@@ -43,6 +43,14 @@ class FormatoTest {
     }
 
     @Test
+    fun variosDiasSeEscribenDeUnoAOtro() {
+        val viernes = java.time.LocalDate.of(2026, 12, 25)
+        val sabado = java.time.LocalDate.of(2026, 12, 26)
+        assertEquals("vie 25 dic", formatoDias(viernes, viernes))
+        assertEquals("vie 25 dic – sáb 26 dic", formatoDias(viernes, sabado))
+    }
+
+    @Test
     fun losMinutosLlevanPuntoDeMilesYComaDecimal() {
         assertEquals("30", formatoMinutos(30.0))
         assertEquals("1,5", formatoMinutos(1.5))

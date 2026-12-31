@@ -51,6 +51,19 @@ class ArchivosDeChatsEnDiscoTest {
     }
 
     @Test
+    fun `mide los audios uno por uno sin guardar nada`() = runBlocking {
+        archivos.recibir(ChatInventado("x", listOf("a.opus", "b.opus", "foto.jpg")))
+
+        val duraciones = archivos.duraciones(listOf("b.opus", "a.opus", "no-esta.opus"))
+
+        // La prueba mide por el largo del archivo: "contenido de x.opus" son 19 bytes.
+        assertEquals(mapOf("b.opus" to Duration.ofMillis(19), "a.opus" to Duration.ofMillis(19)), duraciones)
+        assertEquals(emptyMap<String, Duration?>(), archivos.duraciones(emptyList()))
+        assertEquals(listOf("chat.zip", "nombre.txt"), todo().map { it.name }.sorted())
+        assertEquals(emptyList<File>(), File(app, "conversaciones").walk().filter { it.isFile }.toList())
+    }
+
+    @Test
     fun `guarda solo los audios pedidos con un nombre propio`() = runBlocking {
         archivos.recibir(ChatInventado("x", listOf("a.opus", "b.opus", "foto.jpg")))
 

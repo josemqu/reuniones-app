@@ -551,6 +551,9 @@ private fun AppReuniones(
     chatEnLaHoja?.takeIf { porConfirmar == null && it !is ChatEnLaHoja.Creada }?.let { chat ->
         CompartirHoja(
             chat,
+            onElegir = conversaciones::elegirDias,
+            onMoverDesde = conversaciones::moverDesde,
+            onMoverHasta = conversaciones::moverHasta,
             onCrear = { conLasConversaciones { crear() } },
             onCancelar = { conLasConversaciones { cancelar() } },
         )

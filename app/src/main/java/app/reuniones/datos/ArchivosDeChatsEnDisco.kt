@@ -48,6 +48,29 @@ class ArchivosDeChatsEnDisco(
         if (zip.exists()) ZipFile(zip).use { RecibidoEnDisco(nombre.readText(), it.porNombre().keys.toList()) } else null
     }
 
+    override suspend fun duraciones(nombres: List<String>): Map<String, Duration?> = withContext(Dispatchers.IO) {
+        if (nombres.isEmpty() || !zip.exists()) return@withContext emptyMap()
+        val contexto = currentCoroutineContext()
+        val medida = File(temporal, "medir")
+        try {
+            ZipFile(zip).use { abierto ->
+                val porNombre = abierto.porNombre()
+                buildMap {
+                    for (nombre in nombres) {
+                        contexto.ensureActive()
+                        val entrada = porNombre[nombre] ?: continue
+                        // De a uno y en el lugar temporal: no se guarda nada de los días que todavía no se eligieron.
+                        abierto.getInputStream(entrada).use { copiar(it, medida) }
+                        put(nombre, duracion(medida))
+                        medida.delete()
+                    }
+                }
+            }
+        } finally {
+            medida.delete()
+        }
+    }
+
     override suspend fun descartarRecibido() {
         withContext(Dispatchers.IO) { temporal.deleteRecursively() }
     }
