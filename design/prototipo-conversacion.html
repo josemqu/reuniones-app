@@ -1,0 +1,287 @@
+<!doctype html>
+<!-- PROTOTIPO PARA TIRAR (ticket #100). Pregunta: ¿cómo se distingue una Conversación en la Lista, y cómo se ve por dentro?
+     Tres variantes de cada pantalla: ?l=A|B|C (Lista) y ?v=A|B|C (por dentro). ?e=ok|proc|sin. Datos inventados. -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prototipo: Conversación</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block">
+<style>
+@font-face{font-family:"Roboto Flex";src:url("../app/src/main/assets/fonts/roboto_flex.ttf");font-weight:100 1000;font-stretch:25% 151%}
+/* theme/Color.kt */
+:root{--fondo:#F6F7F4;--riel:#ECEEE9;--tinta:#1E2226;--tinta2:#4F565C;--divisor:#E1E4DE;--chip:#ECEEE9;
+--dec:#17693F;--tar:#1F4FB8;--pen:#B82A24;--temF:#F6E8A6;--decF:#D3EEDC;--tarF:#D8E4FC;--penF:#FBDCD6;
+--rec:#BC2A22;--sobreRec:#fff;--h1:#8A6508;--h2:#6B4FA3;--h3:#1A6F8C;--h4:#A8336E;--inicial:#fff;
+--page:#DADED7;--llegada:cubic-bezier(.16,1,.3,1)}
+.oscuro{--fondo:#1C2622;--riel:#27332E;--tinta:#E9ECE6;--tinta2:#B4BEB8;--divisor:#33413B;--chip:#2C3934;
+--dec:#8BD9A7;--tar:#A6C0F7;--pen:#F7A095;--temF:#4D4519;--decF:#1F4A33;--tarF:#263C68;--penF:#5B2C28;
+--rec:#F68A7F;--sobreRec:#1C2622;--h1:#E2B84A;--h2:#B39AE6;--h3:#6CC3E0;--h4:#E07AAE;--inicial:#1C2622;--page:#0F1513}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 20px 48px;background:var(--page);color:var(--tinta);font:400 16px/1.45 "Roboto Flex",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--tar);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.ms{font:24px/1 "Material Symbols Rounded";width:1em;height:1em;overflow:hidden;flex:none;display:inline-block}
+.lleno{font-variation-settings:"FILL" 1}
+/* theme/Type.kt */
+.tituloL{font-size:21px;line-height:1.25;font-weight:750;font-stretch:82%;letter-spacing:-.01em}
+.tituloM{font-size:16px;line-height:1.35;font-weight:620}
+.cuerpoM{font-size:14px;line-height:1.45}
+.etiqL{font-size:16px;line-height:1.25;font-weight:650}
+.etiqM{font-size:14px;line-height:1.25;font-weight:650}
+.etiqS{font-size:13px;line-height:1.25;font-weight:600}
+.t2{color:var(--tinta2)}
+.corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* página */
+header{max-width:1234px;margin:0 auto 24px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{margin-right:auto;font-size:26px;line-height:1.15;font-weight:800;font-stretch:80%}
+header button{min-height:48px;padding:0 18px;border-radius:12px;background:var(--fondo)}
+main{max-width:1234px;margin:auto;display:flex;gap:32px;justify-content:center;flex-wrap:wrap}
+figure{margin:0}
+figcaption{margin-top:12px;text-align:center}
+.tel{width:min(390px,calc(100vw - 40px));height:844px;border-radius:32px;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--fondo)}
+.barra{height:64px;flex:none;display:flex;align-items:center;padding:0 4px}
+.barra .medio{flex:1;min-width:0;padding-left:4px}
+.barra .medio.solo{padding-left:16px}
+.ico{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:50%}
+.rollo{flex:1;overflow:auto;scrollbar-width:none}
+/* franja, trazo e imán */
+.franja{position:relative;isolation:isolate}
+.franja:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--f)}
+.pinta .franja:before{animation:pintar .55s var(--llegada) calc(var(--i,0)*90ms) both}
+@keyframes pintar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.trazo{fill:currentColor;flex:none;display:block}
+.pinta .trazo{animation:pintar .25s cubic-bezier(.05,.7,.1,1) both}
+.tem{--c:var(--tinta);--f:var(--temF)}.dec{--c:var(--dec);--f:var(--decF)}.tar{--c:var(--tar);--f:var(--tarF)}.pen{--c:var(--pen);--f:var(--penF)}
+.iman{width:26px;height:26px;border-radius:50%;background:var(--m);color:var(--inicial);display:grid;place-items:center;flex:none}
+.punto{border-radius:50%;background:var(--rec);flex:none}
+.late{animation:latir .8s ease-in-out infinite alternate}
+@keyframes latir{to{transform:scale(.6)}}
+/* Lista */
+.buscador{margin:8px 20px;height:48px;border-radius:12px;background:var(--chip);display:flex;align-items:center;gap:8px;padding:0 12px}
+.buscador .ms{font-size:20px}
+.abiertas{margin-top:8px;padding:16px 20px 8px}
+.abiertas .cab,.parte .cab{display:flex;align-items:center;gap:12px;color:var(--c)}
+.abierta{display:flex;align-items:center;min-height:48px}
+.abierta .iman{width:22px;height:22px;margin-right:10px}
+.abierta .txt{flex:1;min-width:0;padding:6px 4px}
+.casilla{width:48px;height:48px;flex:none;display:grid;place-items:center}
+.casilla i{width:18px;height:18px;border:2px solid var(--tar);border-radius:2px;display:grid;place-items:center;color:var(--tarF)}
+.casilla svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .2s var(--llegada)}
+[aria-checked=true] i{background:var(--tar)}[aria-checked=true] svg{stroke-dashoffset:0}
+.grupo{width:100%;min-height:48px;padding:8px 20px 0;display:flex;align-items:center;gap:8px;text-transform:uppercase}
+.grupo>span:nth-of-type(1){flex:1}
+.grupo .ms{transition:transform .2s}.grupo[aria-expanded=false] .ms{transform:rotate(-90deg)}
+.fila{display:block;width:100%;min-height:72px;padding:12px 20px;border-bottom:1px solid var(--divisor)}
+.fila .arriba{display:flex;gap:12px;align-items:baseline}.fila .arriba .tituloM{flex:1;min-width:0}
+.fila.viva{background:var(--penF)}.fila.quieta{background:var(--temF)}
+.crono{height:28px;margin-top:6px;display:flex;gap:6px;align-items:center;color:var(--rec)}
+.cuentas{display:flex;margin:8px 0 2px;border-radius:8px;overflow:hidden}
+.cuentas span{flex:var(--n) 1 0;background:var(--f);color:var(--c);padding:5px 10px}
+.quienes{display:flex;align-items:center;margin-top:4px}
+.quienes .iman{width:20px;height:20px;border:2px solid var(--fondo);font-size:11px;line-height:1}.quienes .iman+.iman{margin-left:-4px}
+.quienes .n{padding-left:10px;margin-right:auto}
+.flotan{position:absolute;right:16px;bottom:28px;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.flotan button{display:flex;align-items:center;border-radius:16px}
+.cargar{height:48px;padding:0 24px;gap:8px;background:var(--chip)}.cargar .ms{font-size:18px}
+.grabar{height:56px;padding:0 20px 0 16px;gap:12px;background:var(--tinta);color:var(--fondo)}
+/* Grabando */
+.graba{transition:background .4s}.graba.pausada{background:var(--temF)}
+.graba .cuerpo{flex:1;padding:24px 20px;display:flex;flex-direction:column}
+.graba .centro{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.linea{display:flex;align-items:center}
+.tiempo{margin:12px 0 18px;font-size:88px;line-height:1;font-weight:300;font-stretch:75%;letter-spacing:-.02em}
+#medidor{width:300px;height:48px;display:block;margin-bottom:18px}
+.aviso{margin-top:28px;display:flex;gap:10px;align-items:flex-start}
+.botones{display:flex;gap:12px}
+.botones button{flex:1;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid var(--tinta)}
+.botones .fin{background:var(--rec);border-color:var(--rec);color:var(--sobreRec)}
+/* Reunión */
+.pestanas{position:relative;display:flex;margin:0 20px 8px;flex:none}
+.pestanas button{flex:1;height:52px;padding-bottom:6px;text-align:center;color:var(--tinta2)}
+.pestanas button[aria-selected=true]{color:var(--tinta)}
+.pestanas .marca{position:absolute;left:0;bottom:6px;width:50%;display:grid;place-items:center;transition:transform .3s var(--llegada);pointer-events:none}
+.pestanas.dos .marca{transform:translateX(100%)}
+.pagina{padding:8px 0 16px}
+.parte{padding:18px 20px}
+.parte .cab{margin-bottom:8px}.parte .cab h3{flex:1}
+.item{padding:6px 0}.item.con{padding:0}
+.hora{display:inline-grid;place-items:center;height:48px;min-width:48px;vertical-align:middle;color:var(--c)}
+.hora span.v{height:24px;padding:0 6px;border-radius:8px;background:var(--fondo);display:flex;align-items:center;gap:2px}
+.hora .ms{font-size:16px}
+.hora[aria-pressed=true] .v{background:var(--c);color:var(--fondo)}
+.tarea{display:flex;align-items:flex-start}
+.tarea .iman{margin:12px 10px 0 0}
+.tarea .txt{flex:1;padding-bottom:8px}.tarea .txt.sin{padding-top:12px}
+.tarea b{font-weight:400;background:linear-gradient(var(--tar),var(--tar)) 0 55%/0 2.5px no-repeat;transition:background-size .4s var(--llegada)}
+.tarea.hecha b{background-size:100% 2.5px;color:var(--tinta2)}
+.estad{margin:32px 20px 0;border-top:1px solid var(--divisor);min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:800;font-stretch:80%;letter-spacing:.07em}
+.guia{margin:0 20px 8px;padding:8px 12px;border-radius:8px;background:var(--riel);display:flex;justify-content:space-between;gap:12px}
+.seg{margin:0 20px;padding:2px 8px 10px;display:flex;gap:12px;border-radius:8px}
+.seg .iman{margin-top:11px}.seg>div{flex:1}
+.seg .quien{height:48px;display:flex;align-items:center;gap:4px;padding-left:4px}.seg .quien .ms{font-size:14px}.seg .quien>:last-child{margin-left:auto}
+.repro{flex:none;background:var(--riel);border-top:1px solid var(--divisor);padding:10px 20px 10px 16px;display:flex;align-items:center;gap:12px}
+.repro button{width:48px;height:48px;border-radius:50%;background:var(--tinta);color:var(--fondo);display:grid;place-items:center;flex:none}
+.pista{flex:1;height:4px;border-radius:2px;background:var(--divisor);position:relative}
+.pista i{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--tinta)}
+.pista i:after{content:"";position:absolute;right:-8px;top:-6px;width:16px;height:16px;border-radius:50%;background:var(--tinta)}
+@media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
+
+/* ---- prototipo ---- */
+body{padding-bottom:110px}
+.expl{max-width:812px;margin:0 auto 20px}.expl p{margin-top:6px;max-width:75ch}
+#sel{position:fixed;z-index:9;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;background:#111;color:#fff;border-radius:28px;padding:4px 8px;box-shadow:0 4px 18px #0006;width:max-content;max-width:calc(100% - 16px);font-size:15px}
+#sel div{display:flex;align-items:center}#sel button{min-width:44px;height:48px;padding:0 10px;text-align:center;border-radius:24px}#sel button:hover{background:#333}#sel output{min-width:190px;text-align:center;font-weight:650}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;background:var(--riel);font-size:13px;font-weight:650;white-space:nowrap}.chip .ms{font-size:16px}
+.bar{flex:1;height:4px;border-radius:2px;background:var(--divisor);overflow:hidden}.bar:after{content:"";display:block;width:42%;height:100%;border-radius:2px;background:var(--tinta)}
+/* lista */
+.fa{display:flex;gap:12px;padding:12px 20px 12px 12px;border-bottom:1px solid var(--divisor);min-height:96px;align-items:center;width:100%}
+.hoja{width:72px;height:72px;flex:none;border-radius:12px;overflow:hidden;background:var(--riel);display:flex;flex-direction:column;text-align:center}
+.hoja small{background:var(--h3);color:var(--fondo);font-size:12px;font-weight:700;line-height:20px;letter-spacing:.04em}.hoja b{flex:1;display:grid;place-items:center;font-size:38px;font-weight:800;font-stretch:80%;line-height:1;letter-spacing:-.02em}.hoja b.r{font-size:25px}
+.cu{flex:1;min-width:0}.ti{font-weight:700;line-height:20px}.ab{display:flex;align-items:center;gap:6px;height:20px;margin-top:4px;font-size:14px;color:var(--tinta2)}.ab .ms{font-size:16px}.ab .im{margin-left:auto}
+.im{display:flex}.im .iman{width:20px;height:20px;font-size:11px;box-shadow:0 0 0 2px var(--fondo)}.im .iman+.iman{margin-left:-4px}
+.l3{display:flex;align-items:center;gap:12px;height:24px;margin-top:8px}.l3 .cuentas{flex:1;margin:0}.l3 .cuentas span{padding:0 10px;font-size:13px;line-height:24px}
+.globo{position:relative;flex:none}.globo .hoja small{background:var(--h2)}.globo:after{content:"";position:absolute;left:10px;bottom:-8px;border:9px solid transparent;border-top-color:var(--riel);border-left-color:var(--riel);border-bottom:0}
+.caras{width:72px;height:72px;flex:none;border-radius:12px;background:var(--riel);display:grid;grid-template-columns:28px 28px;gap:4px;place-content:center}.caras .iman{width:28px;height:28px}.caras.tres .iman:last-child:nth-child(odd){grid-column:span 2;justify-self:center}
+.filtro{display:flex;gap:8px;padding:4px 20px 8px}.filtro button{height:48px;padding:0 12px;border-radius:12px;background:var(--riel)}.filtro [aria-pressed=true]{background:var(--tinta);color:var(--fondo)}
+/* dentro */
+.dia{padding:16px 20px 6px;display:flex;gap:8px;align-items:center;color:var(--tinta2)}
+.msj{display:flex;gap:12px;padding:8px 20px;transition:background .3s}.msj .iman{margin-top:2px}.msj .iman.nada{visibility:hidden}.msj>div{flex:1;min-width:0}
+.msj .q{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.msj.luz,.glo.luz{background:var(--temF)}
+.son{display:flex;align-items:center;gap:10px;margin-left:-6px}.son button{width:48px;height:48px;display:grid;place-items:center;flex:none}.son button span.b{width:36px;height:36px;border-radius:50%;background:var(--tinta);color:var(--fondo);display:grid;place-items:center}.son .ms{font-size:20px}
+.son .pista i:after{display:none}.marcaA{color:var(--tinta2);display:inline-flex;gap:6px;align-items:center}.marcaA .ms{font-size:18px}
+.reint{min-height:48px;color:var(--tar);display:inline-flex;align-items:center;gap:6px}.reint .ms{font-size:20px}
+.cita{margin:0 0 8px;padding:4px 12px 10px;border-radius:12px;background:var(--fondo);color:var(--tinta)}.cita .q{display:flex;gap:8px;align-items:center;padding-top:6px}.cita .iman{width:22px;height:22px;margin:0}
+.glo{margin:4px 48px 4px 12px;padding:8px 12px 10px;border-radius:12px;background:var(--riel);border-left:6px solid transparent}
+.glo.k{background:var(--f);border-left-color:var(--c)}.glo .que{color:var(--c);display:flex;gap:6px;align-items:center;margin-bottom:2px}
+.fg{display:flex;align-items:flex-start;padding-left:12px}.fg .iman{margin-top:10px}.fg .glo{flex:1;margin-left:8px}
+.fg.cont .iman{visibility:hidden}
+.panel{position:absolute;left:0;right:0;bottom:0;background:var(--fondo);border-top:2px solid var(--tinta);border-radius:28px 28px 0 0;max-height:78%;display:flex;flex-direction:column;overflow:hidden}
+.panel .tira{width:100%;padding:12px 20px;min-height:72px}.panel .tira .cab{display:flex;align-items:center;gap:12px;margin-bottom:6px}.panel .tira .cab h3{flex:1}.panel .rollo{overflow:auto}
+.vacio{padding:20px}.vacio button{width:100%;min-height:56px;border-radius:16px;border:2px solid var(--tinta);margin-top:12px;text-align:center;padding:0 16px}.vacio button.pr{background:var(--tinta);color:var(--fondo)}
+.pl{width:100%;min-height:56px;padding:0 20px;display:flex;align-items:center;gap:8px;border-top:1px solid var(--divisor)}.pl span:first-of-type{flex:1}
+.vuelve{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);height:48px;padding:0 18px;border-radius:16px;background:var(--tinta);color:var(--fondo);display:flex;align-items:center;gap:8px;white-space:nowrap}
+</style></head><body>
+<div class="expl"><h1 class="tituloL">Prototipo: Conversación de WhatsApp</h1><p id="el"></p><p id="ed"></p></div>
+<main id="m"></main>
+<div id="sel"><div><button data-l="-1" aria-label="Lista anterior">←</button><output id="nl"></output><button data-l="1" aria-label="Lista siguiente">→</button></div><div><button data-v="-1" aria-label="Por dentro anterior">←</button><output id="nd"></output><button data-v="1" aria-label="Por dentro siguiente">→</button></div><div><button id="est" title="Cambiar el estado"></button><button id="tema"></button></div></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const ms=(n,c='')=>'<span class="ms '+c+'" aria-hidden="true">'+n+'</span>';
+const trazo=(w,h)=>'<svg class="trazo" width="'+w+'" height="'+h+'" viewBox="0 0 28 8" preserveAspectRatio="none" aria-hidden="true"><path d="M1.2 4.6C5 2.4 11 1.9 17 2.3c4 .3 7.6.6 9.8 1.5.9.4.7 2.2-.3 2.4-3.2.6-8.6-.1-13.6.3-4.6.4-8.8 1.4-11 .8-1.1-.3-1.3-2-.7-2.7z"/></svg>';
+const punto=(t,late=true)=>'<span class="punto'+(late?' late':'')+'" style="width:'+t+'px;height:'+t+'px"></span>';
+const iman=(n,i,c='etiqM')=>'<span class="iman '+c+'" style="--m:var(--h'+n+')">'+i+'</span>';
+const reloj=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+const segs=t=>t.split(':').reduce((a,b)=>a*60+ +b,0);
+const casilla=t=>'<button class="casilla" role="checkbox" aria-checked="false" aria-label="Marcar como hecha: '+t+'"><i><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5 6.5 12.5 13.5 4"/></svg></i></button>';
+const hora=t=>t?' <button class="hora etiqM" data-t="'+t+'" aria-pressed="false" aria-label="Escuchar desde '+t+'"><span class="v">'+ms('play_arrow','lleno')+t+'</span></button>':'';
+
+const abierta=(t,quien,n,i,h)=>'<div class="abierta">'+casilla(t)+iman(n,i,'etiqS')+'<div class="txt"><div>'+t+hora(h)+'</div><div class="etiqM t2 corta">'+quien+'</div></div></div>';
+const cuentas=a=>{const total=a.reduce((x,y)=>x+y);return '<div class="cuentas">'+['tem','dec','tar','pen'].map((k,i)=>a[i]?'<span class="etiqM '+k+'" style="--n:'+(a[i]+total*.15)+'" aria-label="'+a[i]+' '+['Temas','Decisiones','Tareas','Pendientes'][i]+'">'+a[i]+'</span>':'').join('')+'</div>'};
+const parte=(k,i,t,n,b)=>'<section class="parte franja '+k+'" style="--i:'+i+'"><div class="cab">'+trazo(34,10)+'<h3 class="tituloL">'+t+'</h3><span class="etiqL">'+n+'</span></div>'+b+'</section>';
+
+const GENTE={A:[1,'Ana'],B:[2,'Beto'],C:[3,'Caro'],D:[4,'Dani']};
+// Datos inventados. du: duración del audio; m: marca de algo que no se lee
+const M=[
+{d:27,h:'18:02',a:'A',t:'¡Hola! Armamos acá el cumple de Lucas.'},
+{d:27,h:'18:05',a:'B',du:34,t:'Yo digo de hacerlo en el club. Ya pregunté, y el salón está libre el sábado 9.'},
+{d:27,h:'18:06',a:'C',t:'El club me sirve.'},
+{d:27,h:'18:06',a:'A',t:'Listo, entonces club el sábado 9.',k:'dec'},
+{d:27,h:'18:20',a:'C',m:['image','foto']},
+{d:28,h:'09:12',a:'D',du:72,t:'En el club hay sillas para veinte nomás, y somos treinta y cinco. Yo llevo las que faltan, mi cuñado tiene. Las paso a buscar el viernes.',k:'tar'},
+{d:28,h:'09:15',a:'A',t:'Genial. Caro, ¿encargás la torta?'},
+{d:28,h:'09:16',a:'C',t:'Sí, mañana la encargo.',k:'tar'},
+{d:28,h:'09:20',a:'B',m:['volume_off','audio que no llegó']},
+{d:28,h:'09:31',a:'A',t:'La música la armamos entre todos en una lista.',k:'dec'},
+{d:28,h:'10:02',a:'B',du:21,mal:1},
+{d:28,h:'10:05',a:'D',m:['description','documento']},
+{d:28,h:'10:40',a:'C',du:18,t:'¿Y quién les avisa a los abuelos? Yo no tengo el teléfono.',k:'pen'},
+{d:28,h:'10:41',a:'A',t:'Después lo vemos.'}];
+const DIAS={27:'dom 27 dic',28:'lun 28 dic'},NOMK={dec:'Decisión',tar:'Tarea',pen:'Pendiente'};
+const VL={A:'Hoja con forma de globo',B:'Caras en vez de fecha',C:'Filtro arriba'};
+const VD={A:'Dos pestañas',B:'La cita en su lugar',C:'El chat primero'};
+const EL={A:'La fila es igual a la de una Reunión. La hoja del calendario tiene forma de globo de chat y otro color.',B:'A la izquierda están los autores. La fecha pasa al renglón de abajo.',C:'Tres botones arriba separan Reuniones y Conversaciones. En la fila solo cambia el ícono.'};
+const ED={A:'Igual que una Reunión: Resumen y Mensajes. Una Mención te lleva a la otra pestaña.',B:'Una sola página. Una Mención abre el mensaje ahí mismo, debajo de la Tarea. Los mensajes están al final, plegados por día.',C:'Ves el chat, con color en los mensajes importantes. El Resumen sube desde abajo.'};
+const EST={ok:'Con Resumen',proc:'Transcribiendo',sin:'Sin transcribir'};
+const q=new URLSearchParams(location.search),el=(o,k,x)=>o[q.get(k)]?q.get(k):x;
+let l=el(VL,'l','A'),v=el(VD,'v','A'),e=el(EST,'e','ok'),osc=q.has('osc'),filtro='Todas',tab=0,luz=-1,cita=-1,abierto=false,dias={},suena=-1,pos=0,hechas={},reint=0;
+const im=s=>'<span class="im">'+[...s].map(x=>iman(GENTE[x][0],x)).join('')+'</span>';
+
+/* ---------- Lista ---------- */
+const R=[
+{g:'Hoy',w:1,s:'28',r:'27–28',ti:'Cumple de Lucas',x:'ABCD',n:14,au:4,c:[3,2,2,2],este:1},
+{g:'Hoy',s:'28',ho:'09:05',du:'31:20',ti:'Planificación de enero',x:'ABC',c:[4,2,3,1]},
+{g:'Esta semana',w:1,s:'26',ti:'Vecinos del 4.º piso',x:'BD',n:42,au:6,e:'proc'},
+{g:'Esta semana',s:'23',ho:'16:30',du:'47:12',ti:'Presupuesto de la obra y plazos',x:'ABC',c:[5,2,4,1]},
+{g:'Esta semana',w:1,s:'22',ti:'Marta (contadora)',x:'AC',n:9,au:3,e:'sin'},
+{g:'Este mes',s:'18',ho:'10:00',du:'55:31',ti:'Entrevista de diseño',x:'ABCD',c:[8,1,3,4]},
+{g:'Este mes',w:1,s:'15',ti:'Viaje a la costa',x:'ABC',n:63,au:0,c:[4,3,0,2]}];
+function filaL(r){
+const est=r.este?e:r.e,hoja='<span class="hoja"><small>DIC</small><b class="'+(r.r?'r':'')+'">'+(r.r||r.s)+'</b></span>';
+const izq=l=='B'&&r.w?'<span class="caras '+(r.x.length==3?'tres':'')+'">'+[...r.x].map(x=>iman(GENTE[x][0],x)).join('')+'</span>':l=='A'&&r.w?'<span class="globo">'+hoja+'</span>':hoja;
+const det=r.w?r.n+' mensajes'+(r.au?' · '+r.au+' audios':''):r.ho+' · '+r.du;
+const ab=ms(r.w?'forum':'mic')+'<span class="corta">'+(l=='B'&&r.w?(r.r||r.s)+' dic · ':'')+det+'</span>'+(l=='B'&&r.w||!r.c&&!r.w?'':im(r.x));
+const l3=est=='proc'?'<span class="chip">'+ms('graphic_eq')+'Audio 3 de 6</span><span class="bar"></span>':est=='sin'?'<span class="chip">'+ms('mic')+'Sin transcribir</span>':cuentas(r.c);
+return '<button class="fa" '+(r.este?'data-ir':'')+'>'+izq+'<div class="cu"><div class="ti corta">'+r.ti+'</div><div class="ab">'+ab+'</div><div class="l3">'+l3+'</div></div></button>'}
+function lista(){
+const f=R.filter(r=>l!='C'||filtro=='Todas'||(filtro=='Conversaciones')==!!r.w);
+return '<div class="barra"><h2 class="tituloL medio solo">Reuniones</h2><button class="ico" aria-label="Ajustes">'+ms('settings','lleno')+'</button></div><div class="rollo" data-r="l" style="padding-bottom:176px"><div class="buscador t2">'+ms('search')+'<span class="corta">Buscar en títulos y Resúmenes</span></div>'
++(l=='C'?'<div class="filtro etiqM">'+['Todas','Reuniones','Conversaciones'].map(x=>'<button data-f="'+x+'" aria-pressed="'+(x==filtro)+'">'+x+'</button>').join('')+'</div>':'')
++['Hoy','Esta semana','Este mes'].map(g=>{const z=f.filter(r=>r.g==g);return z.length?'<div class="grupo etiqM t2"><i style="color:var(--tinta)">'+trazo(20,6)+'</i><span>'+g+'</span></div>'+z.map(filaL).join(''):''}).join('')
++'</div><div class="flotan"><button class="cargar etiqL">'+ms('upload_file')+'Cargar</button><button class="grabar etiqL">'+punto(16,false)+'Grabar</button></div>'}
+
+/* ---------- Mensajes ---------- */
+const son=i=>'<div class="son"><button data-play="'+i+'" aria-label="'+(suena==i?'Pausar':'Escuchar')+' el audio"><span class="b">'+ms(suena==i?'pause':'play_arrow','lleno')+'</span></button><div class="pista"><i data-p="'+i+'" style="width:'+(suena==i?pos/M[i].du*100:0)+'%"></i></div><span class="etiqM t2">'+reloj(M[i].du)+'</span></div>';
+const marca=(ic,t)=>'<span class="marcaA">'+ms(ic)+'['+t+']</span>';
+function cuerpo(i){const x=M[i];if(x.m)return marca(...x.m);if(!x.du)return x.t;
+if(e!='ok'&&!(e=='proc'&&i<6))return son(i)+'<span class="t2 cuerpoM">'+(e=='proc'?'En espera':'Sin transcribir')+'</span>';
+if(x.mal)return son(i)+(reint?'Pongamos algo de cumbia también.':marca('error','audio sin transcribir')+' <button class="reint etiqL" data-re>'+ms('refresh')+'Reintentar</button>');
+return son(i)+x.t}
+const cont=i=>i&&M[i-1].a==M[i].a&&M[i-1].d==M[i].d;
+const plano=i=>{const x=M[i],g=GENTE[x.a];return '<div class="msj'+(luz==i?' luz':'')+'" data-m="'+i+'"><span class="iman etiqM" style="--m:var(--h'+g[0]+')">'+x.a+'</span><div><div class="q"><span class="etiqL">'+g[1]+'</span><span class="etiqM t2">'+x.h+'</span></div>'+cuerpo(i)+'</div></div>'};
+const globo=i=>{const x=M[i],g=GENTE[x.a],k=e=='ok'&&x.k;return '<div class="fg'+(cont(i)?' cont':'')+'" data-m="'+i+'">'+iman(g[0],x.a)+'<div class="glo '+(k?'k '+k:'')+(luz==i?' luz':'')+'">'+(k?'<div class="que etiqS">'+trazo(20,6)+NOMK[k]+'</div>':'')+'<div class="q" style="display:flex;justify-content:space-between"><span class="etiqM">'+g[1]+'</span><span class="etiqS t2">'+x.h+'</span></div>'+cuerpo(i)+'</div></div>'};
+const deDia=d=>M.map((x,i)=>i).filter(i=>M[i].d==d);
+const chat=f=>[27,28].map(d=>'<div class="dia etiqM">'+trazo(20,6)+DIAS[d]+'</div>'+deDia(d).map(f).join('')).join('');
+
+/* ---------- Resumen ---------- */
+const men=i=>i==null?'':' <button class="hora etiqM" data-men="'+i+'" aria-pressed="'+(cita==i&&v=='B'||suena==i)+'" aria-label="Ver el mensaje de las '+M[i].h+'"><span class="v">'+ms(M[i].du?'play_arrow':'chat_bubble','lleno')+M[i].h+'</span></button>';
+const ci=i=>v=='B'&&i!=null&&cita==i?'<div class="cita"><div class="q">'+iman(GENTE[M[i].a][0],M[i].a,'etiqS')+'<span class="etiqM">'+GENTE[M[i].a][1]+'</span><span class="etiqM t2" style="margin-left:auto">'+DIAS[M[i].d]+' · '+M[i].h+'</span></div>'+cuerpo(i)+'</div>':'';
+const it=(t,i)=>'<div class="item'+(i!=null?' con':'')+'">'+t+men(i)+'</div>'+ci(i);
+const ta=(t,quien,x,i)=>'<div class="tarea'+(hechas[t]?' hecha':'')+'">'+casilla(t).replace('"false"','"'+!!hechas[t]+'" data-h="'+t+'"')+iman(GENTE[x][0],x)+'<div class="txt"><div><b>'+t+'</b>'+men(i)+'</div><div class="etiqM t2">'+quien+'</div></div></div>'+ci(i);
+const vacio=()=>e=='proc'?'<div class="vacio"><div class="etiqL" style="margin-bottom:12px">Transcribiendo audio 3 de 4</div><div class="bar" style="height:4px"></div><p class="cuerpoM t2" style="margin-top:12px">Después se hace el Resumen.</p></div>'
+:'<div class="vacio"><p class="etiqL">Todavía no hay Resumen.</p><p class="cuerpoM t2">Hay 4 audios sin transcribir (2:25).</p><button class="pr etiqL">Transcribir los audios</button><button class="etiqL">Resumir solo los textos</button></div>';
+const resumen=()=>e!='ok'?vacio():parte('tem',0,'Temas',3,it('Lugar y fecha del cumple')+it('Sillas')+it('Torta y música'))
++parte('dec',1,'Decisiones',2,it('El cumple es el sábado 9 de enero, en el club.',3)+it('La música sale de una lista entre todos.',9))
++parte('tar',2,'Tareas',2,ta('Llevar las sillas que faltan','Dani · viernes (1/1)','D',5)+ta('Encargar la torta','Caro · mañana (29/12)','C',7))
++parte('pen',3,'Pendientes',2,it('¿Quién les avisa a los abuelos?',12)+it('¿A qué hora empieza?'));
+
+/* ---------- Dentro ---------- */
+function dentro(){
+const barra='<div class="barra"><button class="ico" aria-label="Volver">'+ms('arrow_back')+'</button><div class="medio"><h2 class="tituloL corta">Cumple de Lucas</h2><div class="cuerpoM t2 corta">27–28 dic · 14 mensajes · 4 audios'+(e=='ok'?' · US$ 0,04':'')+'</div></div><button class="ico" aria-label="Compartir">'+ms('share','lleno')+'</button><button class="ico" aria-label="Más opciones">'+ms('more_vert')+'</button></div>';
+if(v=='A')return barra+'<div class="pestanas etiqL '+(tab?'dos':'')+'" role="tablist">'+['Resumen','Mensajes'].map((t,i)=>'<button role="tab" data-tab="'+i+'" aria-selected="'+(tab==i)+'">'+t+'</button>').join('')+'<span class="marca">'+trazo(64,7)+'</span></div><div class="rollo" data-r="d'+tab+'" style="padding-bottom:88px">'+(tab?chat(plano):resumen())+'</div>'+(tab&&luz>=0?'<button class="vuelve etiqL" data-tab="0">'+ms('arrow_back')+'Volver al Resumen</button>':'');
+if(v=='B')return barra+'<div class="rollo" data-r="d" style="padding-bottom:32px">'+resumen()+'<div class="dia" style="padding-top:28px;color:var(--tinta)">'+trazo(34,10)+'<h3 class="tituloL">Mensajes</h3></div>'+[27,28].map(d=>{const z=deDia(d),a=z.filter(i=>M[i].du).length;return '<button class="pl" data-dia="'+d+'" aria-expanded="'+!!dias[d]+'"><span class="etiqL">'+DIAS[d]+'</span><span class="cuerpoM t2">'+z.length+' mensajes · '+a+(a==1?' audio':' audios')+'</span>'+ms(dias[d]?'keyboard_arrow_up':'keyboard_arrow_down')+'</button>'+(dias[d]?z.map(plano).join(''):'')}).join('')+'</div>';
+return barra+'<div class="rollo" data-r="d" style="padding-bottom:'+(e=='ok'?120:270)+'px">'+chat(globo)+'</div><div class="panel">'+(e!='ok'?vacio():'<button class="tira" data-panel aria-expanded="'+abierto+'"><div class="cab">'+trazo(34,10)+'<h3 class="tituloL">Resumen</h3>'+ms(abierto?'keyboard_arrow_down':'keyboard_arrow_up')+'</div>'+(abierto?'':cuentas([3,2,2,2]))+'</button>'+(abierto?'<div class="rollo" data-r="p">'+resumen()+'</div>':''))+'</div>'}
+
+function pintar(ver){
+const y={};$$('[data-r]').forEach(x=>y[x.dataset.r]=x.scrollTop);document.body.classList.toggle('oscuro',osc);
+$('#m').innerHTML='<figure><div class="tel" id="fl">'+lista()+'</div><figcaption class="etiqL">Lista '+l+'. '+VL[l]+'</figcaption></figure><figure><div class="tel" id="fd">'+dentro()+'</div><figcaption class="etiqL">Por dentro '+v+'. '+VD[v]+'</figcaption></figure>';
+$$('[data-r]').forEach(x=>x.scrollTop=y[x.dataset.r]||0);
+if(ver!=null){const x=$('#fd [data-m="'+ver+'"]'),c=x&&x.closest('.rollo');if(c)c.scrollTop+=x.getBoundingClientRect().top-c.getBoundingClientRect().top-120}
+$('#nl').textContent='Lista '+l+'. '+VL[l];$('#nd').textContent='Por dentro '+v+'. '+VD[v];$('#est').textContent=EST[e];$('#tema').textContent=osc?'Claro':'Oscuro';
+$('#el').textContent='Lista '+l+': '+EL[l];$('#ed').textContent='Por dentro '+v+': '+ED[v];
+const u=new URLSearchParams({l,v,e});if(osc)u.set('osc',1);try{history.replaceState(null,'','?'+u)}catch{}}
+const gira=(o,x,d)=>{const k=Object.keys(o);return k[(k.indexOf(x)+d+k.length)%k.length]};
+const limpia=()=>{luz=cita=suena=-1;tab=0;abierto=false;dias={}};
+const tocar=i=>{if(suena==i)suena=-1;else{suena=i;pos=0}};
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;let ver;
+if(d.l)l=gira(VL,l,+d.l);else if(d.v){v=gira(VD,v,+d.v);limpia()}
+else if(b.id=='est'){e=gira(EST,e,1);limpia()}else if(b.id=='tema')osc=!osc;
+else if(d.f)filtro=d.f;else if(d.tab){tab=+d.tab;if(!tab)luz=-1}
+else if(d.play)tocar(+d.play);else if('re' in d)reint=1;else if(d.h)hechas[d.h]=!hechas[d.h];
+else if(d.dia)dias[d.dia]=!dias[d.dia];else if('panel' in d)abierto=!abierto;
+else if(d.men){const i=+d.men;if(v=='B'){const cierra=cita==i;cita=cierra?-1:i;suena=-1;if(!cierra&&M[i].du)tocar(i)}else{tab=1;abierto=false;luz=ver=i;suena=-1;if(M[i].du)tocar(i)}}
+else return;pintar(ver)});
+document.addEventListener('keydown',ev=>{const d=ev.key=='ArrowRight'?1:ev.key=='ArrowLeft'?-1:0;if(d){v=gira(VD,v,d);limpia();pintar()}});
+let antes=performance.now();setInterval(()=>{const a=performance.now(),dt=(a-antes)/1000;antes=a;if(suena<0)return;pos+=dt;if(pos>=M[suena].du){suena=-1;pintar();return}$$('[data-p="'+suena+'"]').forEach(x=>x.style.width=pos/M[suena].du*100+'%')},100);
+if(q.has('men')){const i=+q.get('men');if(v=='B')cita=i;else{tab=1;luz=i}}if(q.has('panel'))abierto=true;
+pintar(q.has('men')?+q.get('men'):null);
+</script></body></html>
