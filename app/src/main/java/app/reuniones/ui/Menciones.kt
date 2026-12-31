@@ -55,10 +55,10 @@ class EscuchaDeMenciones(
     val conAudio: Boolean = true,
     /** Lo que dice el chip. Sin esto, la hora de la Grabación. Una Conversación pone la hora del mensaje. */
     val etiqueta: ((Mencion) -> String)? = null,
-    /** El ícono del chip cuando no suena: el de un mensaje de chat en una Conversación. Sin esto, el de reproducir o el de la Transcripción. */
-    val icono: Int? = null,
+    /** El ícono del chip cuando no suena: en una Conversación, el de un mensaje de chat o el de reproducir si es un audio. Sin esto, el de reproducir o el de la Transcripción. */
+    val icono: ((Mencion) -> Int)? = null,
     /** Lo que lee TalkBack al tocar el chip, con la etiqueta como argumento: «Ver el mensaje de las 14:27». Sin esto, el de la Grabación. */
-    val accion: Int? = null,
+    val accion: ((Mencion) -> Int)? = null,
 )
 
 /**
@@ -103,7 +103,7 @@ fun TextoConMencion(
     }
     val chip = mapOf(
         CHIP to InlineTextContent(Placeholder(ancho, with(densidad) { 24.dp.toSp() }, PlaceholderVerticalAlign.TextCenter)) {
-            ChipHora(mencion, tinta, escucha.suena(mencion), escucha.conAudio, etiqueta = hora, icono = escucha.icono, accion = escucha.accion) { escucha.onTocar(mencion) }
+            ChipHora(mencion, tinta, escucha.suena(mencion), escucha.conAudio, etiqueta = hora, icono = escucha.icono?.invoke(mencion), accion = escucha.accion?.invoke(mencion)) { escucha.onTocar(mencion) }
         },
     )
     Text(marcado, conTachado, color, style = estilo, inlineContent = chip, maxLines = maxLines, overflow = overflow, onTextLayout = { trazado = it })

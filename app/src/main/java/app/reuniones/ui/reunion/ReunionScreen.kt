@@ -157,6 +157,7 @@ import androidx.compose.material3.ButtonDefaults
 import app.reuniones.ui.formatoDia
 import app.reuniones.ui.EscuchaDeMenciones
 import app.reuniones.ui.TextoConMencion
+import app.reuniones.ui.ControlesDeAudio
 import app.reuniones.ui.formatoDuracion
 import app.reuniones.ui.formatoHora
 import app.reuniones.ui.ALTO_BORDE_RASGADO
@@ -1203,57 +1204,14 @@ private fun Reproductor(reproduccion: Reproduccion, ruta: String) {
             )
             return@Column
         }
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val fuente = remember { MutableInteractionSource() }
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .hundir(fuente)
-                    .volumen(CircleShape, colores.tinta, enTinta = true, altura = 3.dp)
-                    .clip(CircleShape)
-                    .clickable(fuente, ripple(), role = Role.Button, onClickLabel = stringResource(if (sonando) R.string.pausar else R.string.reproducir)) {
-                        reproduccion.alternar()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(if (sonando) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = stringResource(if (sonando) R.string.pausar else R.string.reproducir),
-                    tint = colores.fondo,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            // Barra de 4 dp con pulgar redondo de 16 dp.
-            Slider(
-                value = if (total > 0) posicion.toFloat() / total else 0f,
-                onValueChange = { fraccion -> reproduccion.ir((fraccion * total).toInt()) },
-                thumb = { Box(Modifier.size(16.dp).background(colores.tinta, CircleShape)) },
-                track = { estado ->
-                    Box(Modifier.fillMaxWidth().height(4.dp).background(colores.divisor, RoundedCornerShape(2.dp))) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(estado.value.coerceIn(0f, 1f))
-                                .height(4.dp)
-                                .background(colores.tinta, RoundedCornerShape(2.dp)),
-                        )
-                    }
-                },
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                stringResource(
-                    R.string.reproductor_tiempo,
-                    formatoDuracion(Duration.ofMillis(posicion.toLong())),
-                    formatoDuracion(Duration.ofMillis(total.toLong())),
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = colores.tinta2,
-            )
-        }
+        ControlesDeAudio(
+            sonando = sonando,
+            posicionMs = posicion,
+            totalMs = total,
+            onAlternar = { reproduccion.alternar() },
+            onIr = { reproduccion.ir(it) },
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
+        )
     }
 }
 

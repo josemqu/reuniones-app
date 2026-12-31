@@ -161,7 +161,8 @@ fun ConversacionScreen(
     // El [marcado] se ve siempre, aunque el filtro lo oculte: una Mención a un mensaje oculto lo muestra igual.
     val elementos = remember(mensajes, conversacion.autores, filtro, marcado) { elementosDe(mensajes.visibles(conversacion.autores, filtro, marcado)) }
     var nombrando by remember { mutableStateOf<Int?>(null) }
-    val escucha = remember(porNumero, conversacion.autores, filtro, conChips) {
+    val audios = LocalReproduccionDeAudios.current?.audios
+    val escucha = remember(porNumero, audios, conversacion.autores, filtro, conChips) {
         EscuchaDeMenciones(
             suena = { false },
             onTocar = { mencion ->
@@ -171,6 +172,8 @@ fun ConversacionScreen(
                 val lugar = destino.indexOfFirst { it is Elemento.Uno && it.mensaje.numero == numero }
                 if (lugar >= 0) {
                     marcado = numero
+                    // Una Mención a un audio lo hace sonar desde el principio.
+                    porNumero[numero]?.audio?.ruta?.let { audios?.sonarDesdeElPrincipio(numero, it) }
                     alcance.launch {
                         paginas.animateScrollToPage(PESTANA_MENSAJES)
                         // El día del mensaje queda arriba, para que se vea de qué día es. Los chips van antes de la lista.
@@ -178,10 +181,10 @@ fun ConversacionScreen(
                     }
                 }
             },
-            // El chip dice la hora del mensaje y lleva a él: no hay audio que reproducir desde acá.
+            // El chip dice la hora del mensaje y lleva a él. Si es un audio, además lo hace sonar.
             etiqueta = { mencion -> porNumero[mencion.numeroDeMensaje]?.let { formatoHora(it.fecha) }.orEmpty() },
-            icono = R.drawable.ic_chat,
-            accion = R.string.mencion_ver_mensaje,
+            icono = { if (porNumero[it.numeroDeMensaje]?.audio?.ruta != null) R.drawable.ic_play else R.drawable.ic_chat },
+            accion = { if (porNumero[it.numeroDeMensaje]?.audio?.ruta != null) R.string.mencion_escuchar_audio else R.string.mencion_ver_mensaje },
         )
     }
     // Al volver al Resumen, con el botón o deslizando, el mensaje deja de estar marcado.
@@ -520,28 +523,34 @@ private fun FiltroDeAutores(personas: List<PersonaDeConversacion>, elegida: Int?
 }
 
 /**
- * Un mensaje: el imán de su Autor, su nombre, la hora y el texto. TalkBack lo lee entero. Tocarlo abre el nombre del Autor.
+ * Un mensaje: el imán de su Autor, su nombre, la hora, el texto y, si es un audio, su reproductor. TalkBack lee entero el mensaje;
+ * el reproductor, aparte, para que se pueda tocar. Tocar el nombre o el texto abre el nombre del Autor.
  * [representante] es el Autor que representa a su persona: da el color, igual para los Autores con el mismo nombre.
  */
 @Composable
 private fun FilaMensaje(mensaje: Mensaje, autor: Autor, representante: Int, resaltado: Boolean, onNombrar: () -> Unit) {
     val colores = Pizarra.colores
     Row(
-        Modifier.fillMaxWidth().background(fondoDeSegmento(resaltado))
-            .clickable(onClickLabel = stringResource(R.string.cambiar_nombre_de, autor.nombre), role = Role.Button, onClick = onNombrar)
-            .padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
+        Modifier.fillMaxWidth().background(fondoDeSegmento(resaltado)).padding(vertical = 8.dp).semantics(mergeDescendants = mensaje.audio?.ruta == null) {},
     ) {
         ImanDeNumero(representante, autor.nombre.trim().firstOrNull()?.uppercase().orEmpty(), tamano = 26.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // El nombre pasa de renglón antes que la hora, que va siempre entera.
-                Text(autor.nombre, style = MaterialTheme.typography.labelLarge, color = colores.tinta, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
-                Text(formatoHora(mensaje.fecha), style = MaterialTheme.typography.labelMedium, color = colores.tinta2, maxLines = 1, softWrap = false)
+            Column(
+                Modifier
+                    .clickable(onClickLabel = stringResource(R.string.cambiar_nombre_de, autor.nombre), role = Role.Button, onClick = onNombrar)
+                    .semantics(mergeDescendants = true) {},
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // El nombre pasa de renglón antes que la hora, que va siempre entera.
+                    Text(autor.nombre, style = MaterialTheme.typography.labelLarge, color = colores.tinta, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(formatoHora(mensaje.fecha), style = MaterialTheme.typography.labelMedium, color = colores.tinta2, maxLines = 1, softWrap = false)
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(mensaje.textoVisible(), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
             }
-            Spacer(Modifier.height(2.dp))
-            Text(mensaje.textoVisible(), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
+            mensaje.audio?.let { AudioDeMensaje(mensaje.numero, it) }
         }
     }
 }
