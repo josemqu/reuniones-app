@@ -231,7 +231,7 @@ fun ConversacionScreen(
                 }
             },
             // El chip dice la hora del mensaje y lleva a él. Si es un audio, además lo hace sonar.
-            etiqueta = { mencion -> porNumero[mencion.numeroDeMensaje]?.let { formatoHora(it.fecha) }.orEmpty() },
+            etiqueta = { mencion -> porNumero[mencion.numeroDeMensaje]?.let { formatoHora(it.fecha) } },
             icono = { if (porNumero[it.numeroDeMensaje]?.audio?.ruta != null) R.drawable.ic_play else R.drawable.ic_chat },
             accion = { if (porNumero[it.numeroDeMensaje]?.audio?.ruta != null) R.string.mencion_escuchar_audio else R.string.mencion_ver_mensaje },
         )

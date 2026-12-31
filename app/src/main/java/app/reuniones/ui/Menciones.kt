@@ -53,13 +53,17 @@ class EscuchaDeMenciones(
     val suena: (Mencion) -> Boolean,
     val onTocar: (Mencion) -> Unit,
     val conAudio: Boolean = true,
-    /** Lo que dice el chip. Sin esto, la hora de la Grabación. Una Conversación pone la hora del mensaje. */
-    val etiqueta: ((Mencion) -> String)? = null,
+    /** Lo que dice el chip. Sin esto, la hora de la Grabación. Una Conversación pone la hora del mensaje, o vacío (null) si todavía no se leyó. */
+    val etiqueta: ((Mencion) -> String?)? = null,
     /** El ícono del chip cuando no suena: en una Conversación, el de un mensaje de chat o el de reproducir si es un audio. Sin esto, el de reproducir o el de la Transcripción. */
     val icono: ((Mencion) -> Int)? = null,
     /** Lo que lee TalkBack al tocar el chip, con la etiqueta como argumento: «Ver el mensaje de las 14:27». Sin esto, el de la Grabación. */
     val accion: ((Mencion) -> Int)? = null,
-)
+) {
+    /** Lo que dice el chip de [mencion]. Vacío (null) si todavía no se sabe: va el texto solo, porque un chip sin texto cierra la app. */
+    fun textoDelChip(mencion: Mencion): String? =
+        (if (etiqueta == null) formatoDuracion(mencion.inicio) else etiqueta.invoke(mencion))?.takeIf { it.isNotEmpty() }
+}
 
 /**
  * Un texto con el chip de su Mención en línea, al final de la última línea. Sin Mención (o sin [escucha]) es solo el texto.
@@ -84,11 +88,11 @@ fun TextoConMencion(
         drawContent()
         trazado?.let { tachar(it, texto.length, tachado, tinta) }
     }
-    if (mencion == null || escucha == null) {
+    val hora = if (mencion == null) null else escucha?.textoDelChip(mencion)
+    if (mencion == null || escucha == null || hora == null) {
         Text(texto, conTachado, color, style = estilo, maxLines = maxLines, overflow = overflow, onTextLayout = { trazado = it })
         return
     }
-    val hora = escucha.etiqueta?.invoke(mencion) ?: formatoDuracion(mencion.inicio)
     val medidor = rememberTextMeasurer()
     val densidad = LocalDensity.current
     val estiloChip = MaterialTheme.typography.labelMedium
