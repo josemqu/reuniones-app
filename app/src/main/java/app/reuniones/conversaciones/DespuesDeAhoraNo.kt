@@ -17,3 +17,19 @@ fun Resumen?.tareasQueSePierden(): List<Tarea> = this?.tareas.orEmpty().filter {
  */
 fun Conversacion.tieneResumenDeSoloTextos(resumen: Resumen?): Boolean =
     estado == EstadoReunion.SIN_TRANSCRIBIR && resumen != null
+
+/**
+ * Si se puede pedir «Resumir solo los textos»: hay algo escrito y la Conversación está Sin transcribir, o no se pudo transcribir
+ * ninguno de sus audios.
+ */
+fun Conversacion.sePuedeResumirSoloLosTextos(mensajes: List<Mensaje>): Boolean =
+    (estado == EstadoReunion.SIN_TRANSCRIBIR || fallaronTodosLosAudios) && mensajes.tienenTexto()
+
+/**
+ * Deja la Conversación esperando un Resumen de lo que está escrito, sin permiso para transcribir. Los audios que fallaron vuelven a
+ * estar pendientes: al terminar queda Sin transcribir y se pueden volver a pedir.
+ */
+internal suspend fun RepositorioDeConversaciones.dejarParaResumirSoloLosTextos(conversacion: Conversacion, mensajes: List<Mensaje>) = guardarConAudios(
+    conversacion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, forma = null, error = null, fallosSeguidos = 0),
+    if (conversacion.fallaronTodosLosAudios) mensajes.fallidosOtraVezPendientes() else emptyMap(),
+)

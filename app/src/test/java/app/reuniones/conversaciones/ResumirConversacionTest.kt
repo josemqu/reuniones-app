@@ -326,12 +326,12 @@ class ResumirConversacionTest {
         val id = crear()
         conversaciones.procesar(id)
 
-        conversaciones.marcarTarea(id, 0, true)
+        conversaciones.marcarTarea(id, 0, true, resumidor.resumen.tareas[0])
         assertTrue(conversaciones.resumen(id).first()!!.tareas.single().hecha)
-        conversaciones.marcarTarea(id, 0, false)
+        conversaciones.marcarTarea(id, 0, false, resumidor.resumen.tareas[0])
         assertFalse(conversaciones.resumen(id).first()!!.tareas.single().hecha)
         // Una Tarea que no existe no hace nada.
-        conversaciones.marcarTarea(id, 7, true)
+        conversaciones.marcarTarea(id, 7, true, resumidor.resumen.tareas[0])
     }
 
     @Test

@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -183,6 +184,7 @@ class Conversaciones(
         transcriptor, transcriptorEnElTelefono, almacenDelModelo, descargador, consultaDeSaldo,
     )
     private val rehacer = RehacerConversaciones(repositorio, cola, procesador.mutex)
+    private val audiosBorrables = BorrarAudiosDeConversaciones(repositorio, archivos, procesador.mutex)
 
     private val _enLaHoja = MutableStateFlow<ChatEnLaHoja?>(null)
 
@@ -437,6 +439,9 @@ class Conversaciones(
         descargador.estado.collect { alCambiarLaDescarga(it) }
     }
 
+    /** Para llamar al abrir la app: lo que tenía permiso y no terminó vuelve a la cola, sin duplicar lo que ya está en ella. */
+    suspend fun recuperarInterrumpidas() = procesador.recuperarInterrumpidas()
+
     /** El botón Reintentar. */
     suspend fun reintentar(id: Long) = procesador.reintentar(id)
 
@@ -482,8 +487,9 @@ class Conversaciones(
         }
 
     /**
-     * «Resumir solo los textos»: una Conversación Sin transcribir se resume sin transcribir los audios, y sigue Sin transcribir.
-     * Los audios solo suman el texto que ya tienen. No hace nada si hay otra cosa en marcha o no hay ningún texto.
+     * «Resumir solo los textos»: una Conversación Sin transcribir, o parada porque falló la Transcripción de todos sus audios, se
+     * resume sin transcribirlos y queda Sin transcribir. Los audios solo suman el texto que ya tienen. No hace nada si no se puede
+     * ([sePuedeResumirSoloLosTextos]).
      */
     suspend fun resumirSoloLosTextos(id: Long) = procesador.resumirSoloLosTextos(id)
 
@@ -497,10 +503,10 @@ class Conversaciones(
     }
 
     /**
-     * Marca o desmarca la Tarea [indice] del Resumen. Con [esperada] (la que vio el usuario), no hace nada si en ese lugar
-     * ahora hay otra Tarea.
+     * Marca o desmarca la Tarea [indice] del Resumen. No hace nada si en ese lugar ahora hay otra que no es [esperada], la que
+     * vio el usuario.
      */
-    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean, esperada: Tarea? = null) = procesador.marcarTarea(id, indice, hecha, esperada)
+    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean, esperada: Tarea) = procesador.marcarTarea(id, indice, hecha, esperada)
 
     /** Cambia el título de la Conversación. Un título en blanco devuelve el nombre del chat. */
     suspend fun cambiarTitulo(id: Long, titulo: String) = procesador.cambiarTitulo(id, titulo)
@@ -551,6 +557,20 @@ class Conversaciones(
 
     /** Los mensajes de una Conversación, en el orden del chat. */
     fun mensajes(id: Long): Flow<List<Mensaje>> = repositorio.observarMensajes(id)
+
+    /**
+     * Lo que se pierde al borrar los audios de la Conversación [id]. Vacío (null) mientras no se puede: solo cuando la transcripción
+     * terminó (está Lista y no queda ningún audio por transcribir) y todavía hay audios guardados. Se actualiza solo.
+     */
+    fun avisoDeBorrarAudios(id: Long): Flow<AvisoDeBorrarAudios?> =
+        combine(conversacion(id), repositorio.observarMensajes(id)) { conversacion, mensajes -> audiosBorrables.aviso(conversacion, mensajes) }
+            .distinctUntilChanged()
+
+    /**
+     * Borra todos los audios de la Conversación juntos y conserva los mensajes, las Transcripciones y el Resumen. Un audio que falló ya no
+     * se puede reintentar, y ya no se ofrece transcribir en la nube. Quien llama confirma antes con el usuario. No hace nada si ahora no se puede.
+     */
+    suspend fun borrarLosAudios(id: Long) = audiosBorrables.borrar(id)
 
     /** Borra la Conversación entera, con sus audios. */
     suspend fun borrar(id: Long) {

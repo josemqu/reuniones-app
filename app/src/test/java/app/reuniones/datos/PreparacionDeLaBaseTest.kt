@@ -1,5 +1,8 @@
 package app.reuniones.datos
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +16,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 
 /** Con archivos de verdad y una base de mentira: su contenido es el encabezado con la versión y un texto. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class PreparacionDeLaBaseTest {
     @get:Rule
     val temporal = TemporaryFolder()
@@ -107,6 +111,25 @@ class PreparacionDeLaBaseTest {
         falla = false
         assertTrue(preparacion.reintentar())
         assertEquals("Reunión inventadalo último", preparacion.base)
+    }
+
+    @Test
+    fun `lo que espera a la base arranca una sola vez, aunque recien ande al reintentar`() = runTest {
+        var falla = true
+        val preparacion = preparacion { if (falla) error("tabla inventada") else actualizar() }
+        var veces = 0
+        val espera = launch { preparacion.cuandoEsteLista { veces++ } }
+        assertFalse(preparacion.preparar())
+        assertFalse(preparacion.reintentar())
+        runCurrent()
+        assertEquals(0, veces)
+
+        falla = false
+        assertTrue(preparacion.reintentar())
+        espera.join()
+        assertTrue(preparacion.reintentar())
+
+        assertEquals(1, veces)
     }
 
     @Test

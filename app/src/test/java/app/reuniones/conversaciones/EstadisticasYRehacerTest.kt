@@ -169,7 +169,7 @@ class EstadisticasYRehacerTest {
         val id = lista(EN_LA_NUBE)
         assertEquals(0, conversaciones.avisoDeRehacer(id)!!.tareasHechas)
 
-        conversaciones.marcarTarea(id, 0, hecha = true)
+        conversaciones.marcarTarea(id, 0, hecha = true, esperada = resumidor.resumen.tareas[0])
         val aviso = conversaciones.avisoDeRehacer(id)!!
 
         assertEquals(1, aviso.tareasHechas)
@@ -195,7 +195,7 @@ class EstadisticasYRehacerTest {
     @Test
     fun `rehacer escribe otro Resumen, suma el Costo y mantiene el viejo hasta que llega el nuevo`() = runTest {
         val id = lista(EN_LA_NUBE)
-        conversaciones.marcarTarea(id, 0, hecha = true)
+        conversaciones.marcarTarea(id, 0, hecha = true, esperada = resumidor.resumen.tareas[0])
         val viejo = conversaciones.resumen(id).first()!!
         resumidor.falla = TipoFallo.SIN_CONEXION
 
@@ -246,7 +246,7 @@ class EstadisticasYRehacerTest {
     @Test
     fun `Transcribir en la nube avisa el Costo de los audios mas el Resumen y las Tareas hechas que se pierden`() = runTest {
         val id = lista(EN_EL_TELEFONO)
-        conversaciones.marcarTarea(id, 0, hecha = true)
+        conversaciones.marcarTarea(id, 0, hecha = true, esperada = resumidor.resumen.tareas[0])
 
         val aviso = conversaciones.avisoDeTranscribirEnLaNube(id)!!
 
@@ -261,7 +261,7 @@ class EstadisticasYRehacerTest {
         assertEquals(listOf("Lo dijo el teléfono"), audios(id).mapNotNull { it.transcripcion }.distinct())
         val tardoEnElTelefono = conversacion(id).tiempoTranscribir
         assertNotNull(tardoEnElTelefono)
-        conversaciones.marcarTarea(id, 0, hecha = true)
+        conversaciones.marcarTarea(id, 0, hecha = true, esperada = resumidor.resumen.tareas[0])
 
         conversaciones.transcribirEnLaNube(id)
 

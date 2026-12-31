@@ -155,13 +155,13 @@ class TituloBusquedaYTareasTest {
         resumidor.resumen = resumidor.resumen.copy(tareas = listOf(Tarea("Llevar las sillas", "Autor 1", null), Tarea("Traer hielo", "Autor 2", null)))
         val id = resumida()
 
-        conversaciones.marcarTarea(id, 0, hecha = true)
+        conversaciones.marcarTarea(id, 0, hecha = true, esperada = resumidor.resumen.tareas[0])
 
         assertEquals(listOf("Traer hielo"), conversaciones.tareasAbiertas().first().map { it.tarea.descripcion })
         assertEquals(listOf(true, false), conversaciones.resumen(id).first()!!.tareas.map { it.hecha })
         assertEquals(listOf(1), conversaciones.tareasAbiertas().first().map { it.indice })
 
-        conversaciones.marcarTarea(id, 0, hecha = false)
+        conversaciones.marcarTarea(id, 0, hecha = false, esperada = resumidor.resumen.tareas[0])
 
         assertEquals(listOf("Llevar las sillas", "Traer hielo"), conversaciones.tareasAbiertas().first().map { it.tarea.descripcion })
     }

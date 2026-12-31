@@ -54,8 +54,13 @@ class ReunionesApp : Application() {
     override fun onCreate() {
         super.onCreate()
         alcance.launch {
-            // Al terminar o fallar la descarga del Modelo, las Conversaciones que lo esperaban siguen solas o muestran el error.
-            if (prepararBase()) conversaciones.vigilarLaDescarga()
+            // También si la base falló al abrir y anduvo recién con «Reintentar».
+            preparacion.cuandoEsteLista {
+                conversaciones.recuperarInterrumpidas()
+                // Al terminar o fallar la descarga del Modelo, lo que lo esperaba sigue solo o muestra el error.
+                launch { reuniones.vigilarLaDescarga() }
+                launch { conversaciones.vigilarLaDescarga() }
+            }
         }
     }
 
@@ -116,10 +121,7 @@ class ReunionesApp : Application() {
             almacenDeForma = almacenDeForma,
             descargador = descargador,
             nombresDeConversaciones = repositorioDeConversaciones.observarTodas().map(::nombresUsados),
-        ).also { reuniones ->
-            // Al terminar o fallar la descarga, las Reuniones que esperaban el modelo vuelven a la cola.
-            alcance.launch { reuniones.vigilarLaDescarga() }
-        }
+        )
     }
 
     /** Las Conversaciones de WhatsApp. Solo con la base lista, igual que [reuniones]. */

@@ -27,6 +27,9 @@ interface RepositorioDeConversaciones {
     /** Cambia los datos de la Conversación (estado, error, tiempos…). No toca sus Autores ni sus mensajes. */
     suspend fun guardar(conversacion: Conversacion)
 
+    /** Como [guardar], y además guarda los [audios] por el número de su mensaje. Todo o nada: un corte no deja uno sin lo otro. */
+    suspend fun guardarConAudios(conversacion: Conversacion, audios: Map<Int, Audio>)
+
     /** Cambia el nombre que el usuario le puso a un Autor. Vacío (null), vale el de WhatsApp. */
     suspend fun nombrarAutor(conversacionId: Long, numero: Int, nombrePuesto: String?)
 
@@ -50,6 +53,9 @@ interface RepositorioDeConversaciones {
      * un corte no deja una Transcripción sin su Costo ni al revés. No hace nada si el mensaje ya no existe.
      */
     suspend fun guardarAudio(conversacionId: Long, mensaje: Int, audio: Audio, costo: Costo? = null)
+
+    /** Deja todos los audios de la Conversación sin ruta (ya no están guardados). Conserva su estado, su duración y su Transcripción. */
+    suspend fun quitarLasRutasDeLosAudios(conversacionId: Long)
 
     /** Borra la Conversación con todo lo suyo, menos sus archivos. */
     suspend fun borrar(id: Long)

@@ -47,7 +47,18 @@ class RepositorioDeConversacionesEnMemoria : RepositorioDeConversaciones {
 
     override suspend fun mensajes(conversacionId: Long): List<Mensaje> = mensajes.value[conversacionId].orEmpty()
 
+    /** Cuántas veces se escribió algo de una Conversación o de sus audios: cada una es un lugar donde un corte puede dejarla a medias. */
+    var escrituras = 0
+
+    override suspend fun guardarConAudios(conversacion: Conversacion, audios: Map<Int, Audio>) {
+        guardar(conversacion)
+        mensajes.update { todos ->
+            todos + (conversacion.id to todos[conversacion.id].orEmpty().map { m -> audios[m.numero]?.let { m.copy(audio = it) } ?: m })
+        }
+    }
+
     override suspend fun guardar(conversacion: Conversacion) {
+        escrituras++
         // Como la base: cambia una Conversación que existe y no crea una que se borró.
         conversaciones.update { if (conversacion.id in it) it + (conversacion.id to conversacion) else it }
     }
@@ -79,11 +90,19 @@ class RepositorioDeConversacionesEnMemoria : RepositorioDeConversaciones {
     }
 
     override suspend fun guardarAudio(conversacionId: Long, mensaje: Int, audio: Audio, costo: Costo?) {
+        escrituras++
         if (mensajes(conversacionId).none { it.numero == mensaje }) return
         mensajes.update { todos ->
             todos + (conversacionId to todos.getValue(conversacionId).map { if (it.numero == mensaje) it.copy(audio = audio) else it })
         }
         if (costo != null) guardarCosto(conversacionId, costo)
+    }
+
+    override suspend fun quitarLasRutasDeLosAudios(conversacionId: Long) {
+        mensajes.update { todos ->
+            val delChat = todos[conversacionId] ?: return@update todos
+            todos + (conversacionId to delChat.map { m -> m.audio?.let { m.copy(audio = it.copy(ruta = null)) } ?: m })
+        }
     }
 
     override suspend fun borrar(id: Long) {

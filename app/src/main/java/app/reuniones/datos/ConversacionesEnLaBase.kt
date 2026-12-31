@@ -179,6 +179,19 @@ abstract class ConversacionesDao {
     )
     protected abstract suspend fun actualizarAudio(id: Long, numero: Int, estado: String, ruta: String?, duracionMs: Long?, transcripcion: String?): Int
 
+    /** Cambia la Conversación y sus [audios], por el número de su mensaje: todo o nada. */
+    @Transaction
+    open suspend fun actualizarConAudios(conversacion: ConversacionEntidad, audios: Map<Int, Audio>) {
+        actualizar(conversacion)
+        for ((numero, audio) in audios) {
+            actualizarAudio(conversacion.id, numero, audio.estado.name, audio.ruta, audio.duracion?.toMillis(), audio.transcripcion)
+        }
+    }
+
+    /** Deja sin ruta los audios de la Conversación. Lo demás de cada mensaje no cambia. */
+    @Query("UPDATE mensajes SET audioRuta = NULL WHERE conversacionId = :id")
+    abstract suspend fun quitarLasRutasDeLosAudios(id: Long)
+
     /** Guarda la Conversación con lo suyo: todo o nada. [autores] y [mensajes] reciben el id nuevo. */
     @Transaction
     open suspend fun crear(
@@ -246,6 +259,9 @@ class RepositorioDeConversacionesRoom(private val dao: ConversacionesDao) : Repo
 
     override suspend fun guardar(conversacion: Conversacion) = dao.actualizar(conversacion.aEntidad())
 
+    override suspend fun guardarConAudios(conversacion: Conversacion, audios: Map<Int, Audio>) =
+        dao.actualizarConAudios(conversacion.aEntidad(), audios)
+
     override suspend fun nombrarAutor(conversacionId: Long, numero: Int, nombrePuesto: String?) =
         dao.nombrarAutor(conversacionId, numero, nombrePuesto)
 
@@ -266,6 +282,8 @@ class RepositorioDeConversacionesRoom(private val dao: ConversacionesDao) : Repo
     override suspend fun guardarAudio(conversacionId: Long, mensaje: Int, audio: Audio, costo: Costo?) = dao.guardarAudio(
         conversacionId, mensaje, audio.estado.name, audio.ruta, audio.duracion?.toMillis(), audio.transcripcion, costo?.aEntidad(conversacionId),
     )
+
+    override suspend fun quitarLasRutasDeLosAudios(conversacionId: Long) = dao.quitarLasRutasDeLosAudios(conversacionId)
 
     override suspend fun borrar(id: Long) = dao.borrarConTodo(id)
 }

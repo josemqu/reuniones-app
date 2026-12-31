@@ -307,6 +307,16 @@
     <string name="pestana_mensajes">Mensajes</string>
     <string name="borrar_conversacion">Borrar Conversación</string>
     <string name="borrar_conversacion_titulo">¿Borrás la Conversación?</string>
+    <string name="borrar_audios">Borrar los audios</string>
+    <string name="borrar_audios_titulo">¿Borrás los audios?</string>
+    <plurals name="borrar_audios_texto">
+        <item quantity="one">Se borra el audio que guardó la app y se libera su espacio. Los mensajes, la Transcripción y el Resumen se quedan, pero el audio ya no va a sonar. No se puede deshacer.</item>
+        <item quantity="other">Se borran los %1$d audios que guardó la app y se libera su espacio. Los mensajes, las Transcripciones y el Resumen se quedan, pero los audios ya no van a sonar. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="borrar_audios_sin_transcribir">
+        <item quantity="one">Hay un audio que no se pudo transcribir: ya no se va a poder reintentar.</item>
+        <item quantity="other">Hay %1$d audios que no se pudieron transcribir: ya no se van a poder reintentar.</item>
+    </plurals>
     <string name="borrar_conversacion_texto">Se borran los mensajes y los audios que guardó la app. El chat de WhatsApp no cambia. No se puede deshacer.</string>
 
     <!-- Hoja «Compartir» -->
@@ -357,6 +367,7 @@
     <string name="sin_transcribir_conversacion_solo_audios">Todavía no transcribiste los audios. Este chat no tiene textos para resumir: son solo audios.</string>
     <string name="transcribir_los_audios">Transcribir los audios</string>
     <string name="resumir_solo_los_textos">Resumir solo los textos</string>
+    <string name="error_solo_textos_texto">No se transcribió ningún audio. Podés resumir solo los textos y dejar los audios para después.</string>
     <string name="resumen_de_solo_textos_aviso">Este Resumen es solo de los textos: los audios todavía no están transcriptos.</string>
     <string name="transcribir_audios_cobro">El Resumen lo escribe siempre Claude y se cobra aparte.</string>
     <string name="transcribir_audios_otro_resumen">Al terminar se escribe otro Resumen, que reemplaza al de solo textos.</string>

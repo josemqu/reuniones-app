@@ -75,6 +75,8 @@ import app.reuniones.conversaciones.PALABRA_AUTOR
 import app.reuniones.conversaciones.Mensaje
 import app.reuniones.conversaciones.PermisoDeTranscribir
 import app.reuniones.conversaciones.PersonaDeConversacion
+import app.reuniones.conversaciones.falloUnReintento
+import app.reuniones.conversaciones.sePuedeResumirSoloLosTextos
 import app.reuniones.conversaciones.tareasQueSePierden
 import app.reuniones.conversaciones.tienenTexto
 import app.reuniones.reuniones.FormaDeTranscripcion
@@ -100,7 +102,9 @@ import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
 import app.reuniones.ui.ALTO_BORDE_RASGADO
 import app.reuniones.ui.ARRIBA_DE_PAPEL_SUELTO
 import app.reuniones.ui.BordeDelHeader
+import app.reuniones.ui.BorrarAudiosDialog
 import app.reuniones.ui.BorrarConversacionDialog
+import app.reuniones.conversaciones.AvisoDeBorrarAudios
 import app.reuniones.ui.reunion.Aviso
 import app.reuniones.conversaciones.rehaceElResumen
 import app.reuniones.ui.BotonDeTinta
@@ -151,7 +155,8 @@ fun ConversacionScreen(
     onBorrar: () -> Unit,
     onAjustes: () -> Unit,
     onReintentar: () -> Unit,
-    onMarcarTarea: (Int, Boolean) -> Unit,
+    /** La Tarea es la que se ve en ese lugar: si mientras tanto cambió el Resumen, no se marca otra. */
+    onMarcarTarea: (indice: Int, tarea: Tarea, hecha: Boolean) -> Unit,
     avance: AvanceDeAudios? = null,
     onCambiarTitulo: (String) -> Unit = {},
     /** Le pone nombre a un Autor: su número, el nombre (vacío, vuelve al de WhatsApp) y si cambia en todos los Autores de esa persona. */
@@ -168,12 +173,17 @@ fun ConversacionScreen(
     onResumirSoloLosTextos: () -> Unit = {},
     /** Cuánto lleva la descarga del Modelo, si la Conversación la espera. */
     descargaDelModelo: EstadoDelModelo.Descargando? = null,
+    /** Lo que se pierde al borrar los audios. Vacío (null) si ahora no se puede: solo cuando la transcripción terminó. */
+    avisoDeBorrarAudios: AvisoDeBorrarAudios? = null,
+    /** «Borrar los audios», ya confirmado en la ventana. */
+    onBorrarAudios: () -> Unit = {},
     /** «Transcribir en la nube» en el error de un fallo en el teléfono. */
 ) {
     val colores = Pizarra.colores
     var pidiendoPermisoDeAudios by rememberSaveable { mutableStateOf(false) }
     var menuAbierto by remember { mutableStateOf(false) }
     var borrando by remember { mutableStateOf(false) }
+    var borrandoAudios by remember { mutableStateOf(false) }
     var editandoTitulo by remember { mutableStateOf(false) }
     var pidiendo by remember { mutableStateOf<PedidoDeAviso?>(null) }
     // Con el Resumen en camino o listo, lo primero es el Resumen. Sin transcribir, lo que hay para leer son los mensajes.
@@ -233,13 +243,17 @@ fun ConversacionScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    // Se toca todo el bloque, no solo el renglón del título, que mide menos de 48 dp.
+                    Column(
+                        Modifier.clickable(onClickLabel = stringResource(R.string.cambiar_titulo), role = Role.Button) { editandoTitulo = true }
+                            .heightIn(min = 48.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
                         Text(
                             conversacion.titulo,
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable(onClickLabel = stringResource(R.string.cambiar_titulo)) { editandoTitulo = true },
                         )
                         Text(
                             formatoDias(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()) + " · " +
@@ -283,6 +297,13 @@ fun ConversacionScreen(
                                 menuAbierto = false
                                 pidiendo = it
                             }
+                            if (avisoDeBorrarAudios != null) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.borrar_audios)) },
+                                onClick = {
+                                    menuAbierto = false
+                                    borrandoAudios = true
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.borrar_conversacion)) },
                                 onClick = {
@@ -314,6 +335,12 @@ fun ConversacionScreen(
                             hayTextos = mensajes.tienenTexto(),
                             onTranscribirAudios = { pidiendoPermisoDeAudios = true },
                             onResumirSoloLosTextos = onResumirSoloLosTextos,
+                            resumirSoloLosTextosTrasError = when {
+                                !conversacion.sePuedeResumirSoloLosTextos(mensajes) -> null
+                                resumen == null -> onResumirSoloLosTextos
+                                // Reemplaza un Resumen: antes, el aviso con las Tareas que se pierden y el precio.
+                                else -> ({ pidiendo = PedidoDeAviso.REHACER })
+                            },
                             descargaDelModelo = descargaDelModelo,
                         )
                     } else {
@@ -392,6 +419,15 @@ fun ConversacionScreen(
         }
     }
     AvisosDeRehacer(complementos, pidiendo) { pidiendo = null }
+    // Si mientras tanto ya no se puede (empezó otro trabajo), la ventana se cierra sola.
+    if (borrandoAudios && avisoDeBorrarAudios != null) BorrarAudiosDialog(
+        aviso = avisoDeBorrarAudios,
+        onBorrar = {
+            borrandoAudios = false
+            onBorrarAudios()
+        },
+        onCancelar = { borrandoAudios = false },
+    )
     if (borrando) BorrarConversacionDialog(
         onBorrar = {
             borrando = false
@@ -411,12 +447,14 @@ private fun PaginaResumen(
     escucha: EscuchaDeMenciones,
     onAjustes: () -> Unit,
     onReintentar: () -> Unit,
-    onMarcarTarea: (Int, Boolean) -> Unit,
+    onMarcarTarea: (Int, Tarea, Boolean) -> Unit,
     complementos: ComplementosDeConversacion,
     onPedir: (PedidoDeAviso) -> Unit,
     hayTextos: Boolean,
     onTranscribirAudios: () -> Unit,
     onResumirSoloLosTextos: () -> Unit,
+    /** Lo mismo desde un error, si no se pudo transcribir ningún audio. Vacío (null) si ahora no se puede. */
+    resumirSoloLosTextosTrasError: (() -> Unit)?,
     descargaDelModelo: EstadoDelModelo.Descargando?,
 ) {
     val vista = remember { VistaDeLaLista() }
@@ -424,8 +462,9 @@ private fun PaginaResumen(
     val error = conversacion.error
     val estado = conversacion.estado
     // Los papeles de estado salen de abajo del header; el Resumen también, si no hay nada antes.
+    val muestraError = error != null && (estado == EstadoReunion.CON_ERROR || conversacion.falloUnReintento)
     val ofreceRehacer = LocalReintentoDeAudios.current?.ofrecerRehacer == true && resumen != null && complementos.avisoDeRehacer != null
-    val empiezaConPapel = estado != EstadoReunion.CON_ERROR && !ofreceRehacer
+    val empiezaConPapel = estado != EstadoReunion.CON_ERROR && !muestraError && !ofreceRehacer
     LazyColumn(
         Modifier.fillMaxSize().onPlaced { vista.coordenadas = it },
         state = lista,
@@ -437,14 +476,15 @@ private fun PaginaResumen(
         ),
     ) {
         when {
-            estado == EstadoReunion.CON_ERROR && error != null -> {
+            muestraError -> {
                 item {
                     ConError(
-                        error, onAjustes, onReintentar,
+                        checkNotNull(error), onAjustes, onReintentar,
+                        onResumirSoloLosTextos = resumirSoloLosTextosTrasError,
                         onTranscribirEnLaNube = { onPedir(PedidoDeAviso.TRANSCRIBIR_EN_LA_NUBE) }.takeIf { complementos.avisoDeTranscribirEnLaNube != null },
                     )
                 }
-                // Si falló un Resumen nuevo, el viejo sigue ahí.
+                // Si falló un Resumen nuevo, o un audio que se reintentó, el viejo sigue ahí.
                 if (resumen != null) item {
                     Spacer(Modifier.height(20.dp))
                     Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = true)
@@ -491,11 +531,11 @@ private fun Partes(
     resumen: Resumen,
     nombres: Map<Int, String>,
     escucha: EscuchaDeMenciones,
-    onMarcarTarea: (Int, Boolean) -> Unit,
+    onMarcarTarea: (Int, Tarea, Boolean) -> Unit,
     primeroRasgado: Boolean,
 ) = PartesDelResumen(
     vista, resumen, nombres,
-    onMarcarTarea = { indice, _: Tarea, hecha -> onMarcarTarea(indice, hecha) },
+    onMarcarTarea = onMarcarTarea,
     escucha = escucha,
     primeroRasgado = primeroRasgado,
     palabra = PALABRA_AUTOR,
@@ -543,10 +583,16 @@ private fun Procesando(conversacion: Conversacion, avance: AvanceDeAudios?, desc
     }
 }
 
-/** La caja de error con la acción útil: Ir a Ajustes y/o Reintentar. */
+/** La caja de error con la acción útil: Ir a Ajustes y/o Reintentar. Si no se pudo ningún audio, también «Resumir solo los textos». */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReintentar: () -> Unit, onTranscribirEnLaNube: (() -> Unit)? = null) {
+private fun ConError(
+    error: ErrorProcesamiento,
+    onAjustes: () -> Unit,
+    onReintentar: () -> Unit,
+    onTranscribirEnLaNube: (() -> Unit)? = null,
+    onResumirSoloLosTextos: (() -> Unit)? = null,
+) {
     val colores = Pizarra.colores
     val deClave = error.esDeClave()
     val acciones = error.acciones()
@@ -572,13 +618,17 @@ private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReinten
                         TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto_conversacion
                         TipoFallo.SIN_CREDITOS, TipoFallo.SIN_PERMISO -> R.string.error_arreglado_texto
                         TipoFallo.CLAVE_INVALIDA -> R.string.error_revisar_clave_texto
-                        else -> if (AccionDeError.TRANSCRIBIR_EN_LA_NUBE in acciones && onTranscribirEnLaNube != null) R.string.error_en_el_telefono_texto else R.string.error_reintentar_texto
+                        else -> when {
+                            AccionDeError.TRANSCRIBIR_EN_LA_NUBE in acciones && onTranscribirEnLaNube != null -> R.string.error_en_el_telefono_texto
+                            onResumirSoloLosTextos != null -> R.string.error_solo_textos_texto
+                            else -> R.string.error_reintentar_texto
+                        }
                     },
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colores.tinta,
             )
-            if (acciones.isNotEmpty()) {
+            if (acciones.isNotEmpty() || onResumirSoloLosTextos != null) {
                 Spacer(Modifier.height(12.dp))
                 // Con letra grande, el segundo botón pasa abajo.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -590,6 +640,7 @@ private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReinten
                         }
                         if (indice == 0) BotonDeTinta(texto, alTocar) else BotonPlano(texto, alTocar)
                     }
+                    if (onResumirSoloLosTextos != null) BotonPlano(stringResource(R.string.resumir_solo_los_textos), onResumirSoloLosTextos)
                 }
             }
         }
@@ -698,7 +749,8 @@ private fun FilaMensaje(mensaje: Mensaje, autor: Autor, representante: Int, resa
                 AudioDeMensaje(mensaje.numero, audio)
                 audio.transcripcion?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = colores.tinta, modifier = Modifier.padding(top = 2.dp)) }
                 if (audio.estado == EstadoDeAudio.PENDIENTE) ReintentandoAudio()
-                if (audio.estado == EstadoDeAudio.FALLO) ReintentarAudio(mensaje.numero, autor.nombre)
+                // Sin archivo (se borraron los audios) no hay nada que reintentar.
+                if (audio.estado == EstadoDeAudio.FALLO && audio.ruta != null) ReintentarAudio(mensaje.numero, autor.nombre)
             }
         }
     }

@@ -27,7 +27,7 @@ data class Conversacion(
     val carpeta: String,
     /** El mismo recorrido que una Reunión. Una Conversación nunca está GRABANDO ni PAUSADA. */
     val estado: EstadoReunion,
-    /** Qué falló al procesarla. Solo cuando el estado es [EstadoReunion.CON_ERROR]. */
+    /** Qué falló al procesarla, si el estado es [EstadoReunion.CON_ERROR]. Si está LISTA, qué falló al reintentar un audio ([falloUnReintento]). */
     val error: ErrorProcesamiento? = null,
     /** Cuántas veces seguidas falló el servicio en el paso actual, sin contar la falta de internet. */
     val fallosSeguidos: Int = 0,

@@ -70,6 +70,7 @@ import app.reuniones.ui.conversacion.ConversacionScreen
 import app.reuniones.ui.conversacion.LocalReintentoDeAudios
 import app.reuniones.ui.conversacion.ComplementosDeConversacion
 import app.reuniones.conversaciones.EstadisticasDeConversacion
+import app.reuniones.conversaciones.falloUnReintento
 import app.reuniones.conversaciones.mas
 import kotlinx.coroutines.flow.combine
 import app.reuniones.ui.conversacion.LocalReproduccionDeAudios
@@ -540,22 +541,24 @@ private fun AppReuniones(
                 val fallasAlReintentar by remember(id) { conversaciones.fallasAlReintentar(id) }.collectAsState(initial = emptyMap())
                 val estadisticasDeConversacion by remember(id) { conversaciones.estadisticas(id) }.collectAsState(initial = EstadisticasDeConversacion())
                 // Se vuelven a calcular cuando cambia lo que decide si se puede, o qué se pierde.
-                val avisoDeRehacerConversacion by produceState<AvisoDeRehacer?>(null, id, conversacion?.estado, resumenDeConversacion, mensajes) {
+                val avisoDeRehacerConversacion by produceState<AvisoDeRehacer?>(null, id, conversacion?.estado, conversacion?.error, resumenDeConversacion, mensajes) {
                     value = conversaciones.avisoDeRehacer(id)
                 }
-                val avisoDeLaNubeConversacion by produceState<AvisoDeTranscribirEnLaNube?>(null, id, conversacion?.estado, conversacion?.forma, resumenDeConversacion, mensajes) {
+                val avisoDeLaNubeConversacion by produceState<AvisoDeTranscribirEnLaNube?>(null, id, conversacion?.estado, conversacion?.error, conversacion?.forma, resumenDeConversacion, mensajes) {
                     value = conversaciones.avisoDeTranscribirEnLaNube(id)
                 }
                 val permisoDeAudios by remember(id) { conversaciones.permisoDeAudios(id) }.collectAsState(initial = null)
+                val avisoDeBorrarAudios by remember(id) { conversaciones.avisoDeBorrarAudios(id) }.collectAsState(initial = null)
                 val descargaDeConversacion by remember(id) { conversaciones.descargaQueEspera(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                   CompositionLocalProvider(
                       LocalReproduccionDeAudios provides reproduccionDeAudios,
                       LocalReintentoDeAudios provides ReintentoDeAudios(
-                          puedeReintentar = it.estado == EstadoReunion.LISTA && it.forma != null,
+                          puedeReintentar = it.estado == EstadoReunion.LISTA && it.forma != null && mensajes.any { m -> m.audio?.ruta != null },
                           onReintentar = { numero -> conLasConversaciones { reintentarAudio(id, numero) } },
                           ofrecerRehacer = ofrecerRehacer && it.estado == EstadoReunion.LISTA,
+                          sigueSolo = !it.falloUnReintento,
                           fallas = fallasAlReintentar,
                       ),
                   ) {
@@ -568,7 +571,7 @@ private fun AppReuniones(
                         onVolver = { conversacionAbierta = NINGUNA },
                         onAjustes = { enAjustes = true },
                         onReintentar = { conLasConversaciones { reintentar(id) } },
-                        onMarcarTarea = { indice, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha) } },
+                        onMarcarTarea = { indice, tarea, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha, esperada = tarea) } },
                         onCambiarTitulo = { titulo -> conLasConversaciones { cambiarTitulo(id, titulo) } },
                         onNombrarAutor = { autor, nombre, todas -> conLasConversaciones { nombrarAutor(id, autor, nombre, todas) } },
                         nombresParaElegir = nombresDeAutores,
@@ -582,6 +585,12 @@ private fun AppReuniones(
                         permisoDeAudios = permisoDeAudios,
                         onTranscribirAudios = { forma -> conLasConversaciones { transcribirLosAudios(id, forma) } },
                         onResumirSoloLosTextos = { conLasConversaciones { resumirSoloLosTextos(id) } },
+                        avisoDeBorrarAudios = avisoDeBorrarAudios,
+                        onBorrarAudios = {
+                            // Antes de borrar los archivos: un audio que suena no puede quedar abierto sobre un archivo que ya no está.
+                            reproduccionDeAudios.soltar()
+                            conLasConversaciones { borrarLosAudios(id) }
+                        },
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }

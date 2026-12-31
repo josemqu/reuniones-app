@@ -286,14 +286,10 @@ class FallaDeUnAudioTest {
         val id = conversaciones.crearDe(chat, EN_LA_NUBE)
         conversaciones.procesar(id)
         assertTrue(conversaciones.fallasAlReintentar(id).first().isEmpty())
-        nube.durante = {}
-        nube.falla = TipoFallo.SIN_CREDITOS
-
         conversaciones.reintentarAudio(id, numero = 3)
         conversaciones.procesar(id)
-        assertEquals(mapOf(3 to TipoFallo.SIN_CREDITOS), conversaciones.fallasAlReintentar(id).first().mapValues { it.value.tipo })
+        assertEquals(mapOf(3 to TipoFallo.RECHAZADO), conversaciones.fallasAlReintentar(id).first().mapValues { it.value.tipo })
 
-        nube.falla = null
         conversaciones.reintentarAudio(id, numero = 3)
         assertTrue(conversaciones.fallasAlReintentar(id).first().isEmpty())
     }
