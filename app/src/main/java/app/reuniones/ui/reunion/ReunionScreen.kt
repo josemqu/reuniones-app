@@ -14,8 +14,13 @@ import app.reuniones.ui.avanceDelTachado
 import app.reuniones.ui.CasillaDeFila
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.TransactionTooLargeException
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,6 +69,7 @@ import androidx.compose.material3.TextButton
 import app.reuniones.reuniones.conNombres
 import app.reuniones.reuniones.TextosParaCompartir
 import app.reuniones.reuniones.textoParaCompartir
+import app.reuniones.reuniones.transcripcionParaCompartir
 import app.reuniones.ui.NombreHablanteHoja
 import app.reuniones.ui.Iman
 import app.reuniones.ui.formatoDolares
@@ -354,8 +360,17 @@ fun ReunionScreen(
                     }
                 },
                 actions = {
-                    if (resumen != null) {
-                        val contexto = LocalContext.current
+                    val contexto = LocalContext.current
+                    val sinTitulo = stringResource(R.string.reunion_sin_titulo)
+                    // Lo que se ve en la pestaña: con el filtro por persona, solo lo que dijo esa persona.
+                    val textoVisible = { transcripcionParaCompartir(reunion, visibles.map { it.value }, sinTitulo, nombres) }
+                    // El ícono comparte la pestaña abierta: la Transcripción o el Resumen.
+                    if (enTranscripcion) {
+                        val titulo = stringResource(R.string.compartir_transcripcion)
+                        IconButton(onClick = { compartir(contexto, titulo, textoVisible()) }) {
+                            Icon(Icons.Rounded.Share, contentDescription = titulo)
+                        }
+                    } else if (resumen != null) {
                         val titulo = stringResource(R.string.compartir_resumen)
                         val textos = textosParaCompartir()
                         IconButton(onClick = { compartir(contexto, titulo, textoParaCompartir(reunion, resumen, textos, nombres)) }) {
@@ -378,6 +393,15 @@ fun ReunionScreen(
                                     editandoTitulo = true
                                 },
                             )
+                            if (enTranscripcion) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copiar_transcripcion)) },
+                                    onClick = {
+                                        menuAbierto = false
+                                        copiarTranscripcion(contexto, textoVisible())
+                                    },
+                                )
+                            }
                             if (avisoDeRehacer != null) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.rehacer_resumen)) },
@@ -617,7 +641,26 @@ internal fun compartir(contexto: Context, titulo: String, texto: String) {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, texto)
     }
-    contexto.startActivity(Intent.createChooser(envio, titulo))
+    siEntra(contexto) { contexto.startActivity(Intent.createChooser(envio, titulo)) }
+}
+
+/** Copia el [texto] de la Transcripción. Desde Android 13 el sistema ya muestra lo que se copió; antes, avisa la app. */
+private fun copiarTranscripcion(contexto: Context, texto: String) = siEntra(contexto) {
+    val portapapeles = contexto.getSystemService(ClipboardManager::class.java)
+    portapapeles.setPrimaryClip(ClipData.newPlainText(contexto.getString(R.string.transcripcion_titulo), texto))
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        Toast.makeText(contexto, R.string.transcripcion_copiada, Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** Android no pasa textos enormes entre apps (cerca de 1 MB): en ese caso avisa, en vez de cerrarse. */
+private fun siEntra(contexto: Context, pasar: () -> Unit) {
+    try {
+        pasar()
+    } catch (e: RuntimeException) {
+        if (e.cause !is TransactionTooLargeException) throw e
+        Toast.makeText(contexto, R.string.texto_demasiado_largo, Toast.LENGTH_LONG).show()
+    }
 }
 
 @Composable

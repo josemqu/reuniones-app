@@ -36,9 +36,27 @@ fun textoParaCompartir(
     nombres: Map<Int, String> = emptyMap(),
     zona: ZoneId = ZoneId.systemDefault(),
 ): String {
-    val titulo = reunion.titulo?.let { conNombres(it, nombres) } ?: textos.sinTitulo
-    val fecha = FECHA.format(reunion.inicio.atZone(zona)) + " · " + duracion(reunion)
-    return conPartes("$titulo\n$fecha", resumen.conNombres(nombres), textos)
+    return conPartes(encabezado(reunion, textos.sinTitulo, nombres, zona), resumen.conNombres(nombres), textos)
+}
+
+/**
+ * La Transcripción de una Reunión como texto plano, para compartir o copiar: el título, la fecha, la hora y la
+ * duración, y debajo una línea por Segmento con su hora. Usa los [nombres] de los Hablantes; la Transcripción en el
+ * teléfono sale sin Hablantes. [segmentos] son los que se ven: con el filtro por persona, solo los suyos.
+ */
+fun transcripcionParaCompartir(
+    reunion: Reunion,
+    segmentos: List<Segmento>,
+    sinTitulo: String,
+    nombres: Map<Int, String> = emptyMap(),
+    zona: ZoneId = ZoneId.systemDefault(),
+): String = encabezado(reunion, sinTitulo, nombres, zona) + "\n\n" +
+    textoTranscripcion(segmentos, nombres, conHablantes = !reunion.enElTelefono)
+
+/** El título con los nombres puestos y, debajo, la fecha, la hora y la duración. */
+private fun encabezado(reunion: Reunion, sinTitulo: String, nombres: Map<Int, String>, zona: ZoneId): String {
+    val titulo = reunion.titulo?.let { conNombres(it, nombres) } ?: sinTitulo
+    return "$titulo\n" + FECHA.format(reunion.inicio.atZone(zona)) + " · " + duracion(reunion)
 }
 
 /**

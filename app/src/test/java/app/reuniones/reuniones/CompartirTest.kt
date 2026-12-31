@@ -88,4 +88,42 @@ class CompartirTest {
             texto,
         )
     }
+
+    private val segmentos = listOf(
+        Segmento(1, Duration.ofSeconds(3), Duration.ofSeconds(5), "Hola a todos"),
+        Segmento(2, Duration.ofSeconds(3732), Duration.ofSeconds(3735), "Hola"),
+    )
+
+    @Test
+    fun laTranscripcionLlevaElEncabezadoYCadaSegmentoConSuHoraYSuNombre() {
+        val texto = transcripcionParaCompartir(reunion("Obra de Hablante 1"), segmentos, "Reunión sin título", mapOf(1 to "Carlos"), zona)
+
+        assertEquals(
+            """
+            Obra de Carlos
+            viernes 18 de diciembre de 2026 · 10:05 · 47:12
+
+            [0:00:03] Carlos: Hola a todos
+            [1:02:12] Hablante 2: Hola
+            """.trimIndent(),
+            texto,
+        )
+    }
+
+    @Test
+    fun laTranscripcionEnElTelefonoSaleSinHablantes() {
+        val enElTelefono = reunion(null).copy(forma = FormaDeTranscripcion.EN_EL_TELEFONO)
+
+        val texto = transcripcionParaCompartir(enElTelefono, segmentos.take(1), "Reunión sin título", zona = zona)
+
+        assertEquals(
+            """
+            Reunión sin título
+            viernes 18 de diciembre de 2026 · 10:05 · 47:12
+
+            [0:00:03] Hola a todos
+            """.trimIndent(),
+            texto,
+        )
+    }
 }
