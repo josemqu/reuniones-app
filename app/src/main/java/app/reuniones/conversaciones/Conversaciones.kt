@@ -1,6 +1,9 @@
 package app.reuniones.conversaciones
 
 import app.reuniones.reuniones.AlmacenDeFormaDeTranscripcion
+import app.reuniones.reuniones.AvisoDeRehacer
+import app.reuniones.reuniones.AvisoDeTranscribirEnLaNube
+import app.reuniones.reuniones.EstadisticasGlobales
 import app.reuniones.reuniones.AlmacenDeFormaEnMemoria
 import app.reuniones.reuniones.AlmacenDelModelo
 import app.reuniones.reuniones.ColaDeProcesamiento
@@ -178,6 +181,7 @@ class Conversaciones(
         repositorio, resumidor, cola, marcaDeAnthropic, reloj,
         transcriptor, transcriptorEnElTelefono, almacenDelModelo, descargador, consultaDeSaldo,
     )
+    private val rehacer = RehacerConversaciones(repositorio, cola, procesador.mutex)
 
     private val _enLaHoja = MutableStateFlow<ChatEnLaHoja?>(null)
 
@@ -432,9 +436,6 @@ class Conversaciones(
         descargador.estado.collect { alCambiarLaDescarga(it) }
     }
 
-    /** «Transcribir en la nube» tras un fallo en el teléfono: la pide el usuario, nunca la app. */
-    suspend fun pasarALaNube(id: Long) = procesador.pasarALaNube(id)
-
     /** El botón Reintentar. */
     suspend fun reintentar(id: Long) = procesador.reintentar(id)
 
@@ -444,8 +445,23 @@ class Conversaciones(
     /** Si hay que ofrecer «Rehacer el Resumen»: un audio se transcribió después de escribirlo. No se rehace solo. */
     fun ofrecerRehacer(id: Long): Flow<Boolean> = procesador.ofrecerRehacer(id)
 
-    /** Pide un Resumen nuevo con las Transcripciones de ahora. */
-    suspend fun rehacerResumen(id: Long) = procesador.rehacerResumen(id)
+    /** Las Estadísticas de una Conversación: su Costo y lo que mandó cada persona. Se actualizan mientras se procesa. */
+    fun estadisticas(id: Long): Flow<EstadisticasDeConversacion> = estadisticasDe(repositorio, id)
+
+    /** Lo que se gastó en todas las Conversaciones juntas, para el total de Ajustes (se suma al de las Reuniones con [mas]). */
+    fun estadisticasGlobales(): Flow<EstadisticasGlobales> = estadisticasGlobalesDe(repositorio)
+
+    /** Qué perdería y cuánto costaría rehacer el Resumen. Vacío si no se puede ahora. */
+    suspend fun avisoDeRehacer(id: Long): AvisoDeRehacer? = rehacer.avisoDeRehacer(id)
+
+    /** Le pide a Claude un Resumen nuevo con lo que ya está escrito. El viejo queda hasta que llegue el nuevo. */
+    suspend fun rehacerResumen(id: Long) = rehacer.rehacerResumen(id)
+
+    /** Qué perdería y cuánto costaría transcribir en la nube los audios que se transcribieron en el teléfono. Vacío si no se puede. */
+    suspend fun avisoDeTranscribirEnLaNube(id: Long): AvisoDeTranscribirEnLaNube? = rehacer.avisoDeTranscribirEnLaNube(id)
+
+    /** Transcribe en la nube los audios guardados (ver [RehacerConversaciones.transcribirEnLaNube]) y rehace el Resumen. Solo lo pide el usuario: la app nunca pasa sola a la nube. */
+    suspend fun transcribirEnLaNube(id: Long) = rehacer.transcribirEnLaNube(id)
 
     /** Al volver de Ajustes: si la Conversación falló por falta de clave y esa clave ya está, vuelve a procesarla. */
     suspend fun reintentarSiFaltabaLaClave(id: Long, configuracion: Configuracion) = procesador.reintentarSiFaltabaLaClave(id, configuracion)

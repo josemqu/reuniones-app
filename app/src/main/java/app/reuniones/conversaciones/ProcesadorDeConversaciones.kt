@@ -1,6 +1,5 @@
 package app.reuniones.conversaciones
 
-import app.reuniones.reuniones.AccionDeError
 import app.reuniones.reuniones.AlmacenDelModelo
 import app.reuniones.reuniones.ColaDeProcesamiento
 import app.reuniones.reuniones.Configuracion
@@ -23,7 +22,6 @@ import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
 import app.reuniones.reuniones.Transcriptor
 import app.reuniones.reuniones.TranscriptorEnElTelefono
-import app.reuniones.reuniones.acciones
 import app.reuniones.reuniones.conMencionesAMensajes
 import app.reuniones.reuniones.decidirTrasFallo
 import app.reuniones.reuniones.fallarSinElModelo
@@ -59,7 +57,7 @@ internal class ProcesadorDeConversaciones(
     private val consultaDeSaldo: ConsultaDeSaldo?,
 ) {
     /** Cuida que leer, cambiar y guardar una Conversación pase sin que otro cambio se meta en el medio. */
-    private val mutex = Mutex()
+    internal val mutex = Mutex()
 
     /** El audio que se está transcribiendo ahora, por Conversación. Vive en memoria: lo demás del avance sale de lo guardado. */
     private val enCurso = MutableStateFlow<Map<Long, AudioEnCurso>>(emptyMap())
@@ -197,14 +195,6 @@ internal class ProcesadorDeConversaciones(
 
     /** Si hay que ofrecer «Rehacer el Resumen» porque un audio se transcribió después de escribirlo. */
     fun ofrecerRehacer(id: Long): Flow<Boolean> = conAudioNuevo.map { id in it }.distinctUntilChanged()
-
-    /** Pide un Resumen nuevo, con las Transcripciones que hay ahora. Es lo que ofrece el aviso de [ofrecerRehacer]. */
-    suspend fun rehacerResumen(id: Long): Unit = mutex.withLock {
-        val conversacion = repositorio.buscar(id) ?: return
-        if (conversacion.estado != EstadoReunion.LISTA) return
-        repositorio.guardar(conversacion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
-        cola.programar(id, deNuevo = true, necesitaInternet = true)
-    }
 
     /** No gasta Saldo ni suma Costo, y nunca prueba con ElevenLabs. */
     private suspend fun transcribirEnElTelefono(id: Long, mensaje: Mensaje) {
@@ -466,22 +456,6 @@ internal class ProcesadorDeConversaciones(
                 conversacion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO && !almacenDelModelo.estaListo()
             if (espera && descarga is EstadoDeLaDescarga.EnCurso) EstadoDelModelo.Descargando(descarga.fraccion, descarga.esperandoWifi) else null
         }.distinctUntilChanged()
-
-    /**
-     * El usuario toca «Transcribir en la nube» en una Conversación que falló en el teléfono (o al bajar el Modelo).
-     * Los audios que fallaron se vuelven a intentar; lo ya transcrito se queda. Solo la pide el usuario: gasta Saldo de ElevenLabs.
-     */
-    suspend fun pasarALaNube(id: Long): Unit = mutex.withLock {
-        val conversacion = repositorio.buscar(id) ?: return
-        if (conversacion.estado != EstadoReunion.CON_ERROR || !conversacion.enElTelefono) return
-        if (conversacion.error?.acciones()?.contains(AccionDeError.TRANSCRIBIR_EN_LA_NUBE) != true) return
-        for (mensaje in repositorio.mensajes(id)) {
-            val audio = mensaje.audio ?: continue
-            if (audio.estado == EstadoDeAudio.FALLO) repositorio.guardarAudio(id, mensaje.numero, audio.copy(estado = EstadoDeAudio.PENDIENTE))
-        }
-        repositorio.guardar(conversacion.copy(forma = FormaDeTranscripcion.EN_LA_NUBE, estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
-        cola.programar(id, deNuevo = true, necesitaInternet = true)
-    }
 
     /** Marca o desmarca una Tarea del Resumen. No hace nada si ya no existe. */
     suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean, esperada: Tarea? = null): Unit = mutex.withLock {

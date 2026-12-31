@@ -46,7 +46,7 @@ import app.reuniones.ui.theme.Pizarra
  * para no tapar el Resumen. Cada servicio es una fila con su uso y sus dólares estimados.
  */
 @Composable
-fun SeccionEstadisticas(estadisticas: Estadisticas) {
+fun SeccionEstadisticas(estadisticas: Estadisticas, extra: @Composable () -> Unit = {}) {
     val colores = Pizarra.colores
     var abierta by rememberSaveable { mutableStateOf(false) }
     val giro by giroDeFlecha(abierta)
@@ -75,6 +75,7 @@ fun SeccionEstadisticas(estadisticas: Estadisticas) {
                 CostosPorServicio(estadisticas.elevenLabs, estadisticas.claude, estadisticas.totalDolares, estadisticas.minutosEnElTelefono)
                 // Una Transcripción en el teléfono no tiene Hablantes: no hay tiempo por Hablante.
                 if (estadisticas.conHablantes) FilaHablantes(estadisticas.hablantes)
+                extra()
                 Spacer(Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.estadisticas_nota, Precios.REVISADOS),

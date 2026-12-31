@@ -238,6 +238,10 @@
     <string name="estadisticas_tokens">%1$s tokens de entrada · %2$s de salida</string>
     <string name="estadisticas_total">Total estimado</string>
     <string name="estadisticas_hablantes">Tiempo hablado por Hablante</string>
+    <string name="estadisticas_autores">Mensajes por Autor</string>
+    <string name="estadisticas_autor_cuenta">%1$s, %2$s</string>
+    <string name="transcribir_audios_en_la_nube_texto">ElevenLabs vuelve a transcribir los audios del chat, uno por uno, sin separar Hablantes. Reemplaza las Transcripciones y el Resumen.</string>
+    <string name="transcribir_lo_que_falta_en_la_nube_texto">ElevenLabs transcribe los audios que faltan, uno por uno, sin separar Hablantes. Lo ya transcrito se queda.</string>
     <string name="estadisticas_porcentaje">%1$s %%</string>
     <string name="estadisticas_sin_datos">Sin datos</string>
     <string name="estadisticas_dolares">≈ %1$s</string>

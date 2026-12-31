@@ -101,6 +101,8 @@ import app.reuniones.ui.ALTO_BORDE_RASGADO
 import app.reuniones.ui.ARRIBA_DE_PAPEL_SUELTO
 import app.reuniones.ui.BordeDelHeader
 import app.reuniones.ui.BorrarConversacionDialog
+import app.reuniones.ui.reunion.Aviso
+import app.reuniones.conversaciones.rehaceElResumen
 import app.reuniones.ui.BotonDeTinta
 import app.reuniones.ui.BotonPlano
 import app.reuniones.ui.ChipEstado
@@ -156,6 +158,8 @@ fun ConversacionScreen(
     onNombrarAutor: (autor: Int, nombre: String, todasSusVoces: Boolean) -> Unit = { _, _, _ -> },
     /** Los nombres ya usados en otras Conversaciones y en Reuniones. */
     nombresParaElegir: List<String> = emptyList(),
+    /** Las Estadísticas y los avisos de rehacer el Resumen y de transcribir en la nube. */
+    complementos: ComplementosDeConversacion = ComplementosDeConversacion(),
     /** El permiso para transcribir los audios que faltan. Vacío (null) si no queda ninguno. */
     permisoDeAudios: PermisoDeTranscribir? = null,
     /** «Transcribir los audios», con la forma que se eligió en la ventana del permiso. */
@@ -165,13 +169,13 @@ fun ConversacionScreen(
     /** Cuánto lleva la descarga del Modelo, si la Conversación la espera. */
     descargaDelModelo: EstadoDelModelo.Descargando? = null,
     /** «Transcribir en la nube» en el error de un fallo en el teléfono. */
-    onPasarALaNube: () -> Unit = {},
 ) {
     val colores = Pizarra.colores
     var pidiendoPermisoDeAudios by rememberSaveable { mutableStateOf(false) }
     var menuAbierto by remember { mutableStateOf(false) }
     var borrando by remember { mutableStateOf(false) }
     var editandoTitulo by remember { mutableStateOf(false) }
+    var pidiendo by remember { mutableStateOf<PedidoDeAviso?>(null) }
     // Con el Resumen en camino o listo, lo primero es el Resumen. Sin transcribir, lo que hay para leer son los mensajes.
     val paginas = rememberPagerState(
         initialPage = if (conversacion.estado == EstadoReunion.SIN_TRANSCRIBIR && resumen == null) PESTANA_MENSAJES else PESTANA_RESUMEN,
@@ -275,6 +279,10 @@ fun ConversacionScreen(
                                     editandoTitulo = true
                                 },
                             )
+                            OpcionesDeRehacer(complementos) {
+                                menuAbierto = false
+                                pidiendo = it
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.borrar_conversacion)) },
                                 onClick = {
@@ -301,11 +309,12 @@ fun ConversacionScreen(
                     if (pagina == PESTANA_RESUMEN) {
                         PaginaResumen(
                             listaResumen, conversacion, avance, resumen, escucha, onAjustes, onReintentar, onMarcarTarea,
+                            complementos = complementos,
+                            onPedir = { pidiendo = it },
                             hayTextos = mensajes.tienenTexto(),
                             onTranscribirAudios = { pidiendoPermisoDeAudios = true },
                             onResumirSoloLosTextos = onResumirSoloLosTextos,
                             descargaDelModelo = descargaDelModelo,
-                            onPasarALaNube = onPasarALaNube,
                         )
                     } else {
                         PaginaMensajes(
@@ -382,6 +391,7 @@ fun ConversacionScreen(
             )
         }
     }
+    AvisosDeRehacer(complementos, pidiendo) { pidiendo = null }
     if (borrando) BorrarConversacionDialog(
         onBorrar = {
             borrando = false
@@ -402,11 +412,12 @@ private fun PaginaResumen(
     onAjustes: () -> Unit,
     onReintentar: () -> Unit,
     onMarcarTarea: (Int, Boolean) -> Unit,
+    complementos: ComplementosDeConversacion,
+    onPedir: (PedidoDeAviso) -> Unit,
     hayTextos: Boolean,
     onTranscribirAudios: () -> Unit,
     onResumirSoloLosTextos: () -> Unit,
     descargaDelModelo: EstadoDelModelo.Descargando?,
-    onPasarALaNube: () -> Unit,
 ) {
     val vista = remember { VistaDeLaLista() }
     val nombres = remember(conversacion.autores) { conversacion.autores.associate { it.numero to it.nombre } }
@@ -426,7 +437,12 @@ private fun PaginaResumen(
     ) {
         when {
             estado == EstadoReunion.CON_ERROR && error != null -> {
-                item { ConError(error, onAjustes, onReintentar, onPasarALaNube) }
+                item {
+                    ConError(
+                        error, onAjustes, onReintentar,
+                        onTranscribirEnLaNube = { onPedir(PedidoDeAviso.TRANSCRIBIR_EN_LA_NUBE) }.takeIf { complementos.avisoDeTranscribirEnLaNube != null },
+                    )
+                }
                 // Si falló un Resumen nuevo, el viejo sigue ahí.
                 if (resumen != null) item {
                     Spacer(Modifier.height(20.dp))
@@ -444,6 +460,14 @@ private fun PaginaResumen(
                     Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = true)
                 }
             }
+            // Un Resumen nuevo en camino: el viejo se queda hasta que llega.
+            conversacion.rehaceElResumen(resumen) && descargaDelModelo == null -> {
+                item {
+                    Aviso(R.drawable.ic_info, stringResource(R.string.rehaciendo_resumen), brillo = true)
+                    Spacer(Modifier.height(8.dp))
+                }
+                item { Partes(vista, checkNotNull(resumen), nombres, escucha, onMarcarTarea, primeroRasgado = true) }
+            }
             estado.procesando() -> item { Procesando(conversacion, avance, descargaDelModelo) }
             resumen == null -> item {
                 PapelDeEstado(bajoElHeader = true) {
@@ -451,10 +475,11 @@ private fun PaginaResumen(
                 }
             }
             else -> {
-                item { AvisoDeRehacerResumen() }
+                item { AvisoDeRehacerResumen({ onPedir(PedidoDeAviso.REHACER) }.takeIf { complementos.avisoDeRehacer != null }) }
                 item { Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = false) }
             }
         }
+        item { SeccionEstadisticasDeConversacion(complementos.estadisticas) }
     }
 }
 
@@ -519,7 +544,7 @@ private fun Procesando(conversacion: Conversacion, avance: AvanceDeAudios?, desc
 /** La caja de error con la acción útil: Ir a Ajustes y/o Reintentar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReintentar: () -> Unit, onPasarALaNube: () -> Unit) {
+private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReintentar: () -> Unit, onTranscribirEnLaNube: (() -> Unit)? = null) {
     val colores = Pizarra.colores
     val deClave = error.esDeClave()
     val acciones = error.acciones()
@@ -545,8 +570,7 @@ private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReinten
                         TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto_conversacion
                         TipoFallo.SIN_CREDITOS, TipoFallo.SIN_PERMISO -> R.string.error_arreglado_texto
                         TipoFallo.CLAVE_INVALIDA -> R.string.error_revisar_clave_texto
-                        TipoFallo.FALLO_EN_EL_TELEFONO, TipoFallo.FALLO_LA_DESCARGA -> R.string.error_en_el_telefono_texto
-                        else -> R.string.error_reintentar_texto
+                        else -> if (AccionDeError.TRANSCRIBIR_EN_LA_NUBE in acciones && onTranscribirEnLaNube != null) R.string.error_en_el_telefono_texto else R.string.error_reintentar_texto
                     },
                 ),
                 style = MaterialTheme.typography.bodyMedium,
@@ -556,10 +580,10 @@ private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReinten
                 Spacer(Modifier.height(12.dp))
                 // Con letra grande, el segundo botón pasa abajo.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    acciones.forEachIndexed { indice, accion ->
+                    acciones.filter { it != AccionDeError.TRANSCRIBIR_EN_LA_NUBE || onTranscribirEnLaNube != null }.forEachIndexed { indice, accion ->
                         val (texto, alTocar) = when (accion) {
                             AccionDeError.IR_A_AJUSTES -> stringResource(R.string.ir_a_ajustes) to onAjustes
-                            AccionDeError.TRANSCRIBIR_EN_LA_NUBE -> stringResource(R.string.transcribir_en_la_nube) to onPasarALaNube
+                            AccionDeError.TRANSCRIBIR_EN_LA_NUBE -> stringResource(R.string.transcribir_en_la_nube) to checkNotNull(onTranscribirEnLaNube)
                             else -> stringResource(R.string.reintentar) to onReintentar
                         }
                         if (indice == 0) BotonDeTinta(texto, alTocar) else BotonPlano(texto, alTocar)

@@ -26,7 +26,6 @@ class ReintentoDeAudios(
     val puedeReintentar: Boolean,
     val onReintentar: (numeroDeMensaje: Int) -> Unit,
     val ofrecerRehacer: Boolean,
-    val onRehacer: () -> Unit,
 )
 
 val LocalReintentoDeAudios = staticCompositionLocalOf<ReintentoDeAudios?> { null }
@@ -41,12 +40,15 @@ fun ReintentarAudio(numero: Int, autor: String) {
     }
 }
 
-/** Un audio se transcribió después del Resumen: se ofrece rehacerlo, nunca se rehace solo. */
+/**
+ * Un audio se transcribió después del Resumen: se ofrece rehacerlo, nunca se rehace solo.
+ * [onRehacer] abre la ventana con el precio y las Tareas que se pierden; vacío (null) si ahora no se puede.
+ */
 @Composable
-fun AvisoDeRehacerResumen() {
-    val reintento = LocalReintentoDeAudios.current?.takeIf { it.ofrecerRehacer } ?: return
+fun AvisoDeRehacerResumen(onRehacer: (() -> Unit)?) {
+    if (LocalReintentoDeAudios.current?.ofrecerRehacer != true || onRehacer == null) return
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)) {
         Text(stringResource(R.string.resumen_sin_el_audio), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
-        BotonDeTexto(stringResource(R.string.resumen_rehacer), onClick = reintento.onRehacer)
+        BotonDeTexto(stringResource(R.string.resumen_rehacer), onClick = onRehacer)
     }
 }

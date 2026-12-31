@@ -68,6 +68,10 @@ import app.reuniones.ui.conversacion.PasosDeWhatsAppHoja
 import app.reuniones.conversaciones.appDeWhatsAppInstalada
 import app.reuniones.ui.conversacion.ConversacionScreen
 import app.reuniones.ui.conversacion.LocalReintentoDeAudios
+import app.reuniones.ui.conversacion.ComplementosDeConversacion
+import app.reuniones.conversaciones.EstadisticasDeConversacion
+import app.reuniones.conversaciones.mas
+import kotlinx.coroutines.flow.combine
 import app.reuniones.ui.conversacion.LocalReproduccionDeAudios
 import app.reuniones.ui.conversacion.ReintentoDeAudios
 import app.reuniones.ui.conversacion.ReproduccionDeAudios
@@ -415,7 +419,8 @@ private fun AppReuniones(
     ) { actual ->
         when (actual) {
             Pantalla.Ajustes -> {
-                val estadisticasGlobales by remember { reuniones.estadisticasGlobales() }.collectAsState(initial = EstadisticasGlobales())
+                val estadisticasGlobales by remember { combine(reuniones.estadisticasGlobales(), conversaciones.estadisticasGlobales()) { de, conversadas -> de.mas(conversadas) } }
+                    .collectAsState(initial = EstadisticasGlobales())
                 AjustesScreen(
                     ajustes = ajustes,
                     configuracion = configuracion,
@@ -530,6 +535,14 @@ private fun AppReuniones(
                 val nombresDeAutores by remember(id) { conversaciones.nombresParaElegir(id) }.collectAsState(initial = emptyList())
                 val avanceDeAudios by remember(id) { conversaciones.avance(id) }.collectAsState(initial = null)
                 val ofrecerRehacer by remember(id) { conversaciones.ofrecerRehacer(id) }.collectAsState(initial = false)
+                val estadisticasDeConversacion by remember(id) { conversaciones.estadisticas(id) }.collectAsState(initial = EstadisticasDeConversacion())
+                // Se vuelven a calcular cuando cambia lo que decide si se puede, o qué se pierde.
+                val avisoDeRehacerConversacion by produceState<AvisoDeRehacer?>(null, id, conversacion?.estado, resumenDeConversacion, mensajes) {
+                    value = conversaciones.avisoDeRehacer(id)
+                }
+                val avisoDeLaNubeConversacion by produceState<AvisoDeTranscribirEnLaNube?>(null, id, conversacion?.estado, conversacion?.forma, resumenDeConversacion, mensajes) {
+                    value = conversaciones.avisoDeTranscribirEnLaNube(id)
+                }
                 val permisoDeAudios by remember(id) { conversaciones.permisoDeAudios(id) }.collectAsState(initial = null)
                 val descargaDeConversacion by remember(id) { conversaciones.descargaQueEspera(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
@@ -540,7 +553,6 @@ private fun AppReuniones(
                           puedeReintentar = it.estado == EstadoReunion.LISTA && it.forma != null,
                           onReintentar = { numero -> conLasConversaciones { reintentarAudio(id, numero) } },
                           ofrecerRehacer = ofrecerRehacer && it.estado == EstadoReunion.LISTA,
-                          onRehacer = { conLasConversaciones { rehacerResumen(id) } },
                       ),
                   ) {
                     ConversacionScreen(
@@ -549,7 +561,6 @@ private fun AppReuniones(
                         resumen = resumenDeConversacion,
                         avance = avanceDeAudios,
                         descargaDelModelo = descargaDeConversacion,
-                        onPasarALaNube = { conLasConversaciones { pasarALaNube(id) } },
                         onVolver = { conversacionAbierta = NINGUNA },
                         onAjustes = { enAjustes = true },
                         onReintentar = { conLasConversaciones { reintentar(id) } },
@@ -557,6 +568,13 @@ private fun AppReuniones(
                         onCambiarTitulo = { titulo -> conLasConversaciones { cambiarTitulo(id, titulo) } },
                         onNombrarAutor = { autor, nombre, todas -> conLasConversaciones { nombrarAutor(id, autor, nombre, todas) } },
                         nombresParaElegir = nombresDeAutores,
+                        complementos = ComplementosDeConversacion(
+                            estadisticas = estadisticasDeConversacion,
+                            avisoDeRehacer = avisoDeRehacerConversacion,
+                            onRehacerResumen = { conLasConversaciones { rehacerResumen(id) } },
+                            avisoDeTranscribirEnLaNube = avisoDeLaNubeConversacion,
+                            onTranscribirEnLaNube = { conLasConversaciones { transcribirEnLaNube(id) } },
+                        ),
                         permisoDeAudios = permisoDeAudios,
                         onTranscribirAudios = { forma -> conLasConversaciones { transcribirLosAudios(id, forma) } },
                         onResumirSoloLosTextos = { conLasConversaciones { resumirSoloLosTextos(id) } },

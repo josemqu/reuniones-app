@@ -12,6 +12,7 @@ import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FormaDeTranscripcion.EN_EL_TELEFONO
 import app.reuniones.reuniones.FormaDeTranscripcion.EN_LA_NUBE
 import app.reuniones.reuniones.PasoProcesamiento
+import app.reuniones.reuniones.Precios
 import app.reuniones.reuniones.RelojFalso
 import app.reuniones.reuniones.ResultadoProcesamiento
 import app.reuniones.reuniones.TipoFallo
@@ -126,7 +127,7 @@ class ModeloEnConversacionesTest {
         assertEquals("sin espacio", error.detalle)
         assertEquals(listOf(id), cola.canceladas)
 
-        conversaciones.pasarALaNube(id)
+        conversaciones.transcribirEnLaNube(id)
 
         assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, conversacion(id).estado)
         assertEquals(EN_LA_NUBE, conversacion(id).forma)
@@ -140,15 +141,41 @@ class ModeloEnConversacionesTest {
     }
 
     @Test
+    fun `pasar a la nube una que no termino de transcribir conserva lo hecho y avisa el Costo de lo que falta`() = runTest {
+        modelo.listo = true
+        // El Modelo se va después del primer audio y la descarga falla: el segundo queda sin hacer.
+        telefono.durante = { modelo.listo = false }
+        val id = conversaciones.crearDe(chat, EN_EL_TELEFONO)
+        conversaciones.procesar(id, exigiaInternet = false)
+        val falla = EstadoDeLaDescarga.Fallida("sin espacio")
+        descargador.estado.value = falla
+        conversaciones.alCambiarLaDescarga(falla)
+        val primero = conversaciones.mensajes(id).first().firstNotNullOf { it.audio?.transcripcion }
+
+        val aviso = conversaciones.avisoDeTranscribirEnLaNube(id)!!
+        assertTrue(aviso.conservaLoTranscrito)
+        val falta = conversaciones.mensajes(id).first().mapNotNull { it.audio }.filter { it.transcripcion == null }
+        assertEquals(1, falta.size)
+        assertEquals(Precios.dolaresDeTranscribir(falta.single().duracion!!), aviso.dolares, 1e-9)
+
+        conversaciones.transcribirEnLaNube(id)
+        conversaciones.procesar(id)
+
+        assertEquals(1, nube.transcritas.size)
+        assertEquals(primero, conversaciones.mensajes(id).first().firstNotNullOf { it.audio?.transcripcion })
+        assertEquals(EstadoReunion.LISTA, conversacion(id).estado)
+    }
+
+    @Test
     fun `pasar a la nube solo vale tras un fallo del telefono`() = runTest {
         val enNube = conversaciones.crearDe(chat, EN_LA_NUBE)
-        conversaciones.pasarALaNube(enNube)
+        conversaciones.transcribirEnLaNube(enNube)
         assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, conversacion(enNube).estado)
         assertTrue(cola.reprogramadas.isEmpty())
 
         nube.falla = TipoFallo.FALTA_CLAVE
         conversaciones.procesar(enNube)
-        conversaciones.pasarALaNube(enNube)
+        conversaciones.transcribirEnLaNube(enNube)
         assertEquals(TipoFallo.FALTA_CLAVE, conversacion(enNube).error!!.tipo)
     }
 

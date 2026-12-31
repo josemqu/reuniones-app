@@ -879,7 +879,7 @@ private fun FilaTarea(orden: Int, original: Tarea, tarea: Tarea, nombres: Map<In
 
 /** Un aviso con ícono, en el lugar del contenido que falta. */
 @Composable
-private fun Aviso(icono: Int, texto: String, brillo: Boolean = false) {
+internal fun Aviso(icono: Int, texto: String, brillo: Boolean = false) {
     val colores = Pizarra.colores
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2)

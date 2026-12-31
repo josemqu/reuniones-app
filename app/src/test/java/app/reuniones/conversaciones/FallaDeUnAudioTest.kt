@@ -212,6 +212,41 @@ class FallaDeUnAudioTest {
     }
 
     @Test
+    fun `mientras se reintenta un audio no se puede rehacer ni pasar a la nube, y el audio no se pierde`() = runTest {
+        telefono.durante = { telefono.falla = TipoFallo.FALLO_EN_EL_TELEFONO.takeIf { archivosDe(telefono.transcritas).last() == "PTT-2.opus" } }
+        val id = conversaciones.crearDe(chat, EN_EL_TELEFONO)
+        conversaciones.procesar(id)
+        conversaciones.procesar(id)
+        telefono.durante = {}
+        telefono.falla = null
+        conversaciones.reintentarAudio(id, numero = 3)
+
+        assertNull(conversaciones.avisoDeRehacer(id))
+        assertNull(conversaciones.avisoDeTranscribirEnLaNube(id))
+        conversaciones.rehacerResumen(id)
+        conversaciones.transcribirEnLaNube(id)
+        assertEquals(EstadoReunion.LISTA, conversacion(id).estado)
+        assertEquals(EN_EL_TELEFONO, conversacion(id).forma)
+
+        conversaciones.procesar(id)
+        assertEquals(listOf(EstadoDeAudio.TRANSCRITO, EstadoDeAudio.TRANSCRITO, EstadoDeAudio.TRANSCRITO, EstadoDeAudio.NO_LLEGO), estados(id))
+        assertNotNull(conversaciones.avisoDeRehacer(id))
+    }
+
+    @Test
+    fun `mientras se rehace el Resumen no se reintenta un audio`() = runTest {
+        seRompeElSegundo()
+        val id = conversaciones.crearDe(chat, EN_LA_NUBE)
+        conversaciones.procesar(id)
+        conversaciones.rehacerResumen(id)
+
+        conversaciones.reintentarAudio(id, numero = 3)
+
+        assertEquals(sinFalla, estados(id))
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, conversacion(id).estado)
+    }
+
+    @Test
     fun `Reintentar un audio usa la forma de la Conversacion`() = runTest {
         telefono.durante = { telefono.falla = TipoFallo.FALLO_EN_EL_TELEFONO.takeIf { archivosDe(telefono.transcritas).last() == "PTT-2.opus" } }
         val id = conversaciones.crearDe(chat, EN_EL_TELEFONO)
