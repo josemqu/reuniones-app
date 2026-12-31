@@ -33,7 +33,7 @@ class Reuniones(
     private val transcriptor: Transcriptor,
     private val resumidor: Resumidor,
     private val cola: ColaDeProcesamiento,
-    private val sinSaldo: AlmacenDeSinSaldo = AlmacenDeSinSaldoEnMemoria(),
+    sinSaldo: AlmacenDeSinSaldo = AlmacenDeSinSaldoEnMemoria(),
     private val consultaDeSaldo: ConsultaDeSaldo? = null,
     private val esperaAntesDeLeerElSaldo: Duration = ESPERA_ANTES_DE_LEER_EL_SALDO,
     /** Transcribe Reuniones pedidas «En el teléfono». Sin modelo, la app usa uno que dice que falta. */
@@ -44,6 +44,8 @@ class Reuniones(
     private val almacenDeForma: AlmacenDeFormaDeTranscripcion = AlmacenDeFormaEnMemoria(),
     /** Baja el modelo de [almacenDelModelo] cuando falta. */
     private val descargador: DescargadorDelModelo = SinDescargador,
+    /** La marca «Sin Saldo» de Anthropic. Se comparte con las Conversaciones; si no se pasa, usa [sinSaldo]. */
+    private val marcaDeAnthropic: SinSaldoDeAnthropic = SinSaldoDeAnthropic(sinSaldo),
 ) {
 
     /**
@@ -54,7 +56,7 @@ class Reuniones(
         consultaDeSaldo?.lectura?.map { lectura -> lectura?.saldo?.takeIf { it.esBajo } } ?: flowOf(null)
 
     /** Si Anthropic rechazó el último Resumen por falta de crédito. Se borra cuando un Resumen sale bien. */
-    private val anthropicMarcado = MutableStateFlow(sinSaldo.leer())
+    private val anthropicMarcado: StateFlow<Boolean> get() = marcaDeAnthropic.marcada
 
     fun anthropicSinSaldo(): Boolean = anthropicMarcado.value
 
@@ -73,11 +75,7 @@ class Reuniones(
         )
     }
 
-    private fun marcarAnthropic(marcada: Boolean) {
-        if (anthropicMarcado.value == marcada) return
-        sinSaldo.guardar(marcada)
-        anthropicMarcado.value = marcada
-    }
+    private fun marcarAnthropic(marcada: Boolean) = marcaDeAnthropic.marcar(marcada)
 
     /** Las Reuniones, de la más nueva a la más vieja. */
     fun lista(): Flow<List<Reunion>> =
@@ -618,12 +616,10 @@ class Reuniones(
     ): ResultadoProcesamiento {
         var resultado = ResultadoProcesamiento.TERMINADO
         actualizar(id) {
-            val espera = tipo == TipoFallo.SIN_CONEXION || tipo == TipoFallo.FALTA_EL_MODELO
-            val fallos = if (espera) fallosSeguidos else fallosSeguidos + 1
-            val limite = if (tipo == TipoFallo.FALLO_EN_EL_TELEFONO) INTENTOS_EN_EL_TELEFONO else INTENTOS_AUTOMATICOS
-            if (tipo.reintentable && fallos < limite) {
+            val decision = decidirTrasFallo(tipo, fallosSeguidos)
+            if (decision.reintentar) {
                 resultado = ResultadoProcesamiento.REINTENTAR_MAS_TARDE
-                copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, fallosSeguidos = fallos)
+                copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, fallosSeguidos = decision.fallosSeguidos)
             } else {
                 copy(estado = EstadoReunion.CON_ERROR, error = ErrorProcesamiento(paso, tipo, detalle), fallosSeguidos = 0)
             }
