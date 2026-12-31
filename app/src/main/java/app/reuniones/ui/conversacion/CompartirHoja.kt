@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.conversaciones.ChatEnLaHoja
+import app.reuniones.conversaciones.pasosSinClave
+import app.reuniones.reuniones.Configuracion
 import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.ui.BotonDeTinta
 import app.reuniones.ui.BotonPlano
@@ -58,6 +60,8 @@ fun CompartirHoja(
     onUsarLosDiasQueEntran: () -> Unit = {},
     onVerLosPasos: () -> Unit = {},
     onElegirForma: (FormaDeTranscripcion?) -> Unit,
+    /** Lo que hay configurado, para avisar qué clave falta. Sin ella, no avisa. */
+    configuracion: Configuracion? = null,
 ) {
     HojaRasgada(onCerrar = onCancelar) { bajarY ->
         when (chat) {
@@ -113,6 +117,10 @@ fun CompartirHoja(
                     Spacer(Modifier.height(20.dp))
                     PermisoDeAudios(permiso, onElegir = onElegirForma)
                 }
+                // Sin una clave se puede crear igual: la Conversación espera y sigue sola cuando la clave está.
+                if (configuracion != null && chat.entra && chat.cuenta.mensajes > 0) {
+                    AvisoDeClavesDeLaHoja(pasosSinClave(configuracion, permiso?.forma))
+                }
                 // Sin audios que transcribir, el Resumen es lo único que se cobra; con ellos, se cobra aparte.
                 Texto(stringResource(if (permiso == null) R.string.chat_resumen_claude else R.string.chat_resumen_claude_con_audios))
                 if (chat.sinAudios) {
@@ -129,7 +137,11 @@ fun CompartirHoja(
                 }
                 Botones {
                     BotonPlano(stringResource(R.string.cancelar), { bajarY(onCancelar) })
-                    if (!chat.creando && chat.cuenta.mensajes > 0) BotonDeTinta(stringResource(R.string.chat_crear), onCrear, activo = chat.entra)
+                    // Con el teléfono y sin el Modelo, crear también lo baja.
+                    val bajaElModelo = permiso != null && permiso.forma == FormaDeTranscripcion.EN_EL_TELEFONO && !permiso.modeloListo
+                    if (!chat.creando && chat.cuenta.mensajes > 0) {
+                        BotonDeTinta(stringResource(if (bajaElModelo) R.string.chat_descargar_y_crear else R.string.chat_crear), onCrear, activo = chat.entra)
+                    }
                 }
             }
             is ChatEnLaHoja.NoSePudo -> {

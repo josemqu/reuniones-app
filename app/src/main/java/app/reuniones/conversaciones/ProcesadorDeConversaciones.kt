@@ -1,5 +1,6 @@
 package app.reuniones.conversaciones
 
+import app.reuniones.reuniones.AccionDeError
 import app.reuniones.reuniones.AlmacenDelModelo
 import app.reuniones.reuniones.ColaDeProcesamiento
 import app.reuniones.reuniones.Configuracion
@@ -8,8 +9,10 @@ import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.DescargadorDelModelo
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoDeLaDescarga
+import app.reuniones.reuniones.EstadoDelModelo
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FalloDeServicio
+import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.Reloj
 import app.reuniones.reuniones.ResultadoProcesamiento
@@ -20,6 +23,7 @@ import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
 import app.reuniones.reuniones.Transcriptor
 import app.reuniones.reuniones.TranscriptorEnElTelefono
+import app.reuniones.reuniones.acciones
 import app.reuniones.reuniones.conMencionesAMensajes
 import app.reuniones.reuniones.decidirTrasFallo
 import app.reuniones.reuniones.fallarSinElModelo
@@ -31,6 +35,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -292,6 +297,76 @@ internal class ProcesadorDeConversaciones(
     suspend fun reintentarSiFaltabaLaClave(id: Long, configuracion: Configuracion) {
         val error = repositorio.buscar(id)?.error ?: return
         if (error.tipo == TipoFallo.FALTA_CLAVE && configuracion.hayClavePara(error.paso)) reintentar(id)
+    }
+
+    /** Las Conversaciones que necesitan el Modelo: en el teléfono, esperándolo o transcribiéndose, con audios que todavía faltan. */
+    suspend fun queUsanElModelo(): List<Conversacion> = mutex.withLock { pendientesDelModelo() }
+
+    private suspend fun pendientesDelModelo(): List<Conversacion> = repositorio.observarTodas().first().filter {
+        it.enElTelefono &&
+            (it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO || it.estado == EstadoReunion.TRANSCRIBIENDO) &&
+            repositorio.mensajes(it.id).audiosPendientes().isNotEmpty()
+    }
+
+    /**
+     * El usuario borra el Modelo: las Conversaciones que lo esperaban o lo usaban vuelven a Sin transcribir, sin forma elegida.
+     * Lo ya transcrito se queda. Ajustes avisa antes con [queUsanElModelo]. Devuelve cuántas volvieron.
+     */
+    suspend fun devolverLasDelModelo(): Int = mutex.withLock {
+        val devueltas = pendientesDelModelo()
+        devueltas.forEach {
+            cola.cancelar(it.id)
+            repositorio.guardar(it.copy(estado = EstadoReunion.SIN_TRANSCRIBIR, forma = null, error = null, fallosSeguidos = 0))
+        }
+        devueltas.size
+    }
+
+    /**
+     * La descarga del Modelo cambió. Al terminar, las Conversaciones que lo esperaban vuelven a la cola ya, sin esperar el
+     * reintento con demora. Si falló, todas muestran el error con su causa. La descarga fallida se queda como está.
+     */
+    suspend fun alCambiarLaDescarga(estado: EstadoDeLaDescarga) {
+        if (estado is EstadoDeLaDescarga.EnCurso) return
+        mutex.withLock {
+            for (conversacion in pendientesDelModelo().filter { it.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO }) {
+                if (estado is EstadoDeLaDescarga.Fallida) {
+                    cola.cancelar(conversacion.id)
+                    repositorio.guardar(
+                        conversacion.copy(
+                            estado = EstadoReunion.CON_ERROR,
+                            error = ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, TipoFallo.FALLO_LA_DESCARGA, estado.mensaje),
+                            fallosSeguidos = 0,
+                        ),
+                    )
+                } else if (almacenDelModelo.estaListo()) {
+                    cola.programar(conversacion.id, deNuevo = true, necesitaInternet = necesitaInternet(conversacion.id))
+                }
+            }
+        }
+    }
+
+    /** Si la Conversación espera que se baje el Modelo, cuánto lleva la descarga. Vacío (null) si no la espera. */
+    fun descargaQueEspera(id: Long): Flow<EstadoDelModelo.Descargando?> =
+        combine(repositorio.observarTodas().map { todas -> todas.firstOrNull { it.id == id } }, descargador.estado) { conversacion, descarga ->
+            val espera = conversacion != null && conversacion.enElTelefono &&
+                conversacion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO && !almacenDelModelo.estaListo()
+            if (espera && descarga is EstadoDeLaDescarga.EnCurso) EstadoDelModelo.Descargando(descarga.fraccion, descarga.esperandoWifi) else null
+        }.distinctUntilChanged()
+
+    /**
+     * El usuario toca «Transcribir en la nube» en una Conversación que falló en el teléfono (o al bajar el Modelo).
+     * Los audios que fallaron se vuelven a intentar; lo ya transcrito se queda. Solo la pide el usuario: gasta Saldo de ElevenLabs.
+     */
+    suspend fun pasarALaNube(id: Long): Unit = mutex.withLock {
+        val conversacion = repositorio.buscar(id) ?: return
+        if (conversacion.estado != EstadoReunion.CON_ERROR || !conversacion.enElTelefono) return
+        if (conversacion.error?.acciones()?.contains(AccionDeError.TRANSCRIBIR_EN_LA_NUBE) != true) return
+        for (mensaje in repositorio.mensajes(id)) {
+            val audio = mensaje.audio ?: continue
+            if (audio.estado == EstadoDeAudio.FALLO) repositorio.guardarAudio(id, mensaje.numero, audio.copy(estado = EstadoDeAudio.PENDIENTE))
+        }
+        repositorio.guardar(conversacion.copy(forma = FormaDeTranscripcion.EN_LA_NUBE, estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
+        cola.programar(id, deNuevo = true, necesitaInternet = true)
     }
 
     /** Marca o desmarca una Tarea del Resumen. No hace nada si ya no existe. */

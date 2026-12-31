@@ -53,7 +53,10 @@ class ReunionesApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        alcance.launch { prepararBase() }
+        alcance.launch {
+            // Al terminar o fallar la descarga del Modelo, las Conversaciones que lo esperaban siguen solas o muestran el error.
+            if (prepararBase()) conversaciones.vigilarLaDescarga()
+        }
     }
 
     /** Espera a que la base esté abierta y actualizada. Da false si no se pudo: entonces [reuniones] no se puede usar. */

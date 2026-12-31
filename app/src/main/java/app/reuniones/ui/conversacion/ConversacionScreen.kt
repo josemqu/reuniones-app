@@ -58,7 +58,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,6 +84,7 @@ import app.reuniones.conversaciones.porDia
 import app.reuniones.conversaciones.textoVisible
 import app.reuniones.reuniones.AccionDeError
 import app.reuniones.reuniones.ErrorProcesamiento
+import app.reuniones.reuniones.EstadoDelModelo
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Tarea
@@ -148,6 +151,10 @@ fun ConversacionScreen(
     onNombrarAutor: (autor: Int, nombre: String, todasSusVoces: Boolean) -> Unit = { _, _, _ -> },
     /** Los nombres ya usados en otras Conversaciones y en Reuniones. */
     nombresParaElegir: List<String> = emptyList(),
+    /** Cuánto lleva la descarga del Modelo, si la Conversación la espera. */
+    descargaDelModelo: EstadoDelModelo.Descargando? = null,
+    /** «Transcribir en la nube» en el error de un fallo en el teléfono. */
+    onPasarALaNube: () -> Unit = {},
 ) {
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
@@ -280,7 +287,7 @@ fun ConversacionScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 HorizontalPager(paginas, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top, key = { it }) { pagina ->
                     if (pagina == PESTANA_RESUMEN) {
-                        PaginaResumen(listaResumen, conversacion, avance, resumen, escucha, onAjustes, onReintentar, onMarcarTarea)
+                        PaginaResumen(listaResumen, conversacion, avance, resumen, escucha, onAjustes, onReintentar, onMarcarTarea, descargaDelModelo, onPasarALaNube)
                     } else {
                         PaginaMensajes(
                             elementos, conversacion.autores, personas.takeIf { conChips }, filtro, marcado, listaMensajes,
@@ -364,6 +371,8 @@ private fun PaginaResumen(
     onAjustes: () -> Unit,
     onReintentar: () -> Unit,
     onMarcarTarea: (Int, Boolean) -> Unit,
+    descargaDelModelo: EstadoDelModelo.Descargando?,
+    onPasarALaNube: () -> Unit,
 ) {
     val vista = remember { VistaDeLaLista() }
     val nombres = remember(conversacion.autores) { conversacion.autores.associate { it.numero to it.nombre } }
@@ -383,7 +392,7 @@ private fun PaginaResumen(
     ) {
         when {
             estado == EstadoReunion.CON_ERROR && error != null -> {
-                item { ConError(error, onAjustes, onReintentar) }
+                item { ConError(error, onAjustes, onReintentar, onPasarALaNube) }
                 // Si falló un Resumen nuevo, el viejo sigue ahí.
                 if (resumen != null) item {
                     Spacer(Modifier.height(20.dp))
@@ -395,7 +404,7 @@ private fun PaginaResumen(
                     Text(stringResource(R.string.conversacion_sin_resumen), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
                 }
             }
-            estado.procesando() -> item { Procesando(conversacion, avance) }
+            estado.procesando() -> item { Procesando(conversacion, avance, descargaDelModelo) }
             resumen == null -> item {
                 PapelDeEstado(bajoElHeader = true) {
                     Text(stringResource(R.string.conversacion_sin_texto), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
@@ -425,7 +434,7 @@ private fun Partes(
 
 /** «Preparando tu Resumen»: el estado de la Conversación, una sola barra y que se puede cerrar la app. */
 @Composable
-private fun Procesando(conversacion: Conversacion, avance: AvanceDeAudios?) {
+private fun Procesando(conversacion: Conversacion, avance: AvanceDeAudios?, descargaDelModelo: EstadoDelModelo.Descargando?) {
     val colores = Pizarra.colores
     PapelDeEstado(bajoElHeader = true) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -439,8 +448,23 @@ private fun Procesando(conversacion: Conversacion, avance: AvanceDeAudios?) {
         }
         Spacer(Modifier.height(16.dp))
         ChipEstado(conversacion.estado, detalle = avance?.let { textoDeAvance(it) })
+        // Esperando que se baje el Modelo: dice cuánto lleva, y la Transcripción empieza sola al terminar.
+        if (descargaDelModelo != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.paso_descargando_modelo) + " · " + stringResource(R.string.modelo_avance, (descargaDelModelo.fraccion * 100).toInt()),
+                style = MaterialTheme.typography.titleMedium,
+                color = colores.tinta,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Text(
+                stringResource(if (descargaDelModelo.esperandoWifi) R.string.paso_descargando_modelo_wifi else R.string.paso_descargando_modelo_texto),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colores.tinta2,
+            )
+        }
         Spacer(Modifier.height(12.dp))
-        Avance(quieto = conversacion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO, Modifier.fillMaxWidth(), avance?.fraccion)
+        Avance(quieto = conversacion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO, Modifier.fillMaxWidth(), avance?.fraccion ?: descargaDelModelo?.fraccion)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
@@ -452,7 +476,7 @@ private fun Procesando(conversacion: Conversacion, avance: AvanceDeAudios?) {
 /** La caja de error con la acción útil: Ir a Ajustes y/o Reintentar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReintentar: () -> Unit) {
+private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReintentar: () -> Unit, onPasarALaNube: () -> Unit) {
     val colores = Pizarra.colores
     val deClave = error.esDeClave()
     val acciones = error.acciones()
@@ -478,6 +502,7 @@ private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReinten
                         TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto_conversacion
                         TipoFallo.SIN_CREDITOS, TipoFallo.SIN_PERMISO -> R.string.error_arreglado_texto
                         TipoFallo.CLAVE_INVALIDA -> R.string.error_revisar_clave_texto
+                        TipoFallo.FALLO_EN_EL_TELEFONO, TipoFallo.FALLO_LA_DESCARGA -> R.string.error_en_el_telefono_texto
                         else -> R.string.error_reintentar_texto
                     },
                 ),
@@ -488,9 +513,10 @@ private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReinten
                 Spacer(Modifier.height(12.dp))
                 // Con letra grande, el segundo botón pasa abajo.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    acciones.filter { it != AccionDeError.TRANSCRIBIR_EN_LA_NUBE }.forEachIndexed { indice, accion ->
+                    acciones.forEachIndexed { indice, accion ->
                         val (texto, alTocar) = when (accion) {
                             AccionDeError.IR_A_AJUSTES -> stringResource(R.string.ir_a_ajustes) to onAjustes
+                            AccionDeError.TRANSCRIBIR_EN_LA_NUBE -> stringResource(R.string.transcribir_en_la_nube) to onPasarALaNube
                             else -> stringResource(R.string.reintentar) to onReintentar
                         }
                         if (indice == 0) BotonDeTinta(texto, alTocar) else BotonPlano(texto, alTocar)

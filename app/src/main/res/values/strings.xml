@@ -34,8 +34,8 @@
     <string name="modelo_borrar_titulo">¿Borrar el Modelo?</string>
     <string name="modelo_borrar_texto">Se libera el espacio. Para transcribir en el teléfono hay que bajarlo de nuevo.</string>
     <plurals name="modelo_borrar_reuniones">
-        <item quantity="one">%1$d Reunión lo está esperando o usando: vuelve a Sin transcribir.</item>
-        <item quantity="other">%1$d Reuniones lo están esperando o usando: vuelven a Sin transcribir.</item>
+        <item quantity="one">%1$d Reunión o Conversación lo está esperando o usando: vuelve a Sin transcribir.</item>
+        <item quantity="other">%1$d Reuniones y Conversaciones lo están esperando o usando: vuelven a Sin transcribir.</item>
     </plurals>
     <string name="paso_descargando_modelo">Descargando el modelo</string>
     <string name="paso_descargando_modelo_texto">La Transcripción empieza sola al terminar</string>
@@ -332,6 +332,10 @@
     <string name="permiso_audios_ahora_no">La Conversación queda Sin transcribir</string>
     <string name="chat_crear">Crear Conversación</string>
     <string name="chat_creando">Creando la Conversación…</string>
+    <string name="chat_descargar_y_crear">Descargar y crear</string>
+    <string name="chat_falta_clave_nube">Falta la clave de ElevenLabs para transcribir en la nube.</string>
+    <string name="chat_falta_clave_resumen">Falta la clave de Anthropic para escribir el Resumen.</string>
+    <string name="chat_falta_clave_pie">Podés crear la Conversación igual: espera y sigue sola cuando pegues la clave en Ajustes.</string>
     <string name="chat_no_se_pudo">No se pudo leer este chat</string>
     <string name="chat_formato_texto">La app no entiende este archivo. Tiene que ser un chat exportado desde WhatsApp. No se guardó nada.</string>
     <string name="chat_sin_espacio">No hay espacio para este chat</string>

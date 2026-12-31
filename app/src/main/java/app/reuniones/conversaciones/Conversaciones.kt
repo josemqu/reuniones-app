@@ -6,6 +6,8 @@ import app.reuniones.reuniones.AlmacenDelModelo
 import app.reuniones.reuniones.ColaDeProcesamiento
 import app.reuniones.reuniones.ConsultaDeSaldo
 import app.reuniones.reuniones.DescargadorDelModelo
+import app.reuniones.reuniones.EstadoDeLaDescarga
+import app.reuniones.reuniones.EstadoDelModelo
 import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.Precios
@@ -412,6 +414,26 @@ class Conversaciones(
      * un audio largo se cortaría a los 10 minutos y volvería a empezar sin terminar nunca.
      */
     suspend fun sePuedeProcesarSinPrimerPlano(id: Long): Boolean = procesador.necesitaInternet(id)
+
+    /** Si la Conversación [id] espera que se baje el Modelo, cuánto lleva la descarga. Vacío (null) si no la espera. */
+    fun descargaQueEspera(id: Long): Flow<EstadoDelModelo.Descargando?> = procesador.descargaQueEspera(id)
+
+    /** Las Conversaciones que esperan el Modelo o lo usan. Ajustes cuenta cuántas son antes de borrarlo. */
+    suspend fun queUsanElModelo(): List<Conversacion> = procesador.queUsanElModelo()
+
+    /** El usuario borra el Modelo: las que lo esperaban o lo usaban vuelven a Sin transcribir. Llamar antes de borrar sus archivos. */
+    suspend fun devolverLasDelModelo(): Int = procesador.devolverLasDelModelo()
+
+    /** La descarga cambió: al terminar, las que esperaban el Modelo siguen solas; si falló, muestran el error. */
+    suspend fun alCambiarLaDescarga(estado: EstadoDeLaDescarga) = procesador.alCambiarLaDescarga(estado)
+
+    /** Sigue la descarga mientras la app vive: lo lanza la app una sola vez, en su ámbito. */
+    suspend fun vigilarLaDescarga() {
+        descargador.estado.collect { alCambiarLaDescarga(it) }
+    }
+
+    /** «Transcribir en la nube» tras un fallo en el teléfono: la pide el usuario, nunca la app. */
+    suspend fun pasarALaNube(id: Long) = procesador.pasarALaNube(id)
 
     /** El botón Reintentar. */
     suspend fun reintentar(id: Long) = procesador.reintentar(id)
