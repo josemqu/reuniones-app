@@ -70,7 +70,11 @@ import app.reuniones.conversaciones.Conversacion
 import app.reuniones.conversaciones.DiaDeMensajes
 import app.reuniones.conversaciones.PALABRA_AUTOR
 import app.reuniones.conversaciones.Mensaje
+import app.reuniones.conversaciones.PermisoDeTranscribir
 import app.reuniones.conversaciones.PersonaDeConversacion
+import app.reuniones.conversaciones.tareasQueSePierden
+import app.reuniones.conversaciones.tienenTexto
+import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.conversaciones.nombres
 import app.reuniones.conversaciones.personas
 import app.reuniones.conversaciones.representanteDe
@@ -152,15 +156,22 @@ fun ConversacionScreen(
     nombresParaElegir: List<String> = emptyList(),
     /** Las Estadísticas y los avisos de rehacer el Resumen y de transcribir en la nube. */
     complementos: ComplementosDeConversacion = ComplementosDeConversacion(),
+    /** El permiso para transcribir los audios que faltan. Vacío (null) si no queda ninguno. */
+    permisoDeAudios: PermisoDeTranscribir? = null,
+    /** «Transcribir los audios», con la forma que se eligió en la ventana del permiso. */
+    onTranscribirAudios: (FormaDeTranscripcion) -> Unit = {},
+    /** «Resumir solo los textos»: el Resumen se escribe sin transcribir y la Conversación sigue Sin transcribir. */
+    onResumirSoloLosTextos: () -> Unit = {},
 ) {
     val colores = Pizarra.colores
+    var pidiendoPermisoDeAudios by rememberSaveable { mutableStateOf(false) }
     var menuAbierto by remember { mutableStateOf(false) }
     var borrando by remember { mutableStateOf(false) }
     var editandoTitulo by remember { mutableStateOf(false) }
     var pidiendo by remember { mutableStateOf<PedidoDeAviso?>(null) }
     // Con el Resumen en camino o listo, lo primero es el Resumen. Sin transcribir, lo que hay para leer son los mensajes.
     val paginas = rememberPagerState(
-        initialPage = if (conversacion.estado == EstadoReunion.SIN_TRANSCRIBIR) PESTANA_MENSAJES else PESTANA_RESUMEN,
+        initialPage = if (conversacion.estado == EstadoReunion.SIN_TRANSCRIBIR && resumen == null) PESTANA_MENSAJES else PESTANA_RESUMEN,
     ) { PESTANAS.size }
     val alcance = rememberCoroutineScope()
     // Cada pestaña guarda su propio desplazamiento.
@@ -289,7 +300,14 @@ fun ConversacionScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 HorizontalPager(paginas, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top, key = { it }) { pagina ->
                     if (pagina == PESTANA_RESUMEN) {
-                        PaginaResumen(listaResumen, conversacion, avance, resumen, escucha, onAjustes, onReintentar, onMarcarTarea, complementos) { pidiendo = it }
+                        PaginaResumen(
+                            listaResumen, conversacion, avance, resumen, escucha, onAjustes, onReintentar, onMarcarTarea,
+                            complementos = complementos,
+                            onPedir = { pidiendo = it },
+                            hayTextos = mensajes.tienenTexto(),
+                            onTranscribirAudios = { pidiendoPermisoDeAudios = true },
+                            onResumirSoloLosTextos = onResumirSoloLosTextos,
+                        )
                     } else {
                         PaginaMensajes(
                             elementos, conversacion.autores, personas.takeIf { conChips }, filtro, marcado, listaMensajes,
@@ -318,6 +336,18 @@ fun ConversacionScreen(
                 }
             }
         }
+    }
+    if (pidiendoPermisoDeAudios && permisoDeAudios != null && conversacion.estado == EstadoReunion.SIN_TRANSCRIBIR) {
+        TranscribirAudiosHoja(
+            permiso = permisoDeAudios,
+            reemplazaElResumen = resumen != null,
+            tareasQueSePierden = resumen.tareasQueSePierden(),
+            onTranscribir = {
+                pidiendoPermisoDeAudios = false
+                onTranscribirAudios(it)
+            },
+            onCancelar = { pidiendoPermisoDeAudios = false },
+        )
     }
     if (editandoTitulo) {
         TituloDialog(
@@ -376,6 +406,9 @@ private fun PaginaResumen(
     onMarcarTarea: (Int, Boolean) -> Unit,
     complementos: ComplementosDeConversacion,
     onPedir: (PedidoDeAviso) -> Unit,
+    hayTextos: Boolean,
+    onTranscribirAudios: () -> Unit,
+    onResumirSoloLosTextos: () -> Unit,
 ) {
     val vista = remember { VistaDeLaLista() }
     val nombres = remember(conversacion.autores) { conversacion.autores.associate { it.numero to it.nombre } }
@@ -407,9 +440,15 @@ private fun PaginaResumen(
                     Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = true)
                 }
             }
-            estado == EstadoReunion.SIN_TRANSCRIBIR -> item {
-                PapelDeEstado(bajoElHeader = true) {
-                    Text(stringResource(R.string.conversacion_sin_resumen), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
+            // Sin Resumen: las dos salidas. Con un Resumen de solo textos: el Resumen, con el aviso de que faltan los audios.
+            estado == EstadoReunion.SIN_TRANSCRIBIR && resumen == null -> item {
+                SalidasDeSinTranscribir(hayTextos, onTranscribirAudios, onResumirSoloLosTextos)
+            }
+            estado == EstadoReunion.SIN_TRANSCRIBIR && resumen != null -> {
+                item { AvisoDeResumenDeSoloTextos(onTranscribirAudios) }
+                item {
+                    Spacer(Modifier.height(20.dp))
+                    Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = true)
                 }
             }
             // Un Resumen nuevo en camino: el viejo se queda hasta que llega.

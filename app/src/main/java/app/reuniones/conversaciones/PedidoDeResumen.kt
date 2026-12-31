@@ -32,6 +32,9 @@ internal fun pedidoDeResumen(autores: List<Autor>, mensajes: List<Mensaje>): Ped
     return PedidoDeResumen(lineas.joinToString("\n"), dias, mensajes.any { it.tieneTexto() })
 }
 
+/** Si hay algo escrito o dicho para resumir en estos mensajes. Sin eso no se llama a Claude. */
+fun List<Mensaje>.tienenTexto(): Boolean = any { it.tieneTexto() }
+
 /** Si el mensaje tiene algo escrito o dicho: el texto de un archivo cuenta; la marca entre corchetes, no. */
 private fun Mensaje.tieneTexto(): Boolean =
     texto.isNotBlank() || audio?.transcripcion?.isNotBlank() == true

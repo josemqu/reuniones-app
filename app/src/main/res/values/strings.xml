@@ -298,7 +298,6 @@
 
     <!-- Conversación -->
     <string name="lista_conversacion">Conversación</string>
-    <string name="conversacion_sin_resumen">Todavía no hay Resumen.</string>
     <string name="pestana_mensajes">Mensajes</string>
     <string name="borrar_conversacion">Borrar Conversación</string>
     <string name="borrar_conversacion_titulo">¿Borrás la Conversación?</string>
@@ -344,6 +343,14 @@
     <string name="transcribiendo_audio_de">Transcribiendo audio %1$d de %2$d</string>
     <string name="notificacion_procesando_conversacion">Procesando una Conversación</string>
     <string name="conversacion_procesando_aviso">Podés cerrar la app. La Conversación se procesa igual y te avisamos cuando esté lista.</string>
+    <string name="sin_transcribir_conversacion_texto">Todavía no transcribiste los audios. Podés transcribirlos, o resumir solo los textos y dejar los audios para después.</string>
+    <string name="sin_transcribir_conversacion_solo_audios">Todavía no transcribiste los audios. Este chat no tiene textos para resumir: son solo audios.</string>
+    <string name="transcribir_los_audios">Transcribir los audios</string>
+    <string name="resumir_solo_los_textos">Resumir solo los textos</string>
+    <string name="resumen_de_solo_textos_aviso">Este Resumen es solo de los textos: los audios todavía no están transcriptos.</string>
+    <string name="transcribir_audios_cobro">El Resumen lo escribe siempre Claude y se cobra aparte.</string>
+    <string name="transcribir_audios_otro_resumen">Al terminar se escribe otro Resumen, que reemplaza al de solo textos.</string>
+    <plurals name="tareas_hechas_se_pierden"><item quantity="one">Esta Tarea que marcaste como hecha se pierde:</item><item quantity="other">Estas %1$d Tareas que marcaste como hechas se pierden:</item></plurals>
     <string name="conversacion_sin_texto">No hay texto para resumir. Los mensajes son fotos, videos u otros archivos.</string>
     <string name="error_falta_clave_texto_conversacion">Pegá la clave en Ajustes. Al volver, la Conversación sigue sola.</string>
     <string name="resumen_parte_vacia_conversacion">No hay %1$s en esta Conversación.</string>

@@ -540,6 +540,7 @@ private fun AppReuniones(
                 val avisoDeLaNubeConversacion by produceState<AvisoDeTranscribirEnLaNube?>(null, id, conversacion?.estado, conversacion?.forma, resumenDeConversacion, mensajes) {
                     value = conversaciones.avisoDeTranscribirEnLaNube(id)
                 }
+                val permisoDeAudios by remember(id) { conversaciones.permisoDeAudios(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                   CompositionLocalProvider(LocalReproduccionDeAudios provides reproduccionDeAudios) {
@@ -562,6 +563,9 @@ private fun AppReuniones(
                             avisoDeTranscribirEnLaNube = avisoDeLaNubeConversacion,
                             onTranscribirEnLaNube = { conLasConversaciones { transcribirEnLaNube(id) } },
                         ),
+                        permisoDeAudios = permisoDeAudios,
+                        onTranscribirAudios = { forma -> conLasConversaciones { transcribirLosAudios(id, forma) } },
+                        onResumirSoloLosTextos = { conLasConversaciones { resumirSoloLosTextos(id) } },
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }
