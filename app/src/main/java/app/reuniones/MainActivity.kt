@@ -56,7 +56,10 @@ import app.reuniones.claves.Ajustes
 import app.reuniones.conversaciones.ChatEnLaHoja
 import app.reuniones.conversaciones.Conversaciones
 import app.reuniones.datos.ChatDeUri
+import app.reuniones.reuniones.TareaAbiertaDeConversacion
+import app.reuniones.reuniones.TareaAbiertaDeReunion
 import app.reuniones.reuniones.juntarFilas
+import app.reuniones.reuniones.juntarTareas
 import app.reuniones.ui.conversacion.CargarHoja
 import app.reuniones.ui.conversacion.CompartirHoja
 import app.reuniones.ui.conversacion.PasoDeCarga
@@ -266,7 +269,9 @@ private fun AppReuniones(
     val filasDeConversaciones by remember { conversaciones.filas() }.collectAsState(initial = emptyList())
     val filas = remember(filasDeReuniones, filasDeConversaciones) { juntarFilas(filasDeReuniones, filasDeConversaciones, ZoneId.systemDefault()) }
     val chatEnLaHoja by conversaciones.enLaHoja.collectAsState()
-    val tareasAbiertas by remember { reuniones.tareasAbiertas() }.collectAsState(initial = emptyList())
+    val tareasDeReuniones by remember { reuniones.tareasAbiertas() }.collectAsState(initial = emptyList())
+    val tareasDeConversaciones by remember { conversaciones.tareasAbiertas() }.collectAsState(initial = emptyList())
+    val tareasAbiertas = remember(tareasDeReuniones, tareasDeConversaciones) { juntarTareas(tareasDeReuniones, tareasDeConversaciones, ZoneId.systemDefault()) }
     val avisosDeSaldo by remember { reuniones.avisosDeSaldo() }.collectAsState(initial = emptyList())
     val enCurso by reuniones.enCurso.collectAsState()
     val porConfirmar by reuniones.porConfirmarTranscripcion.collectAsState()
@@ -517,6 +522,7 @@ private fun AppReuniones(
                         onAjustes = { enAjustes = true },
                         onReintentar = { conLasConversaciones { reintentar(id) } },
                         onMarcarTarea = { indice, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha) } },
+                        onCambiarTitulo = { titulo -> conLasConversaciones { cambiarTitulo(id, titulo) } },
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }
@@ -541,7 +547,12 @@ private fun AppReuniones(
                 tareasAbiertas = tareasAbiertas,
                 tiempoGrabado = tiempoLista,
                 avisosDeSaldo = avisosDeSaldo,
-                onMarcarTarea = { tarea -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) } },
+                onMarcarTarea = { tarea ->
+                    when (tarea) {
+                        is TareaAbiertaDeReunion -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) }
+                        is TareaAbiertaDeConversacion -> conLasConversaciones { marcarTarea(tarea.conversacion.id, tarea.indice, hecha = true, esperada = tarea.tarea) }
+                    }
+                },
                 onAjustes = { enAjustes = true },
                 onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
                 onCargar = { noEstaWhatsApp = false; cargar = PasoDeCarga.ELEGIR },

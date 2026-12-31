@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,6 +25,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -47,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,6 +61,7 @@ import app.reuniones.R
 import app.reuniones.conversaciones.Autor
 import app.reuniones.conversaciones.Conversacion
 import app.reuniones.conversaciones.DiaDeMensajes
+import app.reuniones.conversaciones.PALABRA_AUTOR
 import app.reuniones.conversaciones.Mensaje
 import app.reuniones.conversaciones.porDia
 import app.reuniones.conversaciones.textoVisible
@@ -68,6 +72,7 @@ import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
 import app.reuniones.reuniones.acciones
+import app.reuniones.reuniones.textoParaCompartir
 import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
 import app.reuniones.ui.ALTO_BORDE_RASGADO
 import app.reuniones.ui.ARRIBA_DE_PAPEL_SUELTO
@@ -78,6 +83,7 @@ import app.reuniones.ui.BotonPlano
 import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.EscuchaDeMenciones
 import app.reuniones.ui.Pestanas
+import app.reuniones.ui.TituloDialog
 import app.reuniones.ui.Trazo
 import app.reuniones.ui.VistaDeLaLista
 import app.reuniones.ui.avanceDeFranja
@@ -92,6 +98,8 @@ import app.reuniones.ui.papelSuelto
 import app.reuniones.ui.procesando
 import app.reuniones.ui.reunion.PapelDeEstado
 import app.reuniones.ui.reunion.PartesDelResumen
+import app.reuniones.ui.reunion.compartir
+import app.reuniones.ui.reunion.textosParaCompartir
 import app.reuniones.ui.reunion.fondoDeSegmento
 import app.reuniones.ui.sangrar
 import app.reuniones.ui.theme.Pizarra
@@ -101,9 +109,6 @@ import kotlinx.coroutines.launch
 private const val PESTANA_RESUMEN = 0
 private const val PESTANA_MENSAJES = 1
 private val PESTANAS = listOf(R.string.pestana_resumen, R.string.pestana_mensajes)
-
-/** Cómo se escribe un Autor en el Resumen guardado: «Autor 2». La app pone el nombre al mostrarlo. */
-private const val PALABRA_AUTOR = "Autor"
 
 /**
  * Una Conversación: sus datos y dos pestañas, Resumen y Mensajes.
@@ -120,10 +125,12 @@ fun ConversacionScreen(
     onAjustes: () -> Unit,
     onReintentar: () -> Unit,
     onMarcarTarea: (Int, Boolean) -> Unit,
+    onCambiarTitulo: (String) -> Unit = {},
 ) {
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
     var borrando by remember { mutableStateOf(false) }
+    var editandoTitulo by remember { mutableStateOf(false) }
     // Con el Resumen en camino o listo, lo primero es el Resumen. Sin transcribir, lo que hay para leer son los mensajes.
     val paginas = rememberPagerState(
         initialPage = if (conversacion.estado == EstadoReunion.SIN_TRANSCRIBIR) PESTANA_MENSAJES else PESTANA_RESUMEN,
@@ -166,7 +173,13 @@ fun ConversacionScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text(conversacion.titulo, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            conversacion.titulo,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable(onClickLabel = stringResource(R.string.cambiar_titulo)) { editandoTitulo = true },
+                        )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 formatoDias(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()) + " · " +
@@ -187,11 +200,26 @@ fun ConversacionScreen(
                     }
                 },
                 actions = {
+                    if (resumen != null) {
+                        val contexto = LocalContext.current
+                        val titulo = stringResource(R.string.compartir_resumen)
+                        val textos = textosParaCompartir(R.string.resumen_parte_vacia_conversacion)
+                        IconButton(onClick = { compartir(contexto, titulo, textoParaCompartir(conversacion, resumen, textos)) }) {
+                            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.compartir))
+                        }
+                    }
                     Box {
                         IconButton(onClick = { menuAbierto = true }) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.mas_opciones))
                         }
                         DropdownMenu(menuAbierto, onDismissRequest = { menuAbierto = false }, containerColor = colores.fondo) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.cambiar_titulo)) },
+                                onClick = {
+                                    menuAbierto = false
+                                    editandoTitulo = true
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.borrar_conversacion)) },
                                 onClick = {
@@ -237,6 +265,16 @@ fun ConversacionScreen(
                 }
             }
         }
+    }
+    if (editandoTitulo) {
+        TituloDialog(
+            actual = conversacion.titulo,
+            onGuardar = {
+                editandoTitulo = false
+                onCambiarTitulo(it)
+            },
+            onCancelar = { editandoTitulo = false },
+        )
     }
     if (borrando) BorrarConversacionDialog(
         onBorrar = {
@@ -366,7 +404,7 @@ private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReinten
                 stringResource(
                     when (error.tipo) {
                         TipoFallo.RESUMEN_CORTADO -> R.string.error_resumen_cortado_texto
-                        TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto
+                        TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto_conversacion
                         TipoFallo.SIN_CREDITOS, TipoFallo.SIN_PERMISO -> R.string.error_arreglado_texto
                         TipoFallo.CLAVE_INVALIDA -> R.string.error_revisar_clave_texto
                         else -> R.string.error_reintentar_texto

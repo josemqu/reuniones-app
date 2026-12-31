@@ -179,6 +179,7 @@ fun ListaScreen(
                             onMarcar = onMarcarTarea,
                             onAbrir = onAbrir,
                             onAbrirMencion = onAbrirMencion,
+                            onAbrirConversacion = onAbrirConversacion,
                         )
                     }
                 }

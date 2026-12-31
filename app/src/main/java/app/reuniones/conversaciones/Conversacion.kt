@@ -37,7 +37,13 @@ data class Conversacion(
     val tiempoResumir: Duration? = null,
 ) {
     val titulo: String get() = tituloPuesto ?: nombreDelChat
+
+    /** Los nombres de los Autores por su número, para poner en lugar de «Autor N» ([app.reuniones.reuniones.conNombres] con [PALABRA_AUTOR]). */
+    val nombresDeAutores: Map<Int, String> get() = autores.associate { it.numero to it.nombre }
 }
+
+/** Cómo se escribe un Autor en un Resumen guardado: «Autor 2». Al mostrarlo se pone su nombre. */
+const val PALABRA_AUTOR = "Autor"
 
 /** Quien mandó un mensaje. [numero] va desde 1, por orden de aparición en la Conversación, y no cambia. */
 data class Autor(

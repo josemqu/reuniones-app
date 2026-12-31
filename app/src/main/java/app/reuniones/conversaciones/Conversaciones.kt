@@ -10,6 +10,9 @@ import app.reuniones.reuniones.ResultadoProcesamiento
 import app.reuniones.reuniones.FalloDeServicio
 import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Resumida
+import app.reuniones.reuniones.Tarea
+import app.reuniones.reuniones.TareaAbiertaDeConversacion
+import app.reuniones.reuniones.conNombres
 import app.reuniones.reuniones.TipoFallo
 import app.reuniones.reuniones.SinSaldoDeAnthropic
 import app.reuniones.reuniones.filaDeLista
@@ -261,8 +264,28 @@ class Conversaciones(
     /** Al volver de Ajustes: si la Conversación falló por falta de clave y esa clave ya está, vuelve a procesarla. */
     suspend fun reintentarSiFaltabaLaClave(id: Long, configuracion: Configuracion) = procesador.reintentarSiFaltabaLaClave(id, configuracion)
 
-    /** Marca o desmarca la Tarea [indice] del Resumen. */
-    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean) = procesador.marcarTarea(id, indice, hecha)
+    /**
+     * Marca o desmarca la Tarea [indice] del Resumen. Con [esperada] (la que vio el usuario), no hace nada si en ese lugar
+     * ahora hay otra Tarea.
+     */
+    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean, esperada: Tarea? = null) = procesador.marcarTarea(id, indice, hecha, esperada)
+
+    /** Cambia el título de la Conversación. Un título en blanco devuelve el nombre del chat. */
+    suspend fun cambiarTitulo(id: Long, titulo: String) = procesador.cambiarTitulo(id, titulo)
+
+    /** Las Tareas abiertas de todas las Conversaciones, con los nombres de los Autores: de la más nueva a la más vieja, en el orden de su Resumen. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun tareasAbiertas(): Flow<List<TareaAbiertaDeConversacion>> = repositorio.observarTodas().flatMapLatest { todas ->
+        if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
+        combine(todas.sortedByDescending { it.ultimoMensaje }.map { c -> repositorio.observarResumen(c.id).map { tareasAbiertas(c, it) } }) { it.toList().flatten() }
+    }
+
+    private fun tareasAbiertas(conversacion: Conversacion, resumen: Resumen?): List<TareaAbiertaDeConversacion> {
+        if (resumen == null) return emptyList()
+        return resumen.tareas.zip(resumen.conNombres(conversacion.nombresDeAutores, PALABRA_AUTOR).tareas).mapIndexedNotNull { indice, (tarea, conNombres) ->
+            if (tarea.hecha) null else TareaAbiertaDeConversacion(conversacion, indice, tarea, conNombres)
+        }
+    }
 
     /** Una Conversación por su id. Vacío si no existe. */
     fun conversacion(id: Long): Flow<Conversacion?> =

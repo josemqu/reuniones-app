@@ -1,10 +1,15 @@
 package app.reuniones.reuniones
 
+import app.reuniones.conversaciones.Conversacion
+import app.reuniones.conversaciones.PALABRA_AUTOR
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val FECHA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy · HH:mm", Locale.forLanguageTag("es-AR"))
+private val ESPANOL = Locale.forLanguageTag("es-AR")
+private val FECHA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy · HH:mm", ESPANOL)
 
 /**
  * Los textos fijos del texto compartido. El núcleo no sabe de Android: la app los arma desde strings.xml.
@@ -31,9 +36,42 @@ fun textoParaCompartir(
     nombres: Map<Int, String> = emptyMap(),
     zona: ZoneId = ZoneId.systemDefault(),
 ): String {
-    val r = resumen.conNombres(nombres)
     val titulo = reunion.titulo?.let { conNombres(it, nombres) } ?: textos.sinTitulo
     val fecha = FECHA.format(reunion.inicio.atZone(zona)) + " · " + duracion(reunion)
+    return conPartes("$titulo\n$fecha", resumen.conNombres(nombres), textos)
+}
+
+/**
+ * El Resumen de una Conversación como texto plano: solo el Resumen, nunca los mensajes. Lleva el título y, debajo,
+ * los días, los mensajes y los audios («27–28 de diciembre · 14 mensajes · 4 audios»), y las cuatro partes de siempre.
+ * Los Autores salen con sus nombres.
+ */
+fun textoParaCompartir(conversacion: Conversacion, resumen: Resumen, textos: TextosParaCompartir): String {
+    val cuentas = listOfNotNull(
+        diasDelChat(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()),
+        if (conversacion.cantidadDeMensajes == 1) "1 mensaje" else "${conversacion.cantidadDeMensajes} mensajes",
+        conversacion.cantidadDeAudios.takeIf { it > 0 }?.let { if (it == 1) "1 audio" else "$it audios" },
+    ).joinToString(" · ")
+    return conPartes(
+        "${conNombres(conversacion.titulo, conversacion.nombresDeAutores, PALABRA_AUTOR)}\n$cuentas",
+        resumen.conNombres(conversacion.nombresDeAutores, PALABRA_AUTOR),
+        textos,
+    )
+}
+
+/** «28 de diciembre», «27–28 de diciembre» o «30 de noviembre – 2 de diciembre»; con el año si los días son de años distintos. */
+private fun diasDelChat(primero: LocalDate, ultimo: LocalDate): String {
+    val mes = DateTimeFormatter.ofPattern("MMMM", ESPANOL)
+    return when {
+        primero == ultimo -> "${ultimo.dayOfMonth} de ${mes.format(ultimo)}"
+        YearMonth.from(primero) == YearMonth.from(ultimo) -> "${primero.dayOfMonth}–${ultimo.dayOfMonth} de ${mes.format(ultimo)}"
+        primero.year == ultimo.year -> "${primero.dayOfMonth} de ${mes.format(primero)} – ${ultimo.dayOfMonth} de ${mes.format(ultimo)}"
+        else -> "${primero.dayOfMonth} de ${mes.format(primero)} de ${primero.year} – ${ultimo.dayOfMonth} de ${mes.format(ultimo)} de ${ultimo.year}"
+    }
+}
+
+/** El encabezado y las cuatro partes del Resumen ya con los nombres puestos. */
+private fun conPartes(encabezado: String, r: Resumen, textos: TextosParaCompartir): String {
     val tareas = r.tareas.map { t ->
         val detalle = listOfNotNull(t.responsable, t.fecha).joinToString(" · ")
         if (detalle.isEmpty()) t.descripcion else "${t.descripcion} ($detalle)"
@@ -44,7 +82,7 @@ fun textoParaCompartir(
         parte(textos.tareas, tareas, textos),
         parte(textos.pendientes, r.pendientes.map { it.texto }, textos),
     )
-    return (listOf("$titulo\n$fecha") + partes).joinToString("\n\n")
+    return (listOf(encabezado) + partes).joinToString("\n\n")
 }
 
 private fun parte(nombre: String, puntos: List<String>, textos: TextosParaCompartir): String =

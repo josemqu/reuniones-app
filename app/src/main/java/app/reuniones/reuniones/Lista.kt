@@ -1,6 +1,7 @@
 package app.reuniones.reuniones
 
 import app.reuniones.conversaciones.Conversacion
+import app.reuniones.conversaciones.PALABRA_AUTOR
 import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
@@ -53,9 +54,13 @@ data class FilaDeConversacion(
     val autores: List<HablanteDeFila> get() = conversacion.autores.map { HablanteDeFila(it.numero, it.nombre) }
 }
 
+/** Lo que se busca en una Conversación: su título, su Resumen (con los nombres de los Autores) y el nombre original del chat. Nunca sus mensajes. */
 internal fun filaDeLista(conversacion: Conversacion, resumen: Resumen? = null): FilaDeConversacion = FilaDeConversacion(
     conversacion,
-    textoBuscable = normalizar(conversacion.titulo + "\n" + conversacion.nombreDelChat),
+    textoBuscable = normalizar(
+        (listOf(conversacion.titulo) + resumen?.conNombres(conversacion.nombresDeAutores, PALABRA_AUTOR)?.textos().orEmpty() + conversacion.nombreDelChat)
+            .joinToString("\n"),
+    ),
     cuentas = resumen?.let { CuentasDelResumen(it.temas.size, it.decisiones.size, it.tareas.size, it.pendientes.size) },
 )
 
@@ -86,16 +91,7 @@ internal fun filaDeLista(
     costo: Costo?,
 ): FilaDeReunion {
     val conNombres = resumen?.conNombres(nombres)
-    val texto = buildList {
-        add(reunion.titulo.orEmpty())
-        conNombres?.let {
-            add(it.titulo)
-            addAll(it.temas)
-            addAll(it.decisiones.map { d -> d.texto })
-            it.tareas.forEach { t -> add(t.descripcion); t.responsable?.let(::add); t.fecha?.let(::add) }
-            addAll(it.pendientes.map { p -> p.texto })
-        }
-    }.joinToString("\n")
+    val texto = (listOf(reunion.titulo.orEmpty()) + conNombres?.let { listOf(it.titulo) + it.textos() }.orEmpty()).joinToString("\n")
     return FilaDeReunion(
         reunion = reunion,
         cuentas = resumen?.let { CuentasDelResumen(it.temas.size, it.decisiones.size, it.tareas.size, it.pendientes.size) },
@@ -105,6 +101,14 @@ internal fun filaDeLista(
         sinVoz = reunion.estado == EstadoReunion.LISTA && resumen == null,
         textoBuscable = normalizar(texto),
     )
+}
+
+/** Todo lo que dice el Resumen, para buscarlo: temas, decisiones, Tareas (con responsable y fecha) y pendientes. */
+private fun Resumen.textos(): List<String> = buildList {
+    addAll(temas)
+    addAll(decisiones.map { it.texto })
+    tareas.forEach { t -> add(t.descripcion); t.responsable?.let(::add); t.fecha?.let(::add) }
+    addAll(pendientes.map { it.texto })
 }
 
 private fun normalizar(texto: String): String =

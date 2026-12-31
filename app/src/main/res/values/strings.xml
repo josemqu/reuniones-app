@@ -329,6 +329,7 @@
     <string name="notificacion_procesando_conversacion">Procesando una Conversación</string>
     <string name="conversacion_procesando_aviso">Podés cerrar la app. La Conversación se procesa igual y te avisamos cuando esté lista.</string>
     <string name="conversacion_sin_texto">No hay texto para resumir. Los mensajes son fotos, videos u otros archivos.</string>
+    <string name="error_falta_clave_texto_conversacion">Pegá la clave en Ajustes. Al volver, la Conversación sigue sola.</string>
     <string name="resumen_parte_vacia_conversacion">No hay %1$s en esta Conversación.</string>
     <string name="mencion_ver_mensaje">Ver el mensaje de las %1$s</string>
     <string name="volver_al_resumen">Volver al Resumen</string>

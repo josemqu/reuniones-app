@@ -123,13 +123,20 @@ internal class ProcesadorDeConversaciones(
     }
 
     /** Marca o desmarca una Tarea del Resumen. No hace nada si ya no existe. */
-    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean): Unit = mutex.withLock {
+    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean, esperada: Tarea? = null): Unit = mutex.withLock {
         val resumen = repositorio.resumen(id) ?: return
         if (indice !in resumen.tareas.indices) return
+        // Si en ese lugar ahora hay otra Tarea (se rehízo el Resumen), no se marca una que el usuario no eligió.
+        if (esperada != null && resumen.tareas[indice].copy(hecha = false) != esperada.copy(hecha = false)) return
         repositorio.guardarResumen(
             id,
             resumen.copy(tareas = resumen.tareas.mapIndexed { i, tarea: Tarea -> if (i == indice) tarea.copy(hecha = hecha) else tarea }),
         )
+    }
+
+    /** Cambia el título. En blanco, o igual al nombre del chat, no queda título puesto: vale el nombre del chat. */
+    suspend fun cambiarTitulo(id: Long, titulo: String) {
+        actualizar(id) { copy(tituloPuesto = titulo.trim().takeIf { it.isNotEmpty() && it != nombreDelChat }) }
     }
 
     /** Cambia una Conversación solo si todavía existe (pudo borrarse mientras se procesaba). */

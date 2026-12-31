@@ -611,7 +611,7 @@ fun ReunionScreen(
 private enum class Borrado { GRABACION, REUNION }
 
 /** Abre el menú de compartir de Android con el [texto] plano. */
-private fun compartir(contexto: Context, titulo: String, texto: String) {
+internal fun compartir(contexto: Context, titulo: String, texto: String) {
     val envio = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, texto)
@@ -1257,10 +1257,10 @@ private fun Reproductor(reproduccion: Reproduccion, ruta: String) {
     }
 }
 
-/** Los textos fijos del Resumen compartido, desde strings.xml. */
+/** Los textos fijos del Resumen compartido, desde strings.xml. [parteVacia] es el texto de una parte sin puntos: dice «Reunión» o «Conversación». */
 @Composable
-private fun textosParaCompartir(): TextosParaCompartir {
-    val vacia = stringResource(R.string.compartir_parte_vacia)
+internal fun textosParaCompartir(parteVacia: Int = R.string.compartir_parte_vacia): TextosParaCompartir {
+    val vacia = stringResource(parteVacia)
     return TextosParaCompartir(
         sinTitulo = stringResource(R.string.reunion_sin_titulo),
         temas = stringResource(R.string.resumen_temas),
