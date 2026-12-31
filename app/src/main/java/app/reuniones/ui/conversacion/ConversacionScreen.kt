@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.reuniones.R
 import app.reuniones.conversaciones.Autor
 import app.reuniones.conversaciones.AvanceDeAudios
@@ -144,6 +145,9 @@ fun ConversacionScreen(
     val listaResumen = rememberLazyListState()
     val listaMensajes = rememberLazyListState()
     val crecimientoDeSombra = with(LocalDensity.current) { 60.dp.toPx() }
+    val conChip = conversacion.estado != EstadoReunion.LISTA
+    // La barra de Material mide siempre lo mismo: esta crece con el chip y con la letra del teléfono.
+    val altoDeLaBarra = with(LocalDensity.current) { 28.sp.toDp() + 20.sp.toDp() } + if (conChip) 48.dp else 16.dp
     // El mensaje al que llevó una Mención. Sigue marcado hasta volver al Resumen.
     var marcado by remember { mutableStateOf<Int?>(null) }
     val elementos = remember(mensajes) { mensajes.porDia().flatMap { (dia, delDia) -> listOf<Elemento>(Elemento.Dia(dia)) + delDia.map { Elemento.Uno(it) } } }
@@ -187,18 +191,16 @@ fun ConversacionScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clickable(onClickLabel = stringResource(R.string.cambiar_titulo)) { editandoTitulo = true },
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                formatoDias(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()) + " · " +
-                                    textoDeCuentas(conversacion.cantidadDeMensajes, conversacion.cantidadDeAudios),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colores.tinta2,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            if (conversacion.estado != EstadoReunion.LISTA) ChipEstado(conversacion.estado, Modifier.padding(start = 8.dp))
-                        }
+                        Text(
+                            formatoDias(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()) + " · " +
+                                textoDeCuentas(conversacion.cantidadDeMensajes, conversacion.cantidadDeAudios),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colores.tinta2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        // En su propio renglón: al lado, no dejaba leer los audios.
+                        if (conChip) ChipEstado(conversacion.estado, Modifier.padding(top = 4.dp))
                     }
                 },
                 navigationIcon = {
@@ -237,6 +239,7 @@ fun ConversacionScreen(
                         }
                     }
                 },
+                expandedHeight = altoDeLaBarra,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colores.fondo),
             )
         },
