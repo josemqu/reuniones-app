@@ -17,6 +17,7 @@ import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -79,6 +80,10 @@ sealed interface ChatEnLaHoja {
         val sinAudios: Boolean = false,
         /** El usuario ya tocó «Crear Conversación». */
         val creando: Boolean = false,
+        /** Los días elegidos entran en un solo Resumen. Si no, «Crear Conversación» no se puede tocar. */
+        val entra: Boolean = true,
+        /** Si no [entra]: el primer día desde el que sí entra, hasta [hasta]. Vacío (null) si ni el último día solo entra. */
+        val usarDesde: LocalDate? = null,
     ) : ChatEnLaHoja {
         val dias: ClosedRange<LocalDate> get() = desde..hasta
     }
@@ -90,6 +95,17 @@ sealed interface ChatEnLaHoja {
     data class Creada(val id: Long) : ChatEnLaHoja
 
     enum class Motivo { FORMATO_DESCONOCIDO, FALTA_ESPACIO }
+}
+
+/**
+ * Los Autores (numerados desde 1 por aparición) y los Mensajes (numerados desde 1 en el orden del chat) de [elegidos].
+ * Es lo mismo que se guarda y lo que se le manda a Claude, así que la hoja mide el pedido de verdad.
+ */
+private fun armarMensajes(elegidos: List<MensajeLeido>, audioDe: (MensajeLeido) -> Audio?): Pair<List<Autor>, List<Mensaje>> {
+    val autores = elegidos.map { it.autor }.distinct().mapIndexed { i, nombre -> Autor(i + 1, nombre) }
+    val numeros = autores.associate { it.nombreDeWhatsApp to it.numero }
+    val mensajes = elegidos.mapIndexed { i, m -> Mensaje(i + 1, numeros.getValue(m.autor), m.fecha, m.tipo, m.texto, audioDe(m)) }
+    return autores to mensajes
 }
 
 /** Qué días del chat se guardan. Todas cuentan hasta el último día con mensajes. */
@@ -110,7 +126,7 @@ data class CuentaDeDias(val mensajes: Int, val audios: Int, val minutos: Int, va
 class Conversaciones(
     private val repositorio: RepositorioDeConversaciones,
     private val archivos: ArchivosDeChats,
-    resumidor: ResumidorDeConversacion = SinResumidor,
+    private val resumidor: ResumidorDeConversacion = SinResumidor,
     /** Corre [procesar] en segundo plano. Sin ella, la Conversación queda esperando. */
     private val cola: ColaDeProcesamiento = SinCola,
     /** La misma marca «Sin Saldo» de Anthropic que usan las Reuniones: el aviso de la Lista la lee. */
@@ -139,6 +155,7 @@ class Conversaciones(
         val mensajes: List<MensajeLeido>,
         /** Los audios que sí vinieron en el ZIP, por su nombre, con lo que duran. */
         val duraciones: Map<String, Duration?>,
+        val resumidor: ResumidorDeConversacion,
     ) {
         val primerDia: LocalDate = mensajes.minOf { it.fecha.toLocalDate() }
         val ultimoDia: LocalDate = mensajes.maxOf { it.fecha.toLocalDate() }
@@ -159,7 +176,42 @@ class Conversaciones(
             return CuentaDeDias(delRango.size, audios.size, minutos, audios.size - llegados.size)
         }
 
-        fun hoja(opcion: OpcionDeDias, dias: ClosedRange<LocalDate>) = ChatEnLaHoja.Leido(
+        /** Los tokens que se estiman para [dias]: se arma el mismo pedido que se mandaría, con sus instrucciones. */
+        fun tokens(dias: ClosedRange<LocalDate>): Long {
+            val elegidos = mensajes.filter { it.fecha.toLocalDate() in dias }
+            val (autores, numerados) = armarMensajes(elegidos) { m ->
+                if (m.tipo != TipoDeMensaje.AUDIO) return@armarMensajes null
+                Audio(if (m.archivo != null && m.archivo in duraciones) EstadoDeAudio.PENDIENTE else EstadoDeAudio.NO_LLEGO)
+            }
+            val pedido = pedidoDeResumen(autores, numerados)
+            val segundos = elegidos.filter { it.tipo == TipoDeMensaje.AUDIO && it.archivo in duraciones }
+                .sumOf { duraciones[it.archivo]?.seconds ?: 0L }
+            return tokensEstimados(resumidor.pedidoCompleto(pedido.mensajes, pedido.dias), segundos)
+        }
+
+        /** El primer día desde el que [dias] hasta su último día entra, o null si ni ese último día solo entra. */
+        fun desdeQueEntra(dias: ClosedRange<LocalDate>): LocalDate? {
+            val ultimo = dias.endInclusive
+            if (tokens(ultimo..ultimo) > LIMITE_DE_TOKENS) return null
+            // Cuantos más días, más tokens: se busca el corte de a mitades. El día de «no» no entra; el de «si», sí.
+            var no = -1L
+            var si = ChronoUnit.DAYS.between(dias.start, ultimo)
+            while (si - no > 1) {
+                val medio = (no + si) / 2
+                if (tokens(dias.start.plusDays(medio)..ultimo) <= LIMITE_DE_TOKENS) si = medio else no = medio
+            }
+            val dia = dias.start.plusDays(si)
+            // Un día sin mensajes no sirve de punto de partida: se sube al primero que tenga.
+            return mensajes.map { it.fecha.toLocalDate() }.filter { it >= dia && it <= ultimo }.minOrNull() ?: dia
+        }
+
+        fun hoja(opcion: OpcionDeDias, dias: ClosedRange<LocalDate>): ChatEnLaHoja.Leido {
+            val tokens = tokens(dias)
+            val entra = tokens <= LIMITE_DE_TOKENS
+            return hojaDe(opcion, dias, entra, if (entra) null else desdeQueEntra(dias))
+        }
+
+        private fun hojaDe(opcion: OpcionDeDias, dias: ClosedRange<LocalDate>, entra: Boolean, usarDesde: LocalDate?) = ChatEnLaHoja.Leido(
             nombre = nombre,
             primerDia = primerDia,
             ultimoDia = ultimoDia,
@@ -169,6 +221,8 @@ class Conversaciones(
             cuenta = cuenta(dias),
             opciones = OpcionDeDias.entries.filter { it != OpcionDeDias.OTROS }.associateWith { cuenta(rango(it)) },
             sinAudios = duraciones.isEmpty(),
+            entra = entra,
+            usarDesde = usarDesde,
         )
     }
 
@@ -214,6 +268,12 @@ class Conversaciones(
         chat.hoja(OpcionDeDias.OTROS, actual.desde..actual.hasta.plusDays(dias).coerceIn(actual.desde, chat.ultimoDia))
     }
 
+    /** El botón «Usar desde…» del aviso de largo: elige los últimos días que entran, hasta el mismo «Hasta». Pasa a «Otros días». */
+    fun usarLosDiasQueEntran() = cambiarDias { chat, actual ->
+        val desde = actual.usarDesde ?: return@cambiarDias actual
+        chat.hoja(OpcionDeDias.OTROS, desde..actual.hasta)
+    }
+
     private fun cambiarDias(nuevo: (ChatLeido, ChatEnLaHoja.Leido) -> ChatEnLaHoja.Leido) {
         val chat = leido ?: return
         _enLaHoja.update { actual -> if (actual is ChatEnLaHoja.Leido && !actual.creando) nuevo(chat, actual) else actual }
@@ -226,6 +286,8 @@ class Conversaciones(
         // Un segundo toque no crea otra.
         // Sin mensajes en los días elegidos no hay nada que guardar.
         if (chat == null || actual !is ChatEnLaHoja.Leido || actual.creando || actual.cuenta.mensajes == 0) return@trabajar null
+        // Si no entra en un solo Resumen no se crea, y no se parte: el usuario elige menos días.
+        if (!actual.entra) return@trabajar null
         _enLaHoja.value = actual.copy(creando = true)
         suspend { guardar(chat, actual.dias) }
     }
@@ -336,7 +398,7 @@ class Conversaciones(
         val audios = mensajes.filter { it.tipo == TipoDeMensaje.AUDIO }.mapNotNull { it.archivo }.distinct().filter { it in llegaron }
         val duraciones = archivos.duraciones(audios)
         contexto.ensureActive()
-        val chat = ChatLeido(nombre, mensajes, duraciones)
+        val chat = ChatLeido(nombre, mensajes, duraciones, resumidor)
         leido = chat
         _enLaHoja.value = chat.hoja(OpcionDeDias.ULTIMO_DIA, chat.rango(OpcionDeDias.ULTIMO_DIA))
     }
@@ -350,11 +412,7 @@ class Conversaciones(
         )
         var creada = false
         try {
-            val autores = elegidos.map { it.autor }.distinct().mapIndexed { i, nombre -> Autor(i + 1, nombre) }
-            val numeros = autores.associate { it.nombreDeWhatsApp to it.numero }
-            val mensajes = elegidos.mapIndexed { i, m ->
-                Mensaje(i + 1, numeros.getValue(m.autor), m.fecha, m.tipo, m.texto, m.audio(guardados))
-            }
+            val (autores, mensajes) = armarMensajes(elegidos) { it.audio(guardados) }
             val conversacion = Conversacion(
                 id = 0,
                 nombreDelChat = chat.nombre,

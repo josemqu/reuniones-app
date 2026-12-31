@@ -54,6 +54,12 @@ interface ResumidorDeConversacion {
      * @throws FalloDeServicio si el servicio no pudo resumir. Si igual informó el uso, va en [FalloDeServicio.costo].
      */
     suspend fun resumirConversacion(mensajes: String, dias: String): Resumida
+
+    /**
+     * El texto completo que se manda a Claude para esos [mensajes] y [dias], con las instrucciones. La hoja «Compartir» lo mide
+     * para avisar si no entra, antes de gastar. Por defecto es solo lo que se le pasa a [resumirConversacion].
+     */
+    fun pedidoCompleto(mensajes: String, dias: String): String = mensajes + "\n" + dias
 }
 
 /** El ZIP que manda WhatsApp al exportar un chat. */
