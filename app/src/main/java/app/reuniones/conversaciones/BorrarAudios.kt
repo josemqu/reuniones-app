@@ -22,10 +22,11 @@ internal class BorrarAudiosDeConversaciones(
     /** Vacío (null) si ahora no se puede: no está Lista, falta transcribir algún audio o ya no queda ninguno guardado. */
     fun aviso(conversacion: Conversacion?, mensajes: List<Mensaje>): AvisoDeBorrarAudios? {
         if (conversacion == null || conversacion.estado != EstadoReunion.LISTA) return null
-        if (mensajes.audiosPendientes().isNotEmpty()) return null
+        // Un reintento en curso usa su archivo. Uno que ya falló espera al usuario, que puede elegir borrarlo.
+        if (!conversacion.falloUnReintento && mensajes.audiosPendientes().isNotEmpty()) return null
         val guardados = mensajes.mapNotNull { it.audio }.filter { it.ruta != null }
         if (guardados.isEmpty()) return null
-        return AvisoDeBorrarAudios(guardados.size, guardados.count { it.estado == EstadoDeAudio.FALLO })
+        return AvisoDeBorrarAudios(guardados.size, guardados.count { it.estado == EstadoDeAudio.FALLO || it.estado == EstadoDeAudio.PENDIENTE })
     }
 
     /**
@@ -34,8 +35,10 @@ internal class BorrarAudiosDeConversaciones(
      */
     suspend fun borrar(id: Long): Unit = mutex.withLock {
         val conversacion = repositorio.buscar(id) ?: return
-        if (aviso(conversacion, repositorio.mensajes(id)) == null) return
+        val mensajes = repositorio.mensajes(id)
+        if (aviso(conversacion, mensajes) == null) return
         archivos.borrar(conversacion.carpeta)
+        if (conversacion.falloUnReintento) repositorio.guardarConAudios(conversacion.copy(error = null), mensajes.pendientesComoFallidos())
         repositorio.quitarLasRutasDeLosAudios(id)
     }
 }

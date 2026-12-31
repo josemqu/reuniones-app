@@ -537,10 +537,10 @@ private fun AppReuniones(
                 val ofrecerRehacer by remember(id) { conversaciones.ofrecerRehacer(id) }.collectAsState(initial = false)
                 val estadisticasDeConversacion by remember(id) { conversaciones.estadisticas(id) }.collectAsState(initial = EstadisticasDeConversacion())
                 // Se vuelven a calcular cuando cambia lo que decide si se puede, o qué se pierde.
-                val avisoDeRehacerConversacion by produceState<AvisoDeRehacer?>(null, id, conversacion?.estado, resumenDeConversacion, mensajes) {
+                val avisoDeRehacerConversacion by produceState<AvisoDeRehacer?>(null, id, conversacion?.estado, conversacion?.error, resumenDeConversacion, mensajes) {
                     value = conversaciones.avisoDeRehacer(id)
                 }
-                val avisoDeLaNubeConversacion by produceState<AvisoDeTranscribirEnLaNube?>(null, id, conversacion?.estado, conversacion?.forma, resumenDeConversacion, mensajes) {
+                val avisoDeLaNubeConversacion by produceState<AvisoDeTranscribirEnLaNube?>(null, id, conversacion?.estado, conversacion?.error, conversacion?.forma, resumenDeConversacion, mensajes) {
                     value = conversaciones.avisoDeTranscribirEnLaNube(id)
                 }
                 val permisoDeAudios by remember(id) { conversaciones.permisoDeAudios(id) }.collectAsState(initial = null)
@@ -565,7 +565,7 @@ private fun AppReuniones(
                         onVolver = { conversacionAbierta = NINGUNA },
                         onAjustes = { enAjustes = true },
                         onReintentar = { conLasConversaciones { reintentar(id) } },
-                        onMarcarTarea = { indice, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha) } },
+                        onMarcarTarea = { indice, tarea, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha, esperada = tarea) } },
                         onCambiarTitulo = { titulo -> conLasConversaciones { cambiarTitulo(id, titulo) } },
                         onNombrarAutor = { autor, nombre, todas -> conLasConversaciones { nombrarAutor(id, autor, nombre, todas) } },
                         nombresParaElegir = nombresDeAutores,

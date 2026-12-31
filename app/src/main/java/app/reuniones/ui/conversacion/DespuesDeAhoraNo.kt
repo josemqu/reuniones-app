@@ -44,16 +44,8 @@ import app.reuniones.ui.theme.Pizarra
  */
 @Composable
 internal fun SalidasDeSinTranscribir(hayTextos: Boolean, onTranscribirAudios: () -> Unit, onResumirSoloLosTextos: () -> Unit) {
-    val colores = Pizarra.colores
     PapelDeEstado(bajoElHeader = true) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tareas, modifier = Modifier.size(24.dp))
-            Text(
-                stringResource(if (hayTextos) R.string.sin_transcribir_conversacion_texto else R.string.sin_transcribir_conversacion_solo_audios),
-                style = MaterialTheme.typography.bodyLarge,
-                color = colores.tinta,
-            )
-        }
+        ConIconoDeAviso(stringResource(if (hayTextos) R.string.sin_transcribir_conversacion_texto else R.string.sin_transcribir_conversacion_solo_audios))
         Spacer(Modifier.height(16.dp))
         BotonDeTinta(stringResource(R.string.transcribir_los_audios), onTranscribirAudios, Modifier.fillMaxWidth())
         if (hayTextos) {
@@ -63,15 +55,21 @@ internal fun SalidasDeSinTranscribir(hayTextos: Boolean, onTranscribirAudios: ()
     }
 }
 
+/** Un aviso con su ícono, en tinta neutra: los colores del Resumen son solo para sus partes. */
+@Composable
+private fun ConIconoDeAviso(texto: String) {
+    val colores = Pizarra.colores
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
+        Text(texto, style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
+    }
+}
+
 /** El papel que va antes de un Resumen de solo textos: dice que le faltan los audios y deja pedir «Transcribir los audios». */
 @Composable
 internal fun AvisoDeResumenDeSoloTextos(onTranscribirAudios: () -> Unit) {
-    val colores = Pizarra.colores
     PapelDeEstado(bajoElHeader = true) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tareas, modifier = Modifier.size(24.dp))
-            Text(stringResource(R.string.resumen_de_solo_textos_aviso), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
-        }
+        ConIconoDeAviso(stringResource(R.string.resumen_de_solo_textos_aviso))
         Spacer(Modifier.height(16.dp))
         BotonDeTinta(stringResource(R.string.transcribir_los_audios), onTranscribirAudios, Modifier.fillMaxWidth())
     }

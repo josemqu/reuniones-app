@@ -438,6 +438,9 @@ class Conversaciones(
         descargador.estado.collect { alCambiarLaDescarga(it) }
     }
 
+    /** Para llamar al abrir la app: lo que tenía permiso y no terminó vuelve a la cola, sin duplicar lo que ya está en ella. */
+    suspend fun recuperarInterrumpidas() = procesador.recuperarInterrumpidas()
+
     /** El botón Reintentar. */
     suspend fun reintentar(id: Long) = procesador.reintentar(id)
 
@@ -480,8 +483,9 @@ class Conversaciones(
         }
 
     /**
-     * «Resumir solo los textos»: una Conversación Sin transcribir se resume sin transcribir los audios, y sigue Sin transcribir.
-     * Los audios solo suman el texto que ya tienen. No hace nada si hay otra cosa en marcha o no hay ningún texto.
+     * «Resumir solo los textos»: una Conversación Sin transcribir, o parada porque falló la Transcripción de todos sus audios, se
+     * resume sin transcribirlos y queda Sin transcribir. Los audios solo suman el texto que ya tienen. No hace nada si no se puede
+     * ([sePuedeResumirSoloLosTextos]).
      */
     suspend fun resumirSoloLosTextos(id: Long) = procesador.resumirSoloLosTextos(id)
 
@@ -495,10 +499,10 @@ class Conversaciones(
     }
 
     /**
-     * Marca o desmarca la Tarea [indice] del Resumen. Con [esperada] (la que vio el usuario), no hace nada si en ese lugar
-     * ahora hay otra Tarea.
+     * Marca o desmarca la Tarea [indice] del Resumen. No hace nada si en ese lugar ahora hay otra que no es [esperada], la que
+     * vio el usuario.
      */
-    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean, esperada: Tarea? = null) = procesador.marcarTarea(id, indice, hecha, esperada)
+    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean, esperada: Tarea) = procesador.marcarTarea(id, indice, hecha, esperada)
 
     /** Cambia el título de la Conversación. Un título en blanco devuelve el nombre del chat. */
     suspend fun cambiarTitulo(id: Long, titulo: String) = procesador.cambiarTitulo(id, titulo)

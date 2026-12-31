@@ -186,7 +186,8 @@ class BorrarAudiosTest {
 
         assertEquals(EstadoReunion.LISTA, conversacion(id).estado)
         assertEquals(EstadoDeAudio.FALLO, audios(id)[1].estado)
-        assertEquals(3, nube.transcritas.size)
+        // Los tres audios y el segundo intento del que se rechazó: después de borrar, ninguno más.
+        assertEquals(4, nube.transcritas.size)
     }
 
     @Test

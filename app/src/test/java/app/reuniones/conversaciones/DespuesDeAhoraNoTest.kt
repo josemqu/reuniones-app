@@ -112,7 +112,7 @@ class DespuesDeAhoraNoTest {
         val id = conversaciones.crearDe(chat, forma = null)
         conversaciones.resumirSoloLosTextos(id)
         conversaciones.procesar(id)
-        conversaciones.marcarTarea(id, 0, hecha = true)
+        conversaciones.marcarTarea(id, 0, hecha = true, esperada = resumidor.resumen.tareas[0])
         assertTrue(conversaciones.resumen(id).first().tareasQueSePierden().size == 1)
         assertTrue(conversacion(id).tieneResumenDeSoloTextos(conversaciones.resumen(id).first()))
 

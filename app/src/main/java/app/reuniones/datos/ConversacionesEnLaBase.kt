@@ -179,6 +179,15 @@ abstract class ConversacionesDao {
     )
     protected abstract suspend fun actualizarAudio(id: Long, numero: Int, estado: String, ruta: String?, duracionMs: Long?, transcripcion: String?): Int
 
+    /** Cambia la Conversación y sus [audios], por el número de su mensaje: todo o nada. */
+    @Transaction
+    open suspend fun actualizarConAudios(conversacion: ConversacionEntidad, audios: Map<Int, Audio>) {
+        actualizar(conversacion)
+        for ((numero, audio) in audios) {
+            actualizarAudio(conversacion.id, numero, audio.estado.name, audio.ruta, audio.duracion?.toMillis(), audio.transcripcion)
+        }
+    }
+
     /** Deja sin ruta los audios de la Conversación. Lo demás de cada mensaje no cambia. */
     @Query("UPDATE mensajes SET audioRuta = NULL WHERE conversacionId = :id")
     abstract suspend fun quitarLasRutasDeLosAudios(id: Long)
@@ -249,6 +258,9 @@ class RepositorioDeConversacionesRoom(private val dao: ConversacionesDao) : Repo
     override suspend fun mensajes(conversacionId: Long): List<Mensaje> = dao.mensajes(conversacionId).map { it.aMensaje() }
 
     override suspend fun guardar(conversacion: Conversacion) = dao.actualizar(conversacion.aEntidad())
+
+    override suspend fun guardarConAudios(conversacion: Conversacion, audios: Map<Int, Audio>) =
+        dao.actualizarConAudios(conversacion.aEntidad(), audios)
 
     override suspend fun nombrarAutor(conversacionId: Long, numero: Int, nombrePuesto: String?) =
         dao.nombrarAutor(conversacionId, numero, nombrePuesto)

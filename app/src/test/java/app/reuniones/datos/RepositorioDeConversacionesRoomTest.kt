@@ -71,6 +71,20 @@ class RepositorioDeConversacionesRoomTest {
     }
 
     @Test
+    fun `guardar con audios cambia la Conversacion y solo esos audios`() = runBlocking {
+        val id = repositorio.crear(conversacion, mensajes + mensajes[1].copy(numero = 3))
+        val otra = repositorio.crear(conversacion, mensajes)
+        val nueva = conversacion.copy(id = id, estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null)
+        val pendiente = mensajes[1].audio!!.copy(estado = EstadoDeAudio.PENDIENTE, transcripcion = null)
+
+        repositorio.guardarConAudios(nueva, mapOf(2 to pendiente))
+
+        assertEquals(nueva, repositorio.buscar(id))
+        assertEquals(listOf(null, pendiente, mensajes[1].audio), repositorio.mensajes(id).map { it.audio })
+        assertEquals(mensajes, repositorio.mensajes(otra))
+    }
+
+    @Test
     fun `nombrar un Autor solo cambia su nombre puesto`() = runBlocking {
         val id = repositorio.crear(conversacion, mensajes)
         val otra = repositorio.crear(conversacion, mensajes)

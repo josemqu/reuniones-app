@@ -46,7 +46,17 @@ internal class RehacerConversaciones(
     suspend fun rehacerResumen(id: Long): Unit = mutex.withLock {
         if (!sePuedeRehacer(id)) return
         val conversacion = repositorio.buscar(id) ?: return
-        repositorio.guardar(conversacion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
+        val mensajes = repositorio.mensajes(id)
+        if (conversacion.fallaronTodosLosAudios) {
+            // Sin ningún audio, el Resumen es de solo textos: si no, volvería a parar en el mismo error.
+            repositorio.dejarParaResumirSoloLosTextos(conversacion, mensajes)
+        } else {
+            // Los audios de un reintento que falló quedan sin transcribir: el usuario eligió seguir sin ellos.
+            repositorio.guardarConAudios(
+                conversacion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0),
+                if (conversacion.falloUnReintento) mensajes.pendientesComoFallidos() else emptyMap(),
+            )
+        }
         cola.programar(id, deNuevo = true, necesitaInternet = true)
     }
 
@@ -54,7 +64,7 @@ internal class RehacerConversaciones(
         val conversacion = repositorio.buscar(id) ?: return false
         if (conversacion.estado != EstadoReunion.LISTA && conversacion.estado != EstadoReunion.CON_ERROR) return false
         val mensajes = repositorio.mensajes(id)
-        if (conversacion.forma != null && mensajes.audiosPendientes().isNotEmpty()) return false
+        if (conversacion.forma != null && !conversacion.falloUnReintento && mensajes.audiosPendientes().isNotEmpty()) return false
         return pedidoDeResumen(conversacion.autores, mensajes).hayTexto
     }
 
@@ -83,8 +93,8 @@ internal class RehacerConversaciones(
         val conversacion = repositorio.buscar(id) ?: return
         val audios = audiosParaLaNube(conversacion)
         if (audios.isEmpty()) return
-        // Primero la forma y el estado: si se corta a mitad, la Conversación sigue su camino en la nube y no queda a medias en el teléfono.
-        repositorio.guardar(
+        // La forma, el estado y los audios van juntos: un corte no deja un audio del teléfono sin rehacer.
+        repositorio.guardarConAudios(
             conversacion.copy(
                 estado = EstadoReunion.ESPERANDO_PROCESAMIENTO,
                 error = null,
@@ -93,22 +103,20 @@ internal class RehacerConversaciones(
                 // El tiempo de transcribir suma en cada audio: si se rehace todo, el de ahora empieza de cero.
                 tiempoTranscribir = conversacion.tiempoTranscribir.takeIf { conversacion.noTerminoDeTranscribir },
             ),
+            audios.associate { it.numero to checkNotNull(it.audio).copy(estado = EstadoDeAudio.PENDIENTE, transcripcion = null) },
         )
-        audios.forEach { mensaje ->
-            repositorio.guardarAudio(id, mensaje.numero, checkNotNull(mensaje.audio).copy(estado = EstadoDeAudio.PENDIENTE, transcripcion = null))
-        }
         cola.programar(id, deNuevo = true, necesitaInternet = true)
     }
 
     /**
      * Los audios que irían a la nube. Vacío si no se puede: la Conversación tiene que ser del teléfono y estar lista o parada por un
-     * error. Estando lista, un audio pendiente es un reintento en curso: hay que esperar a que termine.
+     * error. Estando lista, un audio pendiente es un reintento en curso: hay que esperar a que termine, salvo que ya haya fallado.
      */
     private suspend fun audiosParaLaNube(conversacion: Conversacion): List<Mensaje> {
         if (!conversacion.enElTelefono) return emptyList()
         if (conversacion.estado != EstadoReunion.LISTA && conversacion.estado != EstadoReunion.CON_ERROR) return emptyList()
         val mensajes = repositorio.mensajes(conversacion.id)
-        if (conversacion.estado == EstadoReunion.LISTA && mensajes.audiosPendientes().isNotEmpty()) return emptyList()
+        if (conversacion.estado == EstadoReunion.LISTA && !conversacion.falloUnReintento && mensajes.audiosPendientes().isNotEmpty()) return emptyList()
         val guardados = mensajes.conAudioGuardado()
         if (!conversacion.noTerminoDeTranscribir) return guardados
         return guardados.filter { it.audio?.estado == EstadoDeAudio.PENDIENTE || it.audio?.estado == EstadoDeAudio.FALLO }

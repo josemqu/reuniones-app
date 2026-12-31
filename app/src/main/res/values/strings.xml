@@ -366,6 +366,7 @@
     <string name="sin_transcribir_conversacion_solo_audios">Todavía no transcribiste los audios. Este chat no tiene textos para resumir: son solo audios.</string>
     <string name="transcribir_los_audios">Transcribir los audios</string>
     <string name="resumir_solo_los_textos">Resumir solo los textos</string>
+    <string name="error_solo_textos_texto">No se transcribió ningún audio. Podés resumir solo los textos y dejar los audios para después.</string>
     <string name="resumen_de_solo_textos_aviso">Este Resumen es solo de los textos: los audios todavía no están transcriptos.</string>
     <string name="transcribir_audios_cobro">El Resumen lo escribe siempre Claude y se cobra aparte.</string>
     <string name="transcribir_audios_otro_resumen">Al terminar se escribe otro Resumen, que reemplaza al de solo textos.</string>

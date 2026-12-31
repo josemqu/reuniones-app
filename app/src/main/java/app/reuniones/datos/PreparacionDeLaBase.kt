@@ -6,6 +6,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -52,6 +53,13 @@ class PreparacionDeLaBase<B : Any>(
         if (base != null) return true
         mutex.withLock { if (_estado.value == EstadoDeLaBase.Preparando) intentar() }
         return base != null
+    }
+
+    /** Hace algo una sola vez, apenas la base esté lista: ahora, o cuando un [reintentar] salga bien. */
+    suspend fun cuandoEsteLista(hacer: suspend () -> Unit) {
+        preparar()
+        estado.first { it == EstadoDeLaBase.Lista }
+        hacer()
     }
 
     suspend fun reintentar(): Boolean {

@@ -308,7 +308,7 @@ class TranscribirAudiosTest {
 
     @Test
     fun `un audio que el servicio rechaza no traba la Conversacion`() = runTest {
-        nube.durante = { nube.falla = TipoFallo.RECHAZADO.takeIf { nube.transcritas.size == 1 } }
+        nube.durante = { nube.falla = TipoFallo.RECHAZADO.takeIf { nube.transcritas.last() == nube.transcritas.first() } }
         val id = conversaciones.crearDe(chat, EN_LA_NUBE)
 
         assertEquals(ResultadoProcesamiento.TERMINADO, conversaciones.procesar(id))
