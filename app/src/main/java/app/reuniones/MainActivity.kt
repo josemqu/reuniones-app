@@ -525,6 +525,7 @@ private fun AppReuniones(
                 val conversacion by remember(id) { conversaciones.conversacion(id) }.collectAsState(initial = null)
                 val mensajes by remember(id) { conversaciones.mensajes(id) }.collectAsState(initial = emptyList())
                 val resumenDeConversacion by remember(id) { conversaciones.resumen(id) }.collectAsState(initial = null)
+                val nombresDeAutores by remember(id) { conversaciones.nombresParaElegir(id) }.collectAsState(initial = emptyList())
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                   CompositionLocalProvider(LocalReproduccionDeAudios provides reproduccionDeAudios) {
@@ -537,6 +538,8 @@ private fun AppReuniones(
                         onReintentar = { conLasConversaciones { reintentar(id) } },
                         onMarcarTarea = { indice, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha) } },
                         onCambiarTitulo = { titulo -> conLasConversaciones { cambiarTitulo(id, titulo) } },
+                        onNombrarAutor = { autor, nombre, todas -> conLasConversaciones { nombrarAutor(id, autor, nombre, todas) } },
+                        nombresParaElegir = nombresDeAutores,
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }

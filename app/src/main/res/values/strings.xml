@@ -254,6 +254,9 @@
         <item quantity="other">Cambiar en sus %1$d voces</item>
     </plurals>
     <string name="transcripcion_todos">Todos</string>
+    <string name="autor_y_whatsapp">Autor %1$d (%2$s)</string>
+    <string name="nombre_autor_se_ve_en">Se ve en los mensajes, el Resumen, las Tareas y el texto compartido. Lo que se escribió o se dijo no cambia.</string>
+    <string name="cambiar_nombre_de">Cambiar el nombre de %1$s</string>
     <string name="nombre_se_ve_en">Se ve en la Transcripción, el Resumen y el texto compartido.</string>
     <string name="cambiar_titulo">Cambiar título</string>
     <string name="titulo_etiqueta">Título</string>

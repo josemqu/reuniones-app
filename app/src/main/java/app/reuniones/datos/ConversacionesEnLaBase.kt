@@ -144,6 +144,10 @@ abstract class ConversacionesDao {
     @Update
     abstract suspend fun actualizar(conversacion: ConversacionEntidad)
 
+    /** Cambia el nombre que el usuario le puso a un Autor. */
+    @Query("UPDATE autores SET nombrePuesto = :nombrePuesto WHERE conversacionId = :conversacionId AND numero = :numero")
+    abstract suspend fun nombrarAutor(conversacionId: Long, numero: Int, nombrePuesto: String?)
+
     @Query("SELECT * FROM resumenes_de_conversaciones WHERE conversacionId = :id")
     abstract fun observarResumen(id: Long): Flow<ResumenDeConversacionEntidad?>
 
@@ -228,6 +232,9 @@ class RepositorioDeConversacionesRoom(private val dao: ConversacionesDao) : Repo
     override suspend fun mensajes(conversacionId: Long): List<Mensaje> = dao.mensajes(conversacionId).map { it.aMensaje() }
 
     override suspend fun guardar(conversacion: Conversacion) = dao.actualizar(conversacion.aEntidad())
+
+    override suspend fun nombrarAutor(conversacionId: Long, numero: Int, nombrePuesto: String?) =
+        dao.nombrarAutor(conversacionId, numero, nombrePuesto)
 
     override fun observarResumen(conversacionId: Long): Flow<Resumen?> =
         dao.observarResumen(conversacionId).map { it?.aResumen() }

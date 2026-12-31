@@ -15,7 +15,9 @@ import app.reuniones.reuniones.TareaAbiertaDeConversacion
 import app.reuniones.reuniones.conNombres
 import app.reuniones.reuniones.TipoFallo
 import app.reuniones.reuniones.SinSaldoDeAnthropic
+import app.reuniones.reuniones.claveDeNombre
 import app.reuniones.reuniones.filaDeLista
+import app.reuniones.reuniones.vocesDe
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -135,6 +137,8 @@ class Conversaciones(
     /** La misma marca «Sin Saldo» de Anthropic que usan las Reuniones: el aviso de la Lista la lee. */
     marcaDeAnthropic: SinSaldoDeAnthropic = SinSaldoDeAnthropic(),
     reloj: Reloj = RelojDeLaJvm,
+    /** Los nombres ya usados en las Reuniones, para ofrecerlos al nombrar un Autor. */
+    private val nombresDeReuniones: Flow<List<String>> = flowOf(emptyList()),
 ) {
     private val procesador = ProcesadorDeConversaciones(repositorio, resumidor, cola, marcaDeAnthropic, reloj)
 
@@ -347,6 +351,32 @@ class Conversaciones(
         return resumen.tareas.zip(resumen.conNombres(conversacion.nombresDeAutores, PALABRA_AUTOR).tareas).mapIndexedNotNull { indice, (tarea, conNombres) ->
             if (tarea.hecha) null else TareaAbiertaDeConversacion(conversacion, indice, tarea, conNombres)
         }
+    }
+
+    /**
+     * Le pone nombre a un Autor. Un nombre en blanco vuelve al de WhatsApp. Los mensajes y el Resumen guardados no cambian:
+     * los nombres se aplican al mostrar.
+     *
+     * Si otro Autor ya tiene ese nombre (sin contar mayúsculas ni espacios en los bordes), los dos son la misma persona y se
+     * escribe igual que el que ya estaba. Con [todasSusVoces], el nombre cambia también en los demás Autores de la misma persona.
+     */
+    suspend fun nombrarAutor(id: Long, autor: Int, nombre: String, todasSusVoces: Boolean = false) {
+        val autores = repositorio.buscar(id)?.autores ?: return
+        if (autores.none { it.numero == autor }) return
+        val voces = if (todasSusVoces) vocesDe(autor, autores.nombres()) else listOf(autor)
+        val escrito = nombre.trim().ifEmpty { null }?.let { limpio ->
+            autores.firstOrNull { it.numero !in voces && claveDeNombre(it.nombre) == claveDeNombre(limpio) }?.nombre ?: limpio
+        }
+        voces.forEach { repositorio.nombrarAutor(id, it, escrito) }
+    }
+
+    /**
+     * Los nombres para elegir al nombrar un Autor de la Conversación [id]: primero los de esa Conversación,
+     * después los de las demás (de la más nueva a la más vieja) y los de las Reuniones. Sin repetir.
+     */
+    fun nombresParaElegir(id: Long): Flow<List<String>> = combine(repositorio.observarTodas(), nombresDeReuniones) { todas, deReuniones ->
+        val propia = todas.filter { it.id == id }
+        (nombresUsados(propia) + nombresUsados(todas.filter { it.id != id }) + deReuniones).distinctBy(::claveDeNombre)
     }
 
     /** Una Conversación por su id. Vacío si no existe. */

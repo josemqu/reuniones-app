@@ -4,6 +4,7 @@ import android.app.Application
 import app.reuniones.claves.ClavesCifradas
 import app.reuniones.claves.Proveedor
 import app.reuniones.conversaciones.Conversaciones
+import app.reuniones.conversaciones.nombresUsados
 import app.reuniones.datos.ArchivosDeChatsEnDisco
 import app.reuniones.datos.RepositorioDeConversacionesRoom
 import app.reuniones.datos.duracionDeAudio
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import app.reuniones.datos.ClavesDeSaldo
@@ -103,6 +105,7 @@ class ReunionesApp : Application() {
             almacenDelModelo = almacenDelModelo,
             almacenDeForma = AlmacenDeFormaPreferencias(this),
             descargador = DescargadorWorkManager(this),
+            nombresDeConversaciones = repositorioDeConversaciones.observarTodas().map(::nombresUsados),
         ).also { reuniones ->
             // Al terminar o fallar la descarga, las Reuniones que esperaban el modelo vuelven a la cola.
             alcance.launch { reuniones.vigilarLaDescarga() }
@@ -113,7 +116,7 @@ class ReunionesApp : Application() {
     val conversaciones: Conversaciones by lazy {
         val base = checkNotNull(preparacion.base) { "La base todavía no está lista" }
         Conversaciones(
-            repositorio = RepositorioDeConversacionesRoom(base.conversaciones()),
+            repositorio = repositorioDeConversaciones,
             archivos = ArchivosDeChatsEnDisco(
                 temporal = File(filesDir, "chat-recibido"),
                 conversaciones = File(filesDir, "conversaciones"),
@@ -123,7 +126,13 @@ class ReunionesApp : Application() {
             cola = ColaWorkManager(this, prefijo = TRABAJO_DE_CONVERSACION, trabajo = ProcesarConversacionTrabajo::class.java),
             marcaDeAnthropic = sinSaldoDeAnthropic,
             reloj = RelojDelSistema,
+            nombresDeReuniones = reuniones.nombresUsados(),
         )
+    }
+
+    /** Las Conversaciones en la base: las comparten [conversaciones] y los nombres que ofrecen las Reuniones. */
+    private val repositorioDeConversaciones: RepositorioDeConversacionesRoom by lazy {
+        RepositorioDeConversacionesRoom(checkNotNull(preparacion.base) { "La base todavía no está lista" }.conversaciones())
     }
 
     /** Hace algo con las Conversaciones que no se corta al girar la pantalla ni al cambiar de app. Espera a que la base esté lista. */

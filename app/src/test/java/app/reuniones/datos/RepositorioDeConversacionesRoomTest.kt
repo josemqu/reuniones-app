@@ -70,6 +70,20 @@ class RepositorioDeConversacionesRoomTest {
     }
 
     @Test
+    fun `nombrar un Autor solo cambia su nombre puesto`() = runBlocking {
+        val id = repositorio.crear(conversacion, mensajes)
+        val otra = repositorio.crear(conversacion, mensajes)
+
+        repositorio.nombrarAutor(id, 1, "Ani")
+        repositorio.nombrarAutor(id, 2, null)
+
+        val autores = repositorio.buscar(id)!!.autores
+        assertEquals(listOf(Autor(1, "Ana Inventada", "Ani"), Autor(2, "Beto Inventado")), autores)
+        assertEquals(conversacion.autores, repositorio.buscar(otra)!!.autores)
+        assertEquals(mensajes, repositorio.mensajes(id))
+    }
+
+    @Test
     fun `borrar una no toca a la otra ni a una Reunion con el mismo id`() = runBlocking {
         val una = repositorio.crear(conversacion, mensajes)
         val otra = repositorio.crear(conversacion, mensajes)

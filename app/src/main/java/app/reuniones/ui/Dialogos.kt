@@ -244,6 +244,9 @@ fun TituloDialog(actual: String, onGuardar: (String) -> Unit, onCancelar: () -> 
  * [opciones] son nombres ya usados: tocar uno le pone ese nombre solo a este Hablante (así se une a esa persona).
  * [voces] es cuántos Hablantes tiene la persona: si son más de uno, una casilla (marcada al empezar) cambia
  * el nombre escrito en todos. [onGuardar] recibe el nombre y si cambia en todas sus voces.
+ *
+ * Sirve también para un Autor de una Conversación: [nombreDelNumero] reemplaza a "Hablante N", [iman] al imán y
+ * [seVeEn] a la línea que dice dónde se ve el nombre.
  */
 @Composable
 fun NombreHablanteHoja(
@@ -255,9 +258,12 @@ fun NombreHablanteHoja(
     voces: Int = 1,
     onGuardar: (nombre: String, todasSusVoces: Boolean) -> Unit,
     onCancelar: () -> Unit,
+    nombreDelNumero: String? = null,
+    iman: (@Composable () -> Unit)? = null,
+    seVeEn: String? = null,
 ) {
     val colores = Pizarra.colores
-    val numero = stringResource(R.string.hablante, hablante)
+    val numero = nombreDelNumero ?: stringResource(R.string.hablante, hablante)
     val actual = nombres[hablante].orEmpty()
     var valor by remember { mutableStateOf(TextFieldValue(actual, TextRange(0, actual.length))) }
     val foco = remember { FocusRequester() }
@@ -274,7 +280,7 @@ fun NombreHablanteHoja(
             style = MaterialTheme.typography.headlineSmall, color = colores.tinta)
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Iman(hablante, nombres)
+            if (iman != null) iman() else Iman(hablante, nombres)
             Spacer(Modifier.width(10.dp))
             Text(
                 if (frases > 1) {
@@ -297,7 +303,7 @@ fun NombreHablanteHoja(
             modifier = Modifier.fillMaxWidth().focusRequester(foco),
         )
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.nombre_se_ve_en), style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
+        Text(seVeEn ?: stringResource(R.string.nombre_se_ve_en), style = MaterialTheme.typography.bodySmall, color = colores.tinta2)
         if (mostradas.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.nombres_usados), style = MaterialTheme.typography.labelMedium, color = colores.tinta2)

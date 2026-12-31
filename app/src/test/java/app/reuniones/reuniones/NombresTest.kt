@@ -261,4 +261,21 @@ class NombresTest {
 
         assertEquals(listOf("Beto", "Ana", "Carlos"), reuniones.nombresParaElegir(nueva.id).first())
     }
+
+    @Test
+    fun losNombresParaElegirTraenAlFinalLosDeLasConversacionesSinRepetir() = runTest {
+        val conConversaciones = Reuniones(
+            RepositorioEnMemoria(), grabador, reloj, transcriptor, resumidor, cola,
+            nombresDeConversaciones = kotlinx.coroutines.flow.flowOf(listOf("Dani", "ana")),
+        )
+        transcriptor.segmentos = tresVoces
+        val reunion = conConversaciones.iniciar()
+        reloj.avanzar(Duration.ofMinutes(10))
+        conConversaciones.terminarYTranscribir()
+        conConversaciones.procesar(reunion.id)
+        conConversaciones.nombrarHablante(reunion.id, 1, "Ana")
+
+        assertEquals(listOf("Ana", "Dani"), conConversaciones.nombresParaElegir(reunion.id).first())
+        assertEquals(listOf("Ana"), conConversaciones.nombresUsados().first())
+    }
 }
