@@ -2,6 +2,7 @@ package app.reuniones.conversaciones
 
 import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.FalloDeServicio
+import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.Punto
 import app.reuniones.reuniones.Resumen
@@ -75,6 +76,14 @@ class RepositorioDeConversacionesEnMemoria : RepositorioDeConversaciones {
 
     override suspend fun guardarCosto(conversacionId: Long, costo: Costo) {
         costos.update { it + (conversacionId to costo) }
+    }
+
+    override suspend fun guardarAudio(conversacionId: Long, mensaje: Int, audio: Audio, costo: Costo?) {
+        if (mensajes(conversacionId).none { it.numero == mensaje }) return
+        mensajes.update { todos ->
+            todos + (conversacionId to todos.getValue(conversacionId).map { if (it.numero == mensaje) it.copy(audio = audio) else it })
+        }
+        if (costo != null) guardarCosto(conversacionId, costo)
     }
 
     override suspend fun borrar(id: Long) {
@@ -219,9 +228,10 @@ fun hojaDeUnDia(nombre: String, dia: LocalDate, mensajes: Int, audios: Int = 0, 
     )
 }
 
-/** Comparte [chat], crea la Conversación con el último día y cierra la hoja. Devuelve su id. */
-suspend fun Conversaciones.crearDe(chat: ChatCompartido): Long {
+/** Comparte [chat], crea la Conversación con el último día y cierra la hoja. Sin [forma], contesta «Ahora no». Devuelve su id. */
+suspend fun Conversaciones.crearDe(chat: ChatCompartido, forma: FormaDeTranscripcion? = null): Long {
     recibir(chat)
+    elegirForma(forma)
     crear()
     return (enLaHoja.value as ChatEnLaHoja.Creada).id.also { cancelar() }
 }

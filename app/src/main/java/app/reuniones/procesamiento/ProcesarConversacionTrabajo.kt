@@ -22,14 +22,17 @@ class ProcesarConversacionTrabajo(context: Context, params: WorkerParameters) : 
         val app = applicationContext as ReunionesApp
         // Android puede arrancar la app solo para este trabajo. Si la base no se pudo actualizar, la Conversación espera.
         if (!app.prepararBase()) return Result.retry()
-        // Un Resumen largo puede pasar los 10 minutos de un trabajo común: como servicio en primer plano no tiene ese límite.
-        // Si Android no deja empezarlo, el trabajo corre igual: lo peor es que lo corte y WorkManager lo reintente.
+        // Transcribir muchos audios, o un Resumen largo, puede pasar los 10 minutos de un trabajo común: como servicio en
+        // primer plano no tiene ese límite. Si Android no deja empezarlo, el trabajo corre igual y lo peor es que lo corte
+        // y WorkManager lo reintente, salvo al transcribir en el teléfono, que espera (igual que una Reunión).
         try {
             setForeground(getForegroundInfo())
         } catch (e: Exception) {
             Log.w(TAG, "Sin servicio en primer plano para procesar", e)
+            if (!app.conversaciones.sePuedeProcesarSinPrimerPlano(id)) return Result.retry()
         }
-        return when (app.conversaciones.procesar(id)) {
+        val exigiaInternet = inputData.getBoolean(ProcesarReunionTrabajo.EXIGE_INTERNET, true)
+        return when (app.conversaciones.procesar(id, exigiaInternet)) {
             ResultadoProcesamiento.TERMINADO -> Result.success()
             ResultadoProcesamiento.REINTENTAR_MAS_TARDE -> Result.retry()
         }

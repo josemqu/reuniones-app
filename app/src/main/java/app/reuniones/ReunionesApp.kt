@@ -86,8 +86,15 @@ class ReunionesApp : Application() {
     /** Claude. Una sola instancia: resume Reuniones y Conversaciones. */
     private val resumidor: ResumidorClaude by lazy { ResumidorClaude(clave = { claves.leer(Proveedor.ANTHROPIC) }) }
 
+    /** ElevenLabs. Una sola instancia: transcribe Reuniones y los audios de las Conversaciones. */
+    private val transcriptor by lazy { TranscriptorElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }) }
+
     /** Los archivos del modelo de la Transcripción en el teléfono: los usan la descarga, Ajustes y el transcriptor. */
     private val almacenDelModelo: AlmacenDelModelo by lazy { AlmacenDelModeloEnDisco(this) }
+
+    private val transcriptorEnElTelefono by lazy { TranscriptorSherpa(this, almacenDelModelo) }
+    private val descargador by lazy { DescargadorWorkManager(this) }
+    private val almacenDeForma by lazy { AlmacenDeFormaPreferencias(this) }
 
     /** Solo con la base lista (ver [prepararBase]). Si no, falla en lugar de abrirla por su cuenta. */
     val reuniones: Reuniones by lazy {
@@ -96,15 +103,15 @@ class ReunionesApp : Application() {
             repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes(), base.hablantes(), base.costos()),
             grabador = GrabadorMediaRecorder(this),
             reloj = RelojDelSistema,
-            transcriptor = TranscriptorElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }),
+            transcriptor = transcriptor,
             resumidor = resumidor,
             cola = ColaWorkManager(this),
             marcaDeAnthropic = sinSaldoDeAnthropic,
             consultaDeSaldo = consultaDeSaldo,
-            transcriptorEnElTelefono = TranscriptorSherpa(this, almacenDelModelo),
+            transcriptorEnElTelefono = transcriptorEnElTelefono,
             almacenDelModelo = almacenDelModelo,
-            almacenDeForma = AlmacenDeFormaPreferencias(this),
-            descargador = DescargadorWorkManager(this),
+            almacenDeForma = almacenDeForma,
+            descargador = descargador,
             nombresDeConversaciones = repositorioDeConversaciones.observarTodas().map(::nombresUsados),
         ).also { reuniones ->
             // Al terminar o fallar la descarga, las Reuniones que esperaban el modelo vuelven a la cola.
@@ -127,6 +134,12 @@ class ReunionesApp : Application() {
             marcaDeAnthropic = sinSaldoDeAnthropic,
             reloj = RelojDelSistema,
             nombresDeReuniones = reuniones.nombresUsados(),
+            transcriptor = transcriptor,
+            transcriptorEnElTelefono = transcriptorEnElTelefono,
+            almacenDelModelo = almacenDelModelo,
+            descargador = descargador,
+            almacenDeForma = almacenDeForma,
+            consultaDeSaldo = consultaDeSaldo,
         )
     }
 

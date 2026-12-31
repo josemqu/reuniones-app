@@ -33,11 +33,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reuniones.R
+import app.reuniones.conversaciones.AvanceDeAudios
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FilaDeConversacion
 import app.reuniones.reuniones.hojaDeCalendario
 import app.reuniones.ui.ChipEstado
 import app.reuniones.ui.formatoDias
+import app.reuniones.ui.procesando
 import app.reuniones.ui.theme.Pizarra
 import java.time.LocalDate
 
@@ -99,12 +101,22 @@ internal fun FilaConversacion(fila: FilaDeConversacion, onClick: () -> Unit) {
                         Text(stringResource(R.string.lista_sin_texto), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
                     }
                 } else {
-                    ChipEstado(conversacion.estado, Modifier.height(24.dp))
+                    val avance = fila.avance
+                    // Con letra grande, «Transcribiendo audio 3 de 6» pasa de renglón: el chip crece.
+                    ChipEstado(conversacion.estado, if (avance == null) Modifier.height(24.dp) else Modifier, detalle = avance?.let { textoDeAvance(it) })
+                    if (conversacion.estado.procesando()) {
+                        Spacer(Modifier.width(12.dp))
+                        Avance(quieto = conversacion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO, Modifier.weight(1f), avance?.fraccion)
+                    }
                 }
             }
         }
     }
 }
+
+/** "Transcribiendo audio 3 de 6". */
+@Composable
+internal fun textoDeAvance(avance: AvanceDeAudios): String = stringResource(R.string.transcribiendo_audio_de, avance.audio, avance.total)
 
 /** "14 mensajes · 4 audios". Sin audios, solo los mensajes. */
 @Composable

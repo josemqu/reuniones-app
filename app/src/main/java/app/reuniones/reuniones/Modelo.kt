@@ -30,6 +30,20 @@ interface DescargadorDelModelo {
     fun cancelar()
 }
 
+/**
+ * Sin el modelo no se transcribe: pide la descarga si no corre, o cuenta por qué falló. Siempre lanza:
+ * [TipoFallo.FALTA_EL_MODELO] (se espera, y sigue cuando el modelo esté) o [TipoFallo.FALLO_LA_DESCARGA].
+ * La descarga fallida no se toca: Ajustes sigue mostrando la causa hasta que alguien reintente.
+ */
+internal fun DescargadorDelModelo.fallarSinElModelo(): Nothing {
+    val descarga = estado.value
+    if (descarga is EstadoDeLaDescarga.Fallida) {
+        throw FalloDeServicio(TipoFallo.FALLO_LA_DESCARGA, "Falló la descarga del modelo", detalle = descarga.mensaje)
+    }
+    pedir()
+    throw FalloDeServicio(TipoFallo.FALTA_EL_MODELO, "Falta descargar el modelo")
+}
+
 /** Un descargador que no baja nada. Lo usan los tests que no hablan del modelo. */
 object SinDescargador : DescargadorDelModelo {
     override val estado: StateFlow<EstadoDeLaDescarga> = MutableStateFlow(EstadoDeLaDescarga.Inactiva)

@@ -326,6 +326,10 @@
         <item quantity="one">%1$d audio no llegó desde WhatsApp. El Resumen se hace sin él.</item>
         <item quantity="other">%1$d audios no llegaron desde WhatsApp. El Resumen se hace sin ellos.</item>
     </plurals>
+    <plurals name="permiso_audios_titulo"><item quantity="one">¿Transcribís el audio?</item><item quantity="other">¿Transcribís los %1$d audios?</item></plurals>
+    <string name="permiso_audios_telefono">Gratis · unos %1$s</string>
+    <string name="permiso_audios_nube">%1$s · unos %2$s</string>
+    <string name="permiso_audios_ahora_no">La Conversación queda Sin transcribir</string>
     <string name="chat_crear">Crear Conversación</string>
     <string name="chat_creando">Creando la Conversación…</string>
     <string name="chat_no_se_pudo">No se pudo leer este chat</string>
@@ -334,6 +338,7 @@
     <string name="lista_sin_texto">Sin texto para resumir</string>
     <string name="chat_resumen_claude">El Resumen lo escribe Claude y gasta Saldo de Anthropic.</string>
     <string name="chat_resumen_claude_con_audios">El Resumen lo escribe siempre Claude y se cobra aparte.</string>
+    <string name="transcribiendo_audio_de">Transcribiendo audio %1$d de %2$d</string>
     <string name="notificacion_procesando_conversacion">Procesando una Conversación</string>
     <string name="conversacion_procesando_aviso">Podés cerrar la app. La Conversación se procesa igual y te avisamos cuando esté lista.</string>
     <string name="conversacion_sin_texto">No hay texto para resumir. Los mensajes son fotos, videos u otros archivos.</string>

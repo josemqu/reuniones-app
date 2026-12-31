@@ -78,6 +78,16 @@ class TranscriptorElevenLabsTest {
     }
 
     @Test
+    fun unAudioDeUnaSolaVozSeMandaSinSepararHablantes() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"text":"Hola equipo","words":[{"text":"Hola","start":0.1,"end":0.4,"type":"word","speaker_id":null},{"text":" ","start":0.4,"end":0.5,"type":"spacing"},{"text":"equipo","start":0.5,"end":0.9,"type":"word"}]}"""))
+
+        val transcrita = transcriptor().transcribir(grabacion.path, conHablantes = false)
+
+        assertTrue(servidor.takeRequest().body.readUtf8().contiene("diarize", "false"))
+        assertEquals(listOf("Hola equipo"), transcrita.segmentos.map { it.texto })
+    }
+
+    @Test
     fun separaLaRespuestaRealPorHablante() = runTest {
         servidor.enqueue(MockResponse().setBody(recurso("respuesta.json")))
 

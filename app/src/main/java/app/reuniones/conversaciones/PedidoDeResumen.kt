@@ -25,7 +25,7 @@ internal fun pedidoDeResumen(autores: List<Autor>, mensajes: List<Mensaje>): Ped
         val quien = "Autor ${m.autor}" + (autor?.let { " (${it.nombreDeWhatsApp})" }.orEmpty())
         val transcripcion = m.audio?.transcripcion?.takeIf { it.isNotBlank() }
         val aviso = if (transcripcion != null) " (audio)" else ""
-        val cuerpo = transcripcion ?: m.textoVisible()
+        val cuerpo = transcripcion?.let { listOf(it, m.texto).filter(String::isNotBlank).joinToString("\n") } ?: m.textoVisible()
         "[${m.numero}] ${FECHA_Y_HORA.format(m.fecha)} · $quien$aviso: " + cuerpo.trim().replace("\n", "\n    ")
     }
     val dias = mensajes.map { it.fecha.toLocalDate() }.distinct().joinToString("\n") { DIA_DE_LA_SEMANA.format(it) }

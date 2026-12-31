@@ -8,6 +8,7 @@ import app.reuniones.conversaciones.Conversacion
 import app.reuniones.conversaciones.EstadoDeAudio
 import app.reuniones.conversaciones.Mensaje
 import app.reuniones.conversaciones.TipoDeMensaje
+import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FormaDeTranscripcion
@@ -81,6 +82,24 @@ class RepositorioDeConversacionesRoomTest {
         assertEquals(listOf(Autor(1, "Ana Inventada", "Ani"), Autor(2, "Beto Inventado")), autores)
         assertEquals(conversacion.autores, repositorio.buscar(otra)!!.autores)
         assertEquals(mensajes, repositorio.mensajes(id))
+    }
+
+    @Test
+    fun `guarda un audio con su Costo y no toca los demas mensajes`() = runBlocking {
+        val id = repositorio.crear(conversacion, mensajes)
+        val sinVoz = Audio(EstadoDeAudio.SIN_VOZ, "una-carpeta/audio-0001.opus", Duration.ofSeconds(30))
+
+        repositorio.guardarAudio(id, 2, sinVoz, Costo(segundosAudio = 30.0))
+        assertEquals(listOf(mensajes[0], mensajes[1].copy(audio = sinVoz)), repositorio.mensajes(id))
+        assertEquals(Costo(segundosAudio = 30.0), repositorio.costo(id))
+
+        // Sin Costo nuevo queda el que estaba, y una Conversación borrada no deja un Costo suelto.
+        repositorio.guardarAudio(id, 2, mensajes[1].audio!!)
+        assertEquals(mensajes, repositorio.mensajes(id))
+        assertEquals(Costo(segundosAudio = 30.0), repositorio.costo(id))
+        repositorio.borrar(id)
+        repositorio.guardarAudio(id, 2, sinVoz, Costo(segundosAudio = 30.0))
+        assertNull(repositorio.costo(id))
     }
 
     @Test

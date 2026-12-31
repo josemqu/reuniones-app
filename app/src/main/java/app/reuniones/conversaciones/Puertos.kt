@@ -45,6 +45,12 @@ interface RepositorioDeConversaciones {
     /** Reemplaza el Costo de la Conversación. */
     suspend fun guardarCosto(conversacionId: Long, costo: Costo)
 
+    /**
+     * Guarda cómo quedó el audio del mensaje número [mensaje] y, si viene, reemplaza el Costo de la Conversación. Todo o nada:
+     * un corte no deja una Transcripción sin su Costo ni al revés. No hace nada si el mensaje ya no existe.
+     */
+    suspend fun guardarAudio(conversacionId: Long, mensaje: Int, audio: Audio, costo: Costo? = null)
+
     /** Borra la Conversación con todo lo suyo, menos sus archivos. */
     suspend fun borrar(id: Long)
 }

@@ -1,5 +1,6 @@
 package app.reuniones.reuniones
 
+import app.reuniones.conversaciones.AvanceDeAudios
 import app.reuniones.conversaciones.Conversacion
 import app.reuniones.conversaciones.PALABRA_AUTOR
 import java.text.Normalizer
@@ -48,6 +49,8 @@ data class FilaDeConversacion(
     override val textoBuscable: String,
     /** Las cuentas de su Resumen. Null sin Resumen. */
     val cuentas: CuentasDelResumen? = null,
+    /** «Transcribiendo audio 3 de 6». Null si no se está transcribiendo. */
+    val avance: AvanceDeAudios? = null,
 ) : FilaDeLista {
     override val clave get() = "conversacion-${conversacion.id}"
     override fun momento(zona: ZoneId): LocalDateTime = conversacion.ultimoMensaje
@@ -55,12 +58,17 @@ data class FilaDeConversacion(
 }
 
 /** Lo que se busca en una Conversación: su título, su Resumen (con los nombres de los Autores) y el nombre original del chat. Nunca sus mensajes. */
-internal fun filaDeLista(conversacion: Conversacion, resumen: Resumen? = null): FilaDeConversacion = FilaDeConversacion(
+internal fun filaDeLista(
+    conversacion: Conversacion,
+    resumen: Resumen? = null,
+    avance: AvanceDeAudios? = null,
+): FilaDeConversacion = FilaDeConversacion(
     conversacion,
     textoBuscable = normalizar(
         (listOf(conversacion.titulo) + resumen?.conNombres(conversacion.nombresDeAutores, PALABRA_AUTOR)?.textos().orEmpty() + conversacion.nombreDelChat)
             .joinToString("\n"),
     ),
+    avance = avance,
     cuentas = resumen?.let { CuentasDelResumen(it.temas.size, it.decisiones.size, it.tareas.size, it.pendientes.size) },
 )
 

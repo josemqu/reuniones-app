@@ -166,6 +166,19 @@ abstract class ConversacionesDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun guardarCosto(costo: CostoDeConversacionEntidad)
 
+    /** Guarda cómo quedó un audio y el Costo nuevo, si viene: todo o nada. Sin el mensaje no guarda ninguno de los dos. */
+    @Transaction
+    open suspend fun guardarAudio(id: Long, numero: Int, estado: String, ruta: String?, duracionMs: Long?, transcripcion: String?, costo: CostoDeConversacionEntidad?) {
+        if (actualizarAudio(id, numero, estado, ruta, duracionMs, transcripcion) == 0) return
+        if (costo != null) guardarCosto(costo)
+    }
+
+    @Query(
+        "UPDATE mensajes SET audioEstado = :estado, audioRuta = :ruta, audioDuracionMs = :duracionMs, transcripcion = :transcripcion " +
+            "WHERE conversacionId = :id AND numero = :numero",
+    )
+    protected abstract suspend fun actualizarAudio(id: Long, numero: Int, estado: String, ruta: String?, duracionMs: Long?, transcripcion: String?): Int
+
     /** Guarda la Conversación con lo suyo: todo o nada. [autores] y [mensajes] reciben el id nuevo. */
     @Transaction
     open suspend fun crear(
@@ -248,15 +261,18 @@ class RepositorioDeConversacionesRoom(private val dao: ConversacionesDao) : Repo
 
     override suspend fun costo(conversacionId: Long): Costo? = dao.buscarCosto(conversacionId)?.aCosto()
 
-    override suspend fun guardarCosto(conversacionId: Long, costo: Costo) = dao.guardarCosto(
-        CostoDeConversacionEntidad(
-            conversacionId, costo.segundosAudio, costo.tokensEntrada, costo.tokensSalida,
-            costo.tokensEntradaUltimoResumen, costo.tokensSalidaUltimoResumen,
-        ),
+    override suspend fun guardarCosto(conversacionId: Long, costo: Costo) = dao.guardarCosto(costo.aEntidad(conversacionId))
+
+    override suspend fun guardarAudio(conversacionId: Long, mensaje: Int, audio: Audio, costo: Costo?) = dao.guardarAudio(
+        conversacionId, mensaje, audio.estado.name, audio.ruta, audio.duracion?.toMillis(), audio.transcripcion, costo?.aEntidad(conversacionId),
     )
 
     override suspend fun borrar(id: Long) = dao.borrarConTodo(id)
 }
+
+private fun Costo.aEntidad(conversacionId: Long) = CostoDeConversacionEntidad(
+    conversacionId, segundosAudio, tokensEntrada, tokensSalida, tokensEntradaUltimoResumen, tokensSalidaUltimoResumen,
+)
 
 private fun CostoDeConversacionEntidad.aCosto() =
     Costo(segundosAudio, tokensEntrada, tokensSalida, tokensEntradaUltimoResumen, tokensSalidaUltimoResumen)

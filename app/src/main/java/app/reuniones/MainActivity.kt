@@ -526,6 +526,7 @@ private fun AppReuniones(
                 val mensajes by remember(id) { conversaciones.mensajes(id) }.collectAsState(initial = emptyList())
                 val resumenDeConversacion by remember(id) { conversaciones.resumen(id) }.collectAsState(initial = null)
                 val nombresDeAutores by remember(id) { conversaciones.nombresParaElegir(id) }.collectAsState(initial = emptyList())
+                val avanceDeAudios by remember(id) { conversaciones.avance(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                   CompositionLocalProvider(LocalReproduccionDeAudios provides reproduccionDeAudios) {
@@ -533,6 +534,7 @@ private fun AppReuniones(
                         conversacion = it,
                         mensajes = mensajes,
                         resumen = resumenDeConversacion,
+                        avance = avanceDeAudios,
                         onVolver = { conversacionAbierta = NINGUNA },
                         onAjustes = { enAjustes = true },
                         onReintentar = { conLasConversaciones { reintentar(id) } },
@@ -606,6 +608,7 @@ private fun AppReuniones(
             onCancelar = { conLasConversaciones { cancelar() } },
             onUsarLosDiasQueEntran = conversaciones::usarLosDiasQueEntran,
             onVerLosPasos = { noEstaWhatsApp = false; cargar = PasoDeCarga.PASOS },
+            onElegirForma = conversaciones::elegirForma,
         )
     }
 

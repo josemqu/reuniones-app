@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reuniones.R
 import app.reuniones.conversaciones.Autor
+import app.reuniones.conversaciones.AvanceDeAudios
 import app.reuniones.conversaciones.Conversacion
 import app.reuniones.conversaciones.DiaDeMensajes
 import app.reuniones.conversaciones.PALABRA_AUTOR
@@ -106,7 +107,9 @@ import app.reuniones.ui.esDeClave
 import app.reuniones.ui.formatoDia
 import app.reuniones.ui.formatoDias
 import app.reuniones.ui.formatoHora
+import app.reuniones.ui.lista.Avance
 import app.reuniones.ui.lista.ImanDeNumero
+import app.reuniones.ui.lista.textoDeAvance
 import app.reuniones.ui.lista.textoDeCuentas
 import app.reuniones.ui.papelSuelto
 import app.reuniones.ui.procesando
@@ -139,6 +142,7 @@ fun ConversacionScreen(
     onAjustes: () -> Unit,
     onReintentar: () -> Unit,
     onMarcarTarea: (Int, Boolean) -> Unit,
+    avance: AvanceDeAudios? = null,
     onCambiarTitulo: (String) -> Unit = {},
     /** Le pone nombre a un Autor: su número, el nombre (vacío, vuelve al de WhatsApp) y si cambia en todos los Autores de esa persona. */
     onNombrarAutor: (autor: Int, nombre: String, todasSusVoces: Boolean) -> Unit = { _, _, _ -> },
@@ -276,7 +280,7 @@ fun ConversacionScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 HorizontalPager(paginas, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top, key = { it }) { pagina ->
                     if (pagina == PESTANA_RESUMEN) {
-                        PaginaResumen(listaResumen, conversacion, resumen, escucha, onAjustes, onReintentar, onMarcarTarea)
+                        PaginaResumen(listaResumen, conversacion, avance, resumen, escucha, onAjustes, onReintentar, onMarcarTarea)
                     } else {
                         PaginaMensajes(
                             elementos, conversacion.autores, personas.takeIf { conChips }, filtro, marcado, listaMensajes,
@@ -354,6 +358,7 @@ fun ConversacionScreen(
 private fun PaginaResumen(
     lista: LazyListState,
     conversacion: Conversacion,
+    avance: AvanceDeAudios?,
     resumen: Resumen?,
     escucha: EscuchaDeMenciones,
     onAjustes: () -> Unit,
@@ -390,7 +395,7 @@ private fun PaginaResumen(
                     Text(stringResource(R.string.conversacion_sin_resumen), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
                 }
             }
-            estado.procesando() -> item { Procesando(conversacion) }
+            estado.procesando() -> item { Procesando(conversacion, avance) }
             resumen == null -> item {
                 PapelDeEstado(bajoElHeader = true) {
                     Text(stringResource(R.string.conversacion_sin_texto), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
@@ -418,9 +423,9 @@ private fun Partes(
     textoVacio = R.string.resumen_parte_vacia_conversacion,
 )
 
-/** «Preparando tu Resumen»: el estado de la Conversación y que se puede cerrar la app. */
+/** «Preparando tu Resumen»: el estado de la Conversación, una sola barra y que se puede cerrar la app. */
 @Composable
-private fun Procesando(conversacion: Conversacion) {
+private fun Procesando(conversacion: Conversacion, avance: AvanceDeAudios?) {
     val colores = Pizarra.colores
     PapelDeEstado(bajoElHeader = true) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -433,7 +438,9 @@ private fun Procesando(conversacion: Conversacion) {
             )
         }
         Spacer(Modifier.height(16.dp))
-        ChipEstado(conversacion.estado)
+        ChipEstado(conversacion.estado, detalle = avance?.let { textoDeAvance(it) })
+        Spacer(Modifier.height(12.dp))
+        Avance(quieto = conversacion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO, Modifier.fillMaxWidth(), avance?.fraccion)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
@@ -592,7 +599,10 @@ private fun FilaMensaje(mensaje: Mensaje, autor: Autor, representante: Int, resa
                 Spacer(Modifier.height(2.dp))
                 Text(mensaje.textoVisible(), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
             }
-            mensaje.audio?.let { AudioDeMensaje(mensaje.numero, it) }
+            mensaje.audio?.let { audio ->
+                AudioDeMensaje(mensaje.numero, audio)
+                audio.transcripcion?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = colores.tinta, modifier = Modifier.padding(top = 2.dp)) }
+            }
         }
     }
 }
