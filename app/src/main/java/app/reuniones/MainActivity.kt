@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.IntOffset
 import app.reuniones.ui.Llegada
 import app.reuniones.ui.theme.Pizarra
 import app.reuniones.reuniones.Tema
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
@@ -56,13 +57,18 @@ import app.reuniones.claves.Ajustes
 import app.reuniones.conversaciones.ChatEnLaHoja
 import app.reuniones.conversaciones.Conversaciones
 import app.reuniones.datos.ChatDeUri
+import app.reuniones.reuniones.TareaAbiertaDeConversacion
+import app.reuniones.reuniones.TareaAbiertaDeReunion
 import app.reuniones.reuniones.juntarFilas
+import app.reuniones.reuniones.juntarTareas
 import app.reuniones.ui.conversacion.CargarHoja
 import app.reuniones.ui.conversacion.CompartirHoja
 import app.reuniones.ui.conversacion.PasoDeCarga
 import app.reuniones.ui.conversacion.PasosDeWhatsAppHoja
 import app.reuniones.conversaciones.appDeWhatsAppInstalada
 import app.reuniones.ui.conversacion.ConversacionScreen
+import app.reuniones.ui.conversacion.LocalReproduccionDeAudios
+import app.reuniones.ui.conversacion.ReproduccionDeAudios
 import app.reuniones.datos.AlmacenDeClavesInvalidasPreferencias
 import app.reuniones.datos.EstadoDeLaBase
 import app.reuniones.reuniones.EstadoDelModelo
@@ -111,6 +117,7 @@ class MainActivity : ComponentActivity() {
     private val ajustes by lazy { Ajustes((application as ReunionesApp).claves, AlmacenDeClavesInvalidasPreferencias(this)) }
     private val preferenciaDeTema by lazy { (application as ReunionesApp).tema }
     private val reproduccion: Reproduccion by viewModels()
+    private val reproduccionDeAudios: ReproduccionDeAudios by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,6 +160,7 @@ class MainActivity : ComponentActivity() {
                         conversaciones = app.conversaciones,
                         conLasConversaciones = app::conLasConversaciones,
                         reproduccion = reproduccion,
+                        reproduccionDeAudios = reproduccionDeAudios,
                         ajustes = ajustes,
                         tema = tema,
                         onTema = { elegido -> preferenciaDeTema.elegir(elegido); tema = elegido },
@@ -252,6 +260,7 @@ private fun AppReuniones(
     conversaciones: Conversaciones,
     conLasConversaciones: (suspend Conversaciones.() -> Unit) -> Unit,
     reproduccion: Reproduccion,
+    reproduccionDeAudios: ReproduccionDeAudios,
     ajustes: Ajustes,
     tema: Tema,
     onTema: (Tema) -> Unit,
@@ -266,7 +275,9 @@ private fun AppReuniones(
     val filasDeConversaciones by remember { conversaciones.filas() }.collectAsState(initial = emptyList())
     val filas = remember(filasDeReuniones, filasDeConversaciones) { juntarFilas(filasDeReuniones, filasDeConversaciones, ZoneId.systemDefault()) }
     val chatEnLaHoja by conversaciones.enLaHoja.collectAsState()
-    val tareasAbiertas by remember { reuniones.tareasAbiertas() }.collectAsState(initial = emptyList())
+    val tareasDeReuniones by remember { reuniones.tareasAbiertas() }.collectAsState(initial = emptyList())
+    val tareasDeConversaciones by remember { conversaciones.tareasAbiertas() }.collectAsState(initial = emptyList())
+    val tareasAbiertas = remember(tareasDeReuniones, tareasDeConversaciones) { juntarTareas(tareasDeReuniones, tareasDeConversaciones, ZoneId.systemDefault()) }
     val avisosDeSaldo by remember { reuniones.avisosDeSaldo() }.collectAsState(initial = emptyList())
     val enCurso by reuniones.enCurso.collectAsState()
     val porConfirmar by reuniones.porConfirmarTranscripcion.collectAsState()
@@ -306,7 +317,14 @@ private fun AppReuniones(
         if (abierta == NINGUNA) {
             reproduccion.soltar()
             mencionAlAbrirMs = NINGUNA
+        } else {
+            // No suenan a la vez un audio de una Conversación y una Grabación.
+            reproduccionDeAudios.soltar()
         }
+    }
+    // Lo mismo con los audios de una Conversación: siguen al ir a Ajustes y volver, y se cortan al salir de ella.
+    LaunchedEffect(conversacionAbierta) {
+        if (conversacionAbierta == NINGUNA) reproduccionDeAudios.soltar() else reproduccion.soltar()
     }
     // Lo que muestran Ajustes y «Antes de grabar». Las claves se vuelven a leer cada vez que algo cambia en Ajustes.
     val modelo by remember { reuniones.estadoDelModelo() }.collectAsState(initial = null)
@@ -510,6 +528,7 @@ private fun AppReuniones(
                 val avanceDeAudios by remember(id) { conversaciones.avance(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
+                  CompositionLocalProvider(LocalReproduccionDeAudios provides reproduccionDeAudios) {
                     ConversacionScreen(
                         conversacion = it,
                         mensajes = mensajes,
@@ -519,11 +538,13 @@ private fun AppReuniones(
                         onAjustes = { enAjustes = true },
                         onReintentar = { conLasConversaciones { reintentar(id) } },
                         onMarcarTarea = { indice, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha) } },
+                        onCambiarTitulo = { titulo -> conLasConversaciones { cambiarTitulo(id, titulo) } },
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }
                         },
                     )
+                  }
                 }
             }
             Pantalla.Permisos -> {
@@ -543,7 +564,12 @@ private fun AppReuniones(
                 tareasAbiertas = tareasAbiertas,
                 tiempoGrabado = tiempoLista,
                 avisosDeSaldo = avisosDeSaldo,
-                onMarcarTarea = { tarea -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) } },
+                onMarcarTarea = { tarea ->
+                    when (tarea) {
+                        is TareaAbiertaDeReunion -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) }
+                        is TareaAbiertaDeConversacion -> conLasConversaciones { marcarTarea(tarea.conversacion.id, tarea.indice, hecha = true, esperada = tarea.tarea) }
+                    }
+                },
                 onAjustes = { enAjustes = true },
                 onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
                 onCargar = { noEstaWhatsApp = false; cargar = PasoDeCarga.ELEGIR },
@@ -577,6 +603,7 @@ private fun AppReuniones(
             onMoverHasta = conversaciones::moverHasta,
             onCrear = { conLasConversaciones { crear() } },
             onCancelar = { conLasConversaciones { cancelar() } },
+            onUsarLosDiasQueEntran = conversaciones::usarLosDiasQueEntran,
             onVerLosPasos = { noEstaWhatsApp = false; cargar = PasoDeCarga.PASOS },
             onElegirForma = conversaciones::elegirForma,
         )

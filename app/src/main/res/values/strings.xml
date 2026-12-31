@@ -126,6 +126,9 @@
     <string name="mencion_ver_transcripcion">Ver en la Transcripción, %1$s</string>
     <string name="reproductor_tiempo">%1$s / %2$s</string>
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
+    <string name="audio_barra">Avance del audio</string>
+    <string name="audio_no_se_pudo">No se pudo abrir el audio.</string>
+    <string name="mencion_escuchar_audio">Escuchar el audio de las %1$s</string>
 
     <string name="compartir">Compartir</string>
     <string name="compartir_resumen">Compartir el Resumen</string>
@@ -312,6 +315,8 @@
     <string name="chat_hasta_antes">Hasta: un día antes</string>
     <string name="chat_hasta_despues">Hasta: un día después</string>
     <string name="chat_sin_mensajes">No hay mensajes en estos días.</string>
+    <string name="chat_largo_aviso">Es demasiado para un solo Resumen. Elegí menos días.</string>
+    <string name="chat_largo_usar_desde">Usar desde el %1$s</string>
     <string name="cuenta_minutos">%1$d min</string>
     <string name="chat_aviso_sin_audios">Este chat llegó sin audios. Para incluirlos, exportá con «Incluir archivos».</string>
     <plurals name="chat_aviso_audios_no_llegaron">
@@ -334,6 +339,7 @@
     <string name="notificacion_procesando_conversacion">Procesando una Conversación</string>
     <string name="conversacion_procesando_aviso">Podés cerrar la app. La Conversación se procesa igual y te avisamos cuando esté lista.</string>
     <string name="conversacion_sin_texto">No hay texto para resumir. Los mensajes son fotos, videos u otros archivos.</string>
+    <string name="error_falta_clave_texto_conversacion">Pegá la clave en Ajustes. Al volver, la Conversación sigue sola.</string>
     <string name="resumen_parte_vacia_conversacion">No hay %1$s en esta Conversación.</string>
     <string name="mencion_ver_mensaje">Ver el mensaje de las %1$s</string>
     <string name="volver_al_resumen">Volver al Resumen</string>

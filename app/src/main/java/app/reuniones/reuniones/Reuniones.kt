@@ -511,16 +511,16 @@ class Reuniones(
 
     /** Las Tareas abiertas de todas las Reuniones: de la Reunión más nueva a la más vieja, en el orden del Resumen. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun tareasAbiertas(): Flow<List<TareaAbierta>> = lista().flatMapLatest { todas ->
+    fun tareasAbiertas(): Flow<List<TareaAbiertaDeReunion>> = lista().flatMapLatest { todas ->
         if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
         combine(todas.map { reunion -> tareasAbiertas(reunion) }) { porReunion -> porReunion.flatMap { it } }
     }
 
-    private fun tareasAbiertas(reunion: Reunion): Flow<List<TareaAbierta>> =
+    private fun tareasAbiertas(reunion: Reunion): Flow<List<TareaAbiertaDeReunion>> =
         combine(repositorio.observarResumen(reunion.id), repositorio.observarNombresHablantes(reunion.id)) { resumen, nombres ->
             if (resumen == null) return@combine emptyList()
             resumen.tareas.zip(resumen.conNombres(nombres).tareas).mapIndexedNotNull { indice, (tarea, conNombres) ->
-                if (tarea.hecha) null else TareaAbierta(reunion, indice, tarea, conNombres)
+                if (tarea.hecha) null else TareaAbiertaDeReunion(reunion, indice, tarea, conNombres)
             }
         }
 

@@ -1,6 +1,9 @@
 package app.reuniones.ui.conversacion
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,6 +55,7 @@ fun CompartirHoja(
     onMoverHasta: (Long) -> Unit,
     onCrear: () -> Unit,
     onCancelar: () -> Unit,
+    onUsarLosDiasQueEntran: () -> Unit = {},
     onVerLosPasos: () -> Unit = {},
     onElegirForma: (FormaDeTranscripcion?) -> Unit,
 ) {
@@ -104,7 +108,8 @@ fun CompartirHoja(
                 }
                 Texto(stringResource(R.string.chat_dias_borra))
                 val permiso = chat.permiso
-                if (permiso != null) {
+                // Si los días no entran en un Resumen, primero hay que elegir otros: el precio de estos no sirve.
+                if (permiso != null && chat.entra) {
                     Spacer(Modifier.height(20.dp))
                     PermisoDeAudios(permiso, onElegir = onElegirForma)
                 }
@@ -117,13 +122,14 @@ fun CompartirHoja(
                     Texto(pluralStringResource(R.plurals.chat_aviso_audios_no_llegaron, n, n))
                 }
                 if (chat.cuenta.mensajes == 0) Texto(stringResource(R.string.chat_sin_mensajes))
+                if (!chat.entra) AvisoDeLargo(chat.usarDesde, onUsarLosDiasQueEntran)
                 if (chat.creando) {
                     Barra()
                     Texto(stringResource(R.string.chat_creando))
                 }
                 Botones {
                     BotonPlano(stringResource(R.string.cancelar), { bajarY(onCancelar) })
-                    if (!chat.creando && chat.cuenta.mensajes > 0) BotonDeTinta(stringResource(R.string.chat_crear), onCrear)
+                    if (!chat.creando && chat.cuenta.mensajes > 0) BotonDeTinta(stringResource(R.string.chat_crear), onCrear, activo = chat.entra)
                 }
             }
             is ChatEnLaHoja.NoSePudo -> {
@@ -155,6 +161,22 @@ private fun cuentaConMinutos(cuenta: CuentaDeDias): String = listOfNotNull(
     textoDeCuentas(cuenta.mensajes, cuenta.audios),
     if (cuenta.minutos > 0) stringResource(R.string.cuenta_minutos, cuenta.minutos) else null,
 ).joinToString(" · ")
+
+/** El aviso rojo de que los días no entran en un solo Resumen. Con [usarDesde], un botón elige los últimos días que sí entran. */
+@Composable
+private fun AvisoDeLargo(usarDesde: LocalDate?, onUsar: () -> Unit) {
+    val colores = Pizarra.colores
+    Spacer(Modifier.height(12.dp))
+    Column(
+        Modifier.fillMaxWidth().background(colores.fondoPendientes, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(stringResource(R.string.chat_largo_aviso), style = MaterialTheme.typography.bodyLarge, color = colores.pendientes)
+        if (usarDesde != null) {
+            BotonPlano(stringResource(R.string.chat_largo_usar_desde, formatoDia(usarDesde)), onUsar, color = colores.pendientes)
+        }
+    }
+}
 
 /** «Desde» o «Hasta»: el día, y flechas para moverse de a uno. Cada flecha tiene 48 dp. */
 @Composable

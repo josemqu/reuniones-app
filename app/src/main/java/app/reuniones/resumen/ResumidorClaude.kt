@@ -101,7 +101,7 @@ class ResumidorClaude(
                 add(
                     buildJsonObject {
                         put("role", "user")
-                        put("content", PROMPT_CONVERSACION.replace("{{DIAS}}", dias).replace("{{MENSAJES}}", mensajes))
+                        put("content", pedidoCompleto(mensajes, dias))
                     },
                 )
             }
@@ -129,6 +129,10 @@ class ResumidorClaude(
         }
         leerConversacion(respuesta)
     }
+
+    /** Lo que se le manda a Claude: las instrucciones, con los días y los mensajes puestos. */
+    override fun pedidoCompleto(mensajes: String, dias: String): String =
+        PROMPT_CONVERSACION.replace("{{DIAS}}", dias).replace("{{MENSAJES}}", mensajes)
 
     private fun leerConversacion(respuesta: RespuestaEnChorro): Resumida = try {
         val uso = respuesta.uso()

@@ -1,6 +1,10 @@
 package app.reuniones.reuniones
 
+import app.reuniones.conversaciones.Conversacion
+import app.reuniones.conversaciones.PALABRA_AUTOR
 import java.time.Duration
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * El lugar de la Grabación donde se dijo algo. [inicio] es dónde empieza el Segmento de la Transcripción.
@@ -80,12 +84,46 @@ data class Resumen(
  * Una Tarea abierta, con la Reunión de donde salió. [indice] es su lugar en las Tareas del Resumen.
  * [tarea] es la Tarea guardada, con "Hablante N"; [conNombres], la misma con los nombres de los Hablantes.
  */
-data class TareaAbierta(
+sealed interface TareaAbierta {
+    /** El lugar de la Tarea en el Resumen de su origen. */
+    val indice: Int
+    val tarea: Tarea
+
+    /** La misma Tarea con los nombres puestos en lugar de «Hablante N» o «Autor N». */
+    val conNombres: Tarea
+
+    /** Cómo se escribe quien es responsable en el Resumen guardado: «Hablante» en una Reunión, «Autor» en una Conversación. */
+    val palabraDeResponsable: String
+
+    /** Cuándo pasó su origen, para ordenar: el inicio de la Reunión o el último mensaje de la Conversación. */
+    fun momento(zona: ZoneId): LocalDateTime
+}
+
+/** Una Tarea sin hacer del Resumen de una Reunión. */
+data class TareaAbiertaDeReunion(
     val reunion: Reunion,
-    val indice: Int,
-    val tarea: Tarea,
-    val conNombres: Tarea,
-)
+    override val indice: Int,
+    override val tarea: Tarea,
+    override val conNombres: Tarea,
+) : TareaAbierta {
+    override val palabraDeResponsable get() = "Hablante"
+    override fun momento(zona: ZoneId): LocalDateTime = reunion.inicio.atZone(zona).toLocalDateTime()
+}
+
+/** Una Tarea sin hacer del Resumen de una Conversación. */
+data class TareaAbiertaDeConversacion(
+    val conversacion: Conversacion,
+    override val indice: Int,
+    override val tarea: Tarea,
+    override val conNombres: Tarea,
+) : TareaAbierta {
+    override val palabraDeResponsable get() = PALABRA_AUTOR
+    override fun momento(zona: ZoneId): LocalDateTime = conversacion.ultimoMensaje
+}
+
+/** Las Tareas abiertas de las Reuniones y de las Conversaciones en un solo bloque: las de lo más nuevo primero, cada una en el orden de su Resumen. */
+fun juntarTareas(reuniones: List<TareaAbierta>, conversaciones: List<TareaAbierta>, zona: ZoneId): List<TareaAbierta> =
+    (reuniones + conversaciones).sortedByDescending { it.momento(zona) }
 
 /** Escribe el Resumen de una Transcripción. La implementación usa Claude. */
 interface Resumidor {

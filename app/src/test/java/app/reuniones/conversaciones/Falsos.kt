@@ -106,6 +106,17 @@ class ResumidorDeConversacionFalso : ResumidorDeConversacion {
     /** Lo que se le mandó en cada pedido: los mensajes y los días. */
     val pedidos = mutableListOf<Pair<String, String>>()
 
+    /** Las instrucciones de mentira: se suman al pedido completo, para armar un largo justo. */
+    var instrucciones = ""
+
+    /** Los mensajes y los días de cada vez que se pidió el pedido completo (la hoja lo mide al elegir días). */
+    val medidos = mutableListOf<Pair<String, String>>()
+
+    override fun pedidoCompleto(mensajes: String, dias: String): String {
+        medidos += mensajes to dias
+        return instrucciones + mensajes + "\n" + dias
+    }
+
     override suspend fun resumirConversacion(mensajes: String, dias: String): Resumida {
         pedidos += mensajes to dias
         falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
