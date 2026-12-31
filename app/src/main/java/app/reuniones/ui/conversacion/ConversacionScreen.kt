@@ -97,6 +97,7 @@ import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
 import app.reuniones.reuniones.acciones
+import app.reuniones.reuniones.mensajesParaCompartir
 import app.reuniones.reuniones.textoParaCompartir
 import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
 import app.reuniones.ui.ALTO_BORDE_RASGADO
@@ -130,6 +131,7 @@ import app.reuniones.ui.procesando
 import app.reuniones.ui.reunion.PapelDeEstado
 import app.reuniones.ui.reunion.PartesDelResumen
 import app.reuniones.ui.reunion.compartir
+import app.reuniones.ui.reunion.copiar
 import app.reuniones.ui.reunion.textosParaCompartir
 import app.reuniones.ui.reunion.fondoDeSegmento
 import app.reuniones.ui.sangrar
@@ -208,7 +210,8 @@ fun ConversacionScreen(
     val conChips = personas.size > 1
     val porNumero = remember(mensajes) { mensajes.associateBy { it.numero } }
     // El [marcado] se ve siempre, aunque el filtro lo oculte: una Mención a un mensaje oculto lo muestra igual.
-    val elementos = remember(mensajes, conversacion.autores, filtro, marcado) { elementosDe(mensajes.visibles(conversacion.autores, filtro, marcado)) }
+    val visibles = remember(mensajes, conversacion.autores, filtro, marcado) { mensajes.visibles(conversacion.autores, filtro, marcado) }
+    val elementos = remember(visibles) { elementosDe(visibles) }
     var nombrando by remember { mutableStateOf<Int?>(null) }
     val audios = LocalReproduccionDeAudios.current?.audios
     val escucha = remember(porNumero, audios, conversacion.autores, filtro, conChips) {
@@ -273,8 +276,15 @@ fun ConversacionScreen(
                     }
                 },
                 actions = {
-                    if (resumen != null) {
-                        val contexto = LocalContext.current
+                    val contexto = LocalContext.current
+                    val enMensajes = paginas.currentPage == PESTANA_MENSAJES && visibles.isNotEmpty()
+                    // El ícono comparte la pestaña abierta. En «Mensajes», lo que se ve: con el filtro, solo los de esa persona.
+                    if (enMensajes) {
+                        val titulo = stringResource(R.string.compartir_mensajes)
+                        IconButton(onClick = { compartir(contexto, titulo, mensajesParaCompartir(conversacion, visibles)) }) {
+                            Icon(Icons.Rounded.Share, contentDescription = titulo)
+                        }
+                    } else if (resumen != null) {
                         val titulo = stringResource(R.string.compartir_resumen)
                         val textos = textosParaCompartir(R.string.resumen_parte_vacia_conversacion)
                         IconButton(onClick = { compartir(contexto, titulo, textoParaCompartir(conversacion, resumen, textos)) }) {
@@ -291,6 +301,13 @@ fun ConversacionScreen(
                                 onClick = {
                                     menuAbierto = false
                                     editandoTitulo = true
+                                },
+                            )
+                            if (enMensajes) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.copiar_mensajes)) },
+                                onClick = {
+                                    menuAbierto = false
+                                    copiar(contexto, mensajesParaCompartir(conversacion, visibles))
                                 },
                             )
                             OpcionesDeRehacer(complementos) {

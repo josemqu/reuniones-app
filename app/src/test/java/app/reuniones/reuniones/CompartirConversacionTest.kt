@@ -1,7 +1,11 @@
 package app.reuniones.reuniones
 
+import app.reuniones.conversaciones.Audio
 import app.reuniones.conversaciones.Autor
 import app.reuniones.conversaciones.Conversacion
+import app.reuniones.conversaciones.EstadoDeAudio
+import app.reuniones.conversaciones.Mensaje
+import app.reuniones.conversaciones.TipoDeMensaje
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +49,30 @@ class CompartirConversacionTest {
         tareas = listOf(Tarea("Llevar las sillas", "Autor 1", "el sábado"), Tarea("Traer hielo", null, null)),
         pendientes = emptyList(),
     )
+
+    @Test
+    fun `los mensajes salen por dia, con hora, Autor y la Transcripcion de los audios`() {
+        val mensajes = listOf(
+            Mensaje(1, 1, LocalDateTime.parse("2026-12-27T10:00:00"), TipoDeMensaje.TEXTO, "¿Quién lleva las sillas?"),
+            Mensaje(2, 2, LocalDateTime.parse("2026-12-28T09:05:00"), TipoDeMensaje.AUDIO, "", Audio(EstadoDeAudio.TRANSCRITO, transcripcion = "Las llevo yo")),
+            Mensaje(3, 1, LocalDateTime.parse("2026-12-28T18:30:00"), TipoDeMensaje.FOTO, ""),
+        )
+
+        assertEquals(
+            """
+            Club Inventado
+            27–28 de diciembre · 3 mensajes · 1 audio
+
+            domingo 27 de diciembre
+            [10:00] Ana Inventada: ¿Quién lleva las sillas?
+
+            lunes 28 de diciembre
+            [09:05] Beto: [audio] Las llevo yo
+            [18:30] Ana Inventada: [foto]
+            """.trimIndent(),
+            mensajesParaCompartir(conversacion(), mensajes),
+        )
+    }
 
     @Test
     fun `manda solo el Resumen con el titulo y los dias, mensajes y audios`() {
