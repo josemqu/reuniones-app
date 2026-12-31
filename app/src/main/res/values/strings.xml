@@ -126,6 +126,9 @@
     <string name="mencion_ver_transcripcion">Ver en la Transcripción, %1$s</string>
     <string name="reproductor_tiempo">%1$s / %2$s</string>
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
+    <string name="audio_barra">Avance del audio</string>
+    <string name="audio_no_se_pudo">No se pudo abrir el audio.</string>
+    <string name="mencion_escuchar_audio">Escuchar el audio de las %1$s</string>
 
     <string name="compartir">Compartir</string>
     <string name="compartir_resumen">Compartir el Resumen</string>

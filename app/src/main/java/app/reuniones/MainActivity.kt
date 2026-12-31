@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.IntOffset
 import app.reuniones.ui.Llegada
 import app.reuniones.ui.theme.Pizarra
 import app.reuniones.reuniones.Tema
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
@@ -66,6 +67,8 @@ import app.reuniones.ui.conversacion.PasoDeCarga
 import app.reuniones.ui.conversacion.PasosDeWhatsAppHoja
 import app.reuniones.conversaciones.appDeWhatsAppInstalada
 import app.reuniones.ui.conversacion.ConversacionScreen
+import app.reuniones.ui.conversacion.LocalReproduccionDeAudios
+import app.reuniones.ui.conversacion.ReproduccionDeAudios
 import app.reuniones.datos.AlmacenDeClavesInvalidasPreferencias
 import app.reuniones.datos.EstadoDeLaBase
 import app.reuniones.reuniones.EstadoDelModelo
@@ -114,6 +117,7 @@ class MainActivity : ComponentActivity() {
     private val ajustes by lazy { Ajustes((application as ReunionesApp).claves, AlmacenDeClavesInvalidasPreferencias(this)) }
     private val preferenciaDeTema by lazy { (application as ReunionesApp).tema }
     private val reproduccion: Reproduccion by viewModels()
+    private val reproduccionDeAudios: ReproduccionDeAudios by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -156,6 +160,7 @@ class MainActivity : ComponentActivity() {
                         conversaciones = app.conversaciones,
                         conLasConversaciones = app::conLasConversaciones,
                         reproduccion = reproduccion,
+                        reproduccionDeAudios = reproduccionDeAudios,
                         ajustes = ajustes,
                         tema = tema,
                         onTema = { elegido -> preferenciaDeTema.elegir(elegido); tema = elegido },
@@ -255,6 +260,7 @@ private fun AppReuniones(
     conversaciones: Conversaciones,
     conLasConversaciones: (suspend Conversaciones.() -> Unit) -> Unit,
     reproduccion: Reproduccion,
+    reproduccionDeAudios: ReproduccionDeAudios,
     ajustes: Ajustes,
     tema: Tema,
     onTema: (Tema) -> Unit,
@@ -311,7 +317,14 @@ private fun AppReuniones(
         if (abierta == NINGUNA) {
             reproduccion.soltar()
             mencionAlAbrirMs = NINGUNA
+        } else {
+            // No suenan a la vez un audio de una Conversación y una Grabación.
+            reproduccionDeAudios.soltar()
         }
+    }
+    // Lo mismo con los audios de una Conversación: siguen al ir a Ajustes y volver, y se cortan al salir de ella.
+    LaunchedEffect(conversacionAbierta) {
+        if (conversacionAbierta == NINGUNA) reproduccionDeAudios.soltar() else reproduccion.soltar()
     }
     // Lo que muestran Ajustes y «Antes de grabar». Las claves se vuelven a leer cada vez que algo cambia en Ajustes.
     val modelo by remember { reuniones.estadoDelModelo() }.collectAsState(initial = null)
@@ -514,6 +527,7 @@ private fun AppReuniones(
                 val resumenDeConversacion by remember(id) { conversaciones.resumen(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
+                  CompositionLocalProvider(LocalReproduccionDeAudios provides reproduccionDeAudios) {
                     ConversacionScreen(
                         conversacion = it,
                         mensajes = mensajes,
@@ -528,6 +542,7 @@ private fun AppReuniones(
                             conLasConversaciones { borrar(id) }
                         },
                     )
+                  }
                 }
             }
             Pantalla.Permisos -> {
