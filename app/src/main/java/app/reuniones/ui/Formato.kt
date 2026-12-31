@@ -2,6 +2,8 @@ package app.reuniones.ui
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.math.RoundingMode
@@ -25,6 +27,9 @@ fun formatoDuracion(duracion: Duration): String {
 /** "jue 18 dic". */
 fun formatoDia(instante: Instant): String =
     DIA.format(instante.atZone(ZoneId.systemDefault())).replace(".", "")
+
+/** "jue 18 dic". */
+fun formatoDia(dia: LocalDate): String = DIA.format(dia).replace(".", "")
 
 /** Un número en castellano: punto de miles (también desde 1.000) y coma decimal. DecimalFormat no es seguro entre hilos. */
 private fun numeroEspanol(patron: String) =
@@ -81,6 +86,9 @@ fun formatoCuandoSeLeyo(leida: Instant, ahora: Instant, zona: ZoneId = ZoneId.sy
 
 /** "10:05". */
 fun formatoHora(instante: Instant): String = HORA.format(instante.atZone(ZoneId.systemDefault()))
+
+/** "10:05". */
+fun formatoHora(fecha: LocalDateTime): String = HORA.format(fecha)
 
 /** El peso de un archivo en megabytes, redondeado: "672 MB". */
 fun formatoMegabytes(bytes: Long): String = "${formatoEntero(Math.round(bytes / 1_000_000.0))} MB"

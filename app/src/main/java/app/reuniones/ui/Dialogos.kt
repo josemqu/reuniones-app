@@ -205,6 +205,11 @@ fun TranscribirEnLaNubeDialog(aviso: AvisoDeTranscribirEnLaNube, onTranscribir: 
 fun BorrarReunionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
     BorrarDialog(R.string.borrar_reunion_titulo, R.string.borrar_reunion_texto, onBorrar, onCancelar)
 
+/** Confirma borrar la Conversación entera. */
+@Composable
+fun BorrarConversacionDialog(onBorrar: () -> Unit, onCancelar: () -> Unit) =
+    BorrarDialog(R.string.borrar_conversacion_titulo, R.string.borrar_conversacion_texto, onBorrar, onCancelar)
+
 @Composable
 private fun BorrarDialog(titulo: Int, texto: Int, onBorrar: () -> Unit, onCancelar: () -> Unit) {
     val colores = Pizarra.colores

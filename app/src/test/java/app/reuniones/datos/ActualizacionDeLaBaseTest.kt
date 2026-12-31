@@ -1,6 +1,8 @@
 package app.reuniones.datos
 
 import android.content.Context
+import android.database.DatabaseUtils
+import android.database.sqlite.SQLiteDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -59,6 +61,29 @@ class ActualizacionDeLaBaseTest {
 
     @Test
     fun `desde la version 11 queda todo igual`() = actualizarYComparar(11)
+
+    @Test
+    fun `de la 12 a la 13 solo agrega tablas y quedan vacías`() {
+        BaseInventada(context, 12).crear()
+        val antes = tablas()
+
+        preparar().base!!.close()
+
+        val despues = tablas()
+        assertEquals(antes, despues.filterKeys { it in antes })
+        val nuevas = despues.keys - antes.keys
+        assertEquals(setOf("conversaciones", "autores", "mensajes", "resumenes_de_conversaciones", "costos_de_conversaciones"), nuevas)
+        SQLiteDatabase.openDatabase(archivo.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            for (tabla in nuevas) assertEquals(tabla, 0L, DatabaseUtils.queryNumEntries(db, tabla))
+        }
+    }
+
+    /** Cada tabla con el SQL que la creó. */
+    private fun tablas(): Map<String, String> =
+        SQLiteDatabase.openDatabase(archivo.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.rawQuery("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'", null)
+                .use { buildMap { while (it.moveToNext()) put(it.getString(0), it.getString(1)) } }
+        }
 
     @Test
     fun `una falla deja la base vieja intacta`() {

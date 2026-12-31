@@ -35,9 +35,13 @@ import kotlinx.coroutines.flow.Flow
  * Versión 10: el detalle del rechazo de un servicio.
  * Versión 11: tokens del último Resumen en el Costo. Las Reuniones de antes quedan sin ese dato.
  * Versión 12: con qué forma se pidió la Transcripción (en el teléfono o en la nube). Las de antes quedan sin dato: fueron en la nube.
+ * Versión 13: tablas de las Conversaciones de WhatsApp (ConversacionesEnLaBase.kt). Las de las Reuniones no cambian.
  */
 @Database(
-    entities = [ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class, CostoEntidad::class],
+    entities = [
+        ReunionEntidad::class, TranscripcionEntidad::class, SegmentoEntidad::class, ResumenEntidad::class, HablanteEntidad::class, CostoEntidad::class,
+        ConversacionEntidad::class, AutorEntidad::class, MensajeEntidad::class, ResumenDeConversacionEntidad::class, CostoDeConversacionEntidad::class,
+    ],
     version = BaseDeDatos.VERSION,
     exportSchema = true,
     autoMigrations = [
@@ -45,6 +49,7 @@ import kotlinx.coroutines.flow.Flow
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class BaseDeDatos : RoomDatabase() {
@@ -53,9 +58,10 @@ abstract class BaseDeDatos : RoomDatabase() {
     abstract fun resumenes(): ResumenesDao
     abstract fun hablantes(): HablantesDao
     abstract fun costos(): CostosDao
+    abstract fun conversaciones(): ConversacionesDao
 
     companion object {
-        const val VERSION = 12
+        const val VERSION = 13
         private const val NOMBRE = "reuniones.db"
 
         /** La única puerta a la base. Hasta que no está lista, nadie más la puede abrir. */

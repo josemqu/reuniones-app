@@ -485,12 +485,12 @@ class Reuniones(
 
     /** Las Reuniones con lo que muestra la Lista (cuentas, Hablantes, Costo), de la más nueva a la más vieja. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun filas(): Flow<List<FilaDeLista>> = lista().flatMapLatest { todas ->
+    fun filas(): Flow<List<FilaDeReunion>> = lista().flatMapLatest { todas ->
         if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
         combine(todas.map { reunion -> fila(reunion) }) { filas -> filas.toList() }
     }
 
-    private fun fila(reunion: Reunion): Flow<FilaDeLista> = combine(
+    private fun fila(reunion: Reunion): Flow<FilaDeReunion> = combine(
         repositorio.observarResumen(reunion.id),
         repositorio.observarTranscripcion(reunion.id),
         repositorio.observarNombresHablantes(reunion.id),

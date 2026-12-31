@@ -7,7 +7,7 @@
     <string name="cargar_audio">Cargar audio</string>
     <string name="cargar_audio_error">No se pudo leer el audio. Probá con otro archivo.</string>
     <string name="error_audio_muy_grande_texto">Reintentar no sirve. Podés borrar la Reunión y cargar un audio más chico.</string>
-    <string name="lista_vacia_titulo">Todavía no hay Reuniones</string>
+    <string name="lista_vacia_titulo">Todavía no hay Reuniones ni Conversaciones</string>
     <string name="lista_vacia_texto">Tocá Grabar cuando empiece una reunión. Podés dejar el teléfono en la mesa con la pantalla apagada.</string>
     <string name="volver">Volver</string>
     <string name="guardar">Guardar</string>
@@ -28,6 +28,7 @@
     <string name="grupo_abierto">Abierto</string>
     <string name="grupo_plegado">Plegado</string>
     <plurals name="grupo_cantidad"><item quantity="one">%1$d Reunión</item><item quantity="other">%1$d Reuniones</item></plurals>
+    <plurals name="grupo_cantidad_conversaciones"><item quantity="one">%1$d Conversación</item><item quantity="other">%1$d Conversaciones</item></plurals>
     <plurals name="ajustes_estadisticas_sin_datos"><item quantity="one">%1$d Reunión no tiene datos de costo y no suma.</item><item quantity="other">%1$d Reuniones no tienen datos de costo y no suman.</item></plurals>
     <string name="tema_sistema">Sistema</string>
     <string name="tema_claro">Claro</string>
@@ -253,7 +254,7 @@
     <string name="resumen_parte_vacia">No hay %1$s en esta Reunión.</string>
     <string name="lista_buscar">Buscar en títulos y Resúmenes</string>
     <string name="lista_buscar_borrar">Borrar la búsqueda</string>
-    <string name="lista_sin_resultados">No hay Reuniones con «%1$s».</string>
+    <string name="lista_sin_resultados">No hay resultados con «%1$s».</string>
     <string name="tareas_abiertas">Tareas abiertas · %1$d</string>
     <string name="tareas_ver_todas">Ver las %1$d Tareas</string>
     <string name="tareas_ver_menos">Ver menos</string>
@@ -267,6 +268,30 @@
     <plurals name="cuenta_tareas"><item quantity="one">%1$d Tarea</item><item quantity="other">%1$d Tareas</item></plurals>
     <plurals name="cuenta_pendientes"><item quantity="one">%1$d Pendiente</item><item quantity="other">%1$d Pendientes</item></plurals>
     <plurals name="cuenta_hablantes"><item quantity="one">%1$d Hablante</item><item quantity="other">%1$d Hablantes</item></plurals>
+    <plurals name="cuenta_autores"><item quantity="one">%1$d Autor</item><item quantity="other">%1$d Autores</item></plurals>
+    <plurals name="cuenta_mensajes"><item quantity="one">%1$d mensaje</item><item quantity="other">%1$d mensajes</item></plurals>
+    <plurals name="cuenta_audios"><item quantity="one">%1$d audio</item><item quantity="other">%1$d audios</item></plurals>
+
+    <!-- Conversación -->
+    <string name="lista_conversacion">Conversación</string>
+    <string name="conversacion_sin_resumen">Todavía no hay Resumen.</string>
+    <string name="pestana_mensajes">Mensajes</string>
+    <string name="borrar_conversacion">Borrar Conversación</string>
+    <string name="borrar_conversacion_titulo">¿Borrás la Conversación?</string>
+    <string name="borrar_conversacion_texto">Se borran los mensajes y los audios que guardó la app. El chat de WhatsApp no cambia. No se puede deshacer.</string>
+
+    <!-- Hoja «Compartir» -->
+    <string name="chat_leyendo">Leyendo el chat…</string>
+    <string name="chat_leyendo_texto">Si tiene muchos archivos, tarda un poco.</string>
+    <string name="chat_ultimo_dia">Se guarda el último día con mensajes, %1$s. El resto del chat se borra de la app.</string>
+    <string name="chat_crear">Crear Conversación</string>
+    <string name="chat_creando">Creando la Conversación…</string>
+    <string name="chat_no_se_pudo">No se pudo leer este chat</string>
+    <string name="chat_formato_texto">La app no entiende este archivo. Tiene que ser un chat exportado desde WhatsApp. No se guardó nada.</string>
+    <string name="chat_sin_espacio">No hay espacio para este chat</string>
+    <string name="chat_sin_espacio_texto">Liberá espacio en el teléfono y compartí el chat otra vez. No se guardó nada.</string>
+    <string name="cerrar">Cerrar</string>
+
     <!-- Ajustes: lista de pasos -->
     <string name="ajustes_faltan_dos">Faltan 2 pasos</string>
     <string name="ajustes_faltan_dos_texto">Después, la app transcribe y resume tus Reuniones.</string>
@@ -308,7 +333,7 @@
     <string name="ajustes_otros">Otros ajustes</string>
     <string name="ajustes_tema">Tema</string>
     <string name="ajustes_costo">Costo total</string>
-    <string name="ajustes_costo_total">%1$s en todas las Reuniones</string>
+    <string name="ajustes_costo_total">%1$s en total</string>
     <string name="ajustes_costo_vacio">Todavía no hay Costo</string>
     <string name="ajustes_version_de">Reuniones, versión %1$s</string>
     <string name="permiso_configuracion">Transcribir y resumir</string>

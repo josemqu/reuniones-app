@@ -1,6 +1,7 @@
 package app.reuniones
 
 import android.Manifest
+import android.content.ContentResolver
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -48,8 +49,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import app.reuniones.claves.Ajustes
+import app.reuniones.conversaciones.ChatEnLaHoja
+import app.reuniones.conversaciones.Conversaciones
+import app.reuniones.datos.ChatDeUri
+import app.reuniones.reuniones.juntarFilas
+import app.reuniones.ui.conversacion.CompartirHoja
+import app.reuniones.ui.conversacion.ConversacionScreen
 import app.reuniones.datos.AlmacenDeClavesInvalidasPreferencias
 import app.reuniones.datos.EstadoDeLaBase
 import app.reuniones.reuniones.EstadoDelModelo
@@ -84,6 +92,7 @@ import app.reuniones.ui.reunion.ReunionScreen
 import app.reuniones.ui.theme.ReunionesTheme
 import kotlinx.coroutines.CancellationException
 import java.time.Duration
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -106,6 +115,9 @@ class MainActivity : ComponentActivity() {
             app.estadoDeLaBase.first { it == EstadoDeLaBase.Lista }
             reuniones.recuperarInterrumpidas()
         }
+        app.conLasConversaciones { alAbrir(seguirConElChat = savedInstanceState?.getBoolean(CHAT_EN_LA_HOJA) == true) }
+        // Al girar la pantalla, el chat de este intent ya se recibió.
+        if (savedInstanceState == null) recibirChat(intent)
         setContent {
             var tema by remember { mutableStateOf(preferenciaDeTema.actual()) }
             val oscuro = tema.esOscuro(isSystemInDarkTheme())
@@ -133,6 +145,8 @@ class MainActivity : ComponentActivity() {
                     is EstadoDeLaBase.NoSePudo -> BaseSinActualizarScreen(base, onReintentar = app::reintentarBase)
                     EstadoDeLaBase.Lista -> AppReuniones(
                         reuniones = reuniones,
+                        conversaciones = app.conversaciones,
+                        conLasConversaciones = app::conLasConversaciones,
                         reproduccion = reproduccion,
                         ajustes = ajustes,
                         tema = tema,
@@ -147,6 +161,28 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        recibirChat(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val chat = if (app.estadoDeLaBase.value == EstadoDeLaBase.Lista) app.conversaciones.enLaHoja.value else null
+        outState.putBoolean(CHAT_EN_LA_HOJA, chat is ChatEnLaHoja.Leyendo || chat is ChatEnLaHoja.Leido)
+    }
+
+    /** Si el [intent] trae un chat compartido, lo copia ya: no se sabe cuánto dura el permiso para leerlo. */
+    private fun recibirChat(intent: Intent) {
+        if (intent.action != Intent.ACTION_SEND) return
+        // Al volver desde «Recientes», Android repite el intent con el que se abrió la app.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) ?: return
+        // Un file:// podría apuntar a un archivo privado de esta misma app.
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return
+        app.conLasConversaciones { recibir(ChatDeUri(app, uri)) }
     }
 
     private val preferencias by lazy { getSharedPreferences("permisos", MODE_PRIVATE) }
@@ -171,6 +207,9 @@ class MainActivity : ComponentActivity() {
     private fun marcarPedido(permiso: String) = preferencias.edit().putBoolean(permiso, true).apply()
 }
 
+/** Si la hoja «Compartir» estaba abierta cuando Android cerró la app. */
+private const val CHAT_EN_LA_HOJA = "chatEnLaHoja"
+
 private const val NINGUNA = -1L
 
 /** Las pantallas de la app. [profundidad] dice hacia dónde se mueve el cambio: más hondo, hacia adelante. */
@@ -179,6 +218,7 @@ private sealed class Pantalla(val profundidad: Int) {
     data object Permisos : Pantalla(1)
     data object Grabando : Pantalla(1)
     data class DeReunion(val id: Long) : Pantalla(1)
+    data class DeConversacion(val id: Long) : Pantalla(1)
     data object Ajustes : Pantalla(2)
 }
 
@@ -200,10 +240,12 @@ private fun cambioDePantalla(desde: Pantalla, hacia: Pantalla): ContentTransform
 private val VELO_CLARO = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val VELO_OSCURO = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
-/** Navegación simple: Lista, Grabando, una Reunión abierta o Ajustes. */
+/** Navegación simple: Lista, Grabando, una Reunión o una Conversación abierta, o Ajustes. La hoja «Compartir» va sobre la Lista. */
 @Composable
 private fun AppReuniones(
     reuniones: Reuniones,
+    conversaciones: Conversaciones,
+    conLasConversaciones: (suspend Conversaciones.() -> Unit) -> Unit,
     reproduccion: Reproduccion,
     ajustes: Ajustes,
     tema: Tema,
@@ -215,7 +257,10 @@ private fun AppReuniones(
     pausar: () -> Unit,
     reanudar: () -> Unit,
 ) {
-    val filas by remember { reuniones.filas() }.collectAsState(initial = emptyList())
+    val filasDeReuniones by remember { reuniones.filas() }.collectAsState(initial = emptyList())
+    val filasDeConversaciones by remember { conversaciones.filas() }.collectAsState(initial = emptyList())
+    val filas = remember(filasDeReuniones, filasDeConversaciones) { juntarFilas(filasDeReuniones, filasDeConversaciones, ZoneId.systemDefault()) }
+    val chatEnLaHoja by conversaciones.enLaHoja.collectAsState()
     val tareasAbiertas by remember { reuniones.tareasAbiertas() }.collectAsState(initial = emptyList())
     val avisosDeSaldo by remember { reuniones.avisosDeSaldo() }.collectAsState(initial = emptyList())
     val enCurso by reuniones.enCurso.collectAsState()
@@ -226,11 +271,27 @@ private fun AppReuniones(
 
     var verGrabando by rememberSaveable { mutableStateOf(false) }
     var abierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
+    // Aparte de «abierta»: una Reunión y una Conversación pueden tener el mismo id.
+    var conversacionAbierta by rememberSaveable { mutableLongStateOf(NINGUNA) }
     // La Mención tocada en «Tareas abiertas»: la Reunión abierta la atiende y la suelta.
     // Se guarda en milisegundos, como el resto del estado de la pantalla, y se suelta al salir de la Reunión.
     var mencionAlAbrirMs by rememberSaveable { mutableLongStateOf(NINGUNA) }
     var verPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
+    // Llegó un chat: la hoja va sobre la Lista. Una Grabación en curso sigue, y se vuelve a ella desde la Lista.
+    LaunchedEffect(chatEnLaHoja != null) {
+        if (chatEnLaHoja != null) {
+            enAjustes = false
+            verGrabando = false
+            abierta = NINGUNA
+            conversacionAbierta = NINGUNA
+        }
+    }
+    LaunchedEffect(chatEnLaHoja) {
+        val creada = chatEnLaHoja as? ChatEnLaHoja.Creada ?: return@LaunchedEffect
+        conversacionAbierta = creada.id
+        conLasConversaciones { cancelar() }
+    }
     // El audio de una Reunión sigue al ir a Ajustes y volver; al salir de la Reunión, se corta.
     LaunchedEffect(abierta) {
         if (abierta == NINGUNA) {
@@ -313,6 +374,7 @@ private fun AppReuniones(
         enAjustes -> Pantalla.Ajustes
         verGrabando && enCurso != null -> Pantalla.Grabando
         abierta != NINGUNA -> Pantalla.DeReunion(abierta)
+        conversacionAbierta != NINGUNA -> Pantalla.DeConversacion(conversacionAbierta)
         mostrarPermisos && enCurso == null -> Pantalla.Permisos
         else -> Pantalla.Lista
     }
@@ -426,6 +488,23 @@ private fun AppReuniones(
                     )
                 }
             }
+            is Pantalla.DeConversacion -> {
+                val id = actual.id
+                val conversacion by remember(id) { conversaciones.conversacion(id) }.collectAsState(initial = null)
+                val mensajes by remember(id) { conversaciones.mensajes(id) }.collectAsState(initial = emptyList())
+                BackHandler { conversacionAbierta = NINGUNA }
+                conversacion?.let {
+                    ConversacionScreen(
+                        conversacion = it,
+                        mensajes = mensajes,
+                        onVolver = { conversacionAbierta = NINGUNA },
+                        onBorrar = {
+                            conversacionAbierta = NINGUNA
+                            conLasConversaciones { borrar(id) }
+                        },
+                    )
+                }
+            }
             Pantalla.Permisos -> {
                 BackHandler(enabled = filas.isNotEmpty()) { verPermisos = false }
                 AntesDeGrabarScreen(
@@ -455,6 +534,7 @@ private fun AppReuniones(
                         abierta = reunion.id
                     }
                 },
+                onAbrirConversacion = { conversacionAbierta = it.id },
                 onAbrirMencion = { reunion, mencion ->
                     if (reunion.estado != EstadoReunion.GRABANDO && reunion.estado != EstadoReunion.PAUSADA) {
                         mencionAlAbrirMs = mencion.inicio.toMillis()
@@ -465,6 +545,15 @@ private fun AppReuniones(
                 snackbar = snackbar,
             )
         }
+    }
+
+    // De a una hoja por vez: primero la pregunta de una Reunión, si está.
+    chatEnLaHoja?.takeIf { porConfirmar == null && it !is ChatEnLaHoja.Creada }?.let { chat ->
+        CompartirHoja(
+            chat,
+            onCrear = { conLasConversaciones { crear() } },
+            onCancelar = { conLasConversaciones { cancelar() } },
+        )
     }
 
     porConfirmar?.let { pregunta ->

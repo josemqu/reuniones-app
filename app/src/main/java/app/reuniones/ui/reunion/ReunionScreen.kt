@@ -60,7 +60,6 @@ import app.reuniones.ui.Vineta
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import app.reuniones.ui.Trazo
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.TextButton
 import app.reuniones.reuniones.conNombres
 import app.reuniones.reuniones.TextosParaCompartir
@@ -164,6 +163,7 @@ import app.reuniones.ui.ALTO_BORDE_RASGADO
 import app.reuniones.ui.BordeDelHeader
 import app.reuniones.ui.Papel
 import app.reuniones.ui.PapelesApilados
+import app.reuniones.ui.Pestanas
 import app.reuniones.ui.VistaDeLaLista
 import app.reuniones.ui.hundir
 import app.reuniones.ui.planoConSombra
@@ -428,7 +428,7 @@ fun ReunionScreen(
         Column(Modifier.fillMaxSize()) {
         // Las pestañas quedan fuera de las listas: fijas arriba mientras el contenido se desplaza.
         if (hayTranscripcion) Box(Modifier.padding(horizontal = 20.dp)) {
-            Pestanas(pestana, { paginas.currentPage + paginas.currentPageOffsetFraction }) { alcance.launch { paginas.animateScrollToPage(it) } }
+            Pestanas(PESTANAS, pestana, { paginas.currentPage + paginas.currentPageOffsetFraction }) { alcance.launch { paginas.animateScrollToPage(it) } }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // Deslizar a los lados cambia de pestaña. El reproductor está fuera, en la barra de abajo,
@@ -720,7 +720,7 @@ private fun Procesando(reunion: Reunion, transcripcion: List<Segmento>?, avance:
 
 /** Un papel azul que termina rasgado. Arriba sale de abajo del header; si hay un aviso antes, también está rasgado. */
 @Composable
-private fun PapelDeEstado(bajoElHeader: Boolean, contenido: @Composable () -> Unit) {
+internal fun PapelDeEstado(bajoElHeader: Boolean, contenido: @Composable () -> Unit) {
     Column(
         Modifier.sangrar(20.dp).fillMaxWidth()
             .papelSuelto(Pizarra.colores.fondoTareas, semilla = 52, rasgadoArriba = !bajoElHeader, pintado = avanceDeFranja(0))
@@ -1167,49 +1167,8 @@ private fun FilaSegmentoSinHablante(segmento: Segmento, resaltado: Boolean, onEs
 
 private const val PESTANA_RESUMEN = 0
 private const val PESTANA_TRANSCRIPCION = 1
+private val PESTANAS = listOf(R.string.pestana_resumen, R.string.transcripcion_titulo)
 
-/**
- * Pestañas Resumen / Transcripción: áreas de 52 dp, sin divisor. El trazo de 64×7 dp marca la activa
- * y acompaña al dedo mientras se desliza la página. [posicion] va de 0 a 1 entre las dos pestañas.
- */
-@Composable
-private fun Pestanas(seleccionada: Int, posicion: () -> Float, onElegir: (Int) -> Unit) {
-    val colores = Pizarra.colores
-    val titulos = listOf(R.string.pestana_resumen, R.string.transcripcion_titulo)
-    Box(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
-            titulos.forEachIndexed { i, titulo ->
-                val activa = i == seleccionada
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) })
-                        .padding(bottom = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(titulo),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (activa) colores.tinta else colores.tinta2,
-                    )
-                }
-            }
-        }
-        // Mide lo mismo que una pestaña: correrlo su propio ancho lo lleva a la siguiente.
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(1f / titulos.size)
-                .graphicsLayer { translationX = size.width * posicion() }
-                .padding(bottom = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Trazo(colores.tinta, ancho = 64.dp, alto = 7.dp)
-        }
-    }
-}
 
 /** Reproductor fijo abajo: Reproducir o Pausar, barra de avance y "12:40 / 47:12". */
 @OptIn(ExperimentalMaterial3Api::class)

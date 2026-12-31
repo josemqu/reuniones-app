@@ -68,7 +68,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
+import app.reuniones.conversaciones.Conversacion
+import app.reuniones.reuniones.FilaDeConversacion
 import app.reuniones.reuniones.FilaDeLista
+import app.reuniones.reuniones.FilaDeReunion
 import app.reuniones.reuniones.GrupoDeFecha
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.AvisoDeSaldo
@@ -97,6 +100,7 @@ fun ListaScreen(
     onGrabar: () -> Unit = {},
     onCargarAudio: () -> Unit = {},
     onAbrir: (Reunion) -> Unit = {},
+    onAbrirConversacion: (Conversacion) -> Unit = {},
     onAbrirMencion: (Reunion, Mencion) -> Unit = { reunion, _ -> onAbrir(reunion) },
     onReintentar: (Reunion) -> Unit = {},
     onMarcarTarea: (TareaAbierta) -> Unit,
@@ -195,26 +199,29 @@ fun ListaScreen(
                         EtiquetaDeGrupo(
                             grupo.grupo,
                             abierto = abierto,
-                            cantidad = grupo.filas.size,
+                            filas = grupo.filas,
                             onTocar = if (buscando) null else ({ plegado = plegado + (grupo.grupo.clave to abierto) }),
                         )
                     }
                     val dibujarFila = @Composable { fila: FilaDeLista ->
-                        FilaReunion(
-                            fila,
-                            tiempoGrabado = tiempoGrabado,
-                            onClick = { onAbrir(fila.reunion) },
-                            onReintentar = { onReintentar(fila.reunion) },
-                            onAjustes = onAjustes,
-                        )
+                        when (fila) {
+                            is FilaDeReunion -> FilaReunion(
+                                fila,
+                                tiempoGrabado = tiempoGrabado,
+                                onClick = { onAbrir(fila.reunion) },
+                                onReintentar = { onReintentar(fila.reunion) },
+                                onAjustes = onAjustes,
+                            )
+                            is FilaDeConversacion -> FilaConversacion(fila, onClick = { onAbrirConversacion(fila.conversacion) })
+                        }
                         HorizontalDivider(color = colores.divisor)
                     }
                     // Las primeras filas, que llenan la pantalla, se despliegan. El resto queda fuera de la vista: solo aparece,
                     // para que un grupo largo no se dibuje entero al abrirlo.
-                    items(grupo.filas.take(FILAS_QUE_SE_DESPLIEGAN), key = { it.reunion.id }) { fila ->
+                    items(grupo.filas.take(FILAS_QUE_SE_DESPLIEGAN), key = { it.clave }) { fila ->
                         Desplegable(abierto) { dibujarFila(fila) }
                     }
-                    if (abierto) items(grupo.filas.drop(FILAS_QUE_SE_DESPLIEGAN), key = { it.reunion.id }) { fila ->
+                    if (abierto) items(grupo.filas.drop(FILAS_QUE_SE_DESPLIEGAN), key = { it.clave }) { fila ->
                         Column(Modifier.animateItem(placementSpec = null, fadeOutSpec = null)) { dibujarFila(fila) }
                     }
                 }
@@ -265,10 +272,10 @@ private val GruposTocados = Saver<Map<String, Boolean>, ArrayList<String>>(
 
 /**
  * La etiqueta de un grupo (Hoy, Esta semana, Este mes, Antes). Tocarla abre o pliega el grupo; plegado, dice cuántas
- * Reuniones tiene. Sin [onTocar] (mientras se busca) no se puede plegar y no muestra la flecha.
+ * Reuniones y Conversaciones tiene. Sin [onTocar] (mientras se busca) no se puede plegar y no muestra la flecha.
  */
 @Composable
-private fun EtiquetaDeGrupo(grupo: GrupoDeFecha, abierto: Boolean, cantidad: Int, onTocar: (() -> Unit)?) {
+private fun EtiquetaDeGrupo(grupo: GrupoDeFecha, abierto: Boolean, filas: List<FilaDeLista>, onTocar: (() -> Unit)?) {
     val colores = Pizarra.colores
     val giro by giroDeFlecha(abierto, gradosAbierta = 0f, gradosCerrada = -90f)
     val estado = stringResource(if (abierto) R.string.grupo_abierto else R.string.grupo_plegado)
@@ -288,7 +295,7 @@ private fun EtiquetaDeGrupo(grupo: GrupoDeFecha, abierto: Boolean, cantidad: Int
     ) {
         Trazo(colores.tinta, ancho = 20.dp, alto = 6.dp)
         Text(
-            grupo.nombre.uppercase() + if (abierto) "" else " · " + pluralStringResource(R.plurals.grupo_cantidad, cantidad, cantidad),
+            grupo.nombre.uppercase() + if (abierto) "" else " · " + textoDeCantidades(filas),
             style = MaterialTheme.typography.labelMedium,
             color = colores.tinta2,
             modifier = Modifier.weight(1f),
@@ -299,6 +306,16 @@ private fun EtiquetaDeGrupo(grupo: GrupoDeFecha, abierto: Boolean, cantidad: Int
     }
 }
 
+/** "2 Reuniones · 1 Conversación". Lo que no hay no se nombra. */
+@Composable
+private fun textoDeCantidades(filas: List<FilaDeLista>): String {
+    val reuniones = filas.count { it is FilaDeReunion }
+    val conversaciones = filas.size - reuniones
+    return listOfNotNull(
+        if (reuniones > 0) pluralStringResource(R.plurals.grupo_cantidad, reuniones, reuniones) else null,
+        if (conversaciones > 0) pluralStringResource(R.plurals.grupo_cantidad_conversaciones, conversaciones, conversaciones) else null,
+    ).joinToString(" · ")
+}
 
 @Composable
 private fun ListaVacia(modifier: Modifier = Modifier) {

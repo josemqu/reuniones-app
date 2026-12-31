@@ -3,6 +3,10 @@ package app.reuniones
 import android.app.Application
 import app.reuniones.claves.ClavesCifradas
 import app.reuniones.claves.Proveedor
+import app.reuniones.conversaciones.Conversaciones
+import app.reuniones.datos.ArchivosDeChatsEnDisco
+import app.reuniones.datos.RepositorioDeConversacionesRoom
+import app.reuniones.datos.duracionDeAudio
 import app.reuniones.datos.BaseDeDatos
 import app.reuniones.datos.EstadoDeLaBase
 import app.reuniones.datos.RepositorioRoom
@@ -21,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 import app.reuniones.datos.ClavesDeSaldo
 import app.reuniones.reuniones.ConsultaDeSaldo
 import app.reuniones.saldo.LectorDeSaldoElevenLabs
@@ -93,5 +98,23 @@ class ReunionesApp : Application() {
             // Al terminar o fallar la descarga, las Reuniones que esperaban el modelo vuelven a la cola.
             alcance.launch { reuniones.vigilarLaDescarga() }
         }
+    }
+
+    /** Las Conversaciones de WhatsApp. Solo con la base lista, igual que [reuniones]. */
+    val conversaciones: Conversaciones by lazy {
+        val base = checkNotNull(preparacion.base) { "La base todavía no está lista" }
+        Conversaciones(
+            repositorio = RepositorioDeConversacionesRoom(base.conversaciones()),
+            archivos = ArchivosDeChatsEnDisco(
+                temporal = File(filesDir, "chat-recibido"),
+                conversaciones = File(filesDir, "conversaciones"),
+                duracion = ::duracionDeAudio,
+            ),
+        )
+    }
+
+    /** Hace algo con las Conversaciones que no se corta al girar la pantalla ni al cambiar de app. Espera a que la base esté lista. */
+    fun conLasConversaciones(hacer: suspend Conversaciones.() -> Unit) {
+        alcance.launch { if (prepararBase()) conversaciones.hacer() }
     }
 }

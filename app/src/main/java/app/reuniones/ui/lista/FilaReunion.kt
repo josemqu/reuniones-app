@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,14 +44,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.reuniones.R
 import app.reuniones.reuniones.CuentasDelResumen
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
-import app.reuniones.reuniones.FilaDeLista
+import app.reuniones.reuniones.FilaDeReunion
 import app.reuniones.reuniones.HablanteDeFila
+import app.reuniones.reuniones.HojaDeCalendario
 import app.reuniones.reuniones.Reunion
 import app.reuniones.reuniones.hojaDeCalendario
 import app.reuniones.ui.ChipEstado
@@ -74,7 +77,7 @@ import java.time.ZoneId
  */
 @Composable
 internal fun FilaReunion(
-    fila: FilaDeLista,
+    fila: FilaDeReunion,
     tiempoGrabado: Duration,
     onClick: () -> Unit,
     onReintentar: () -> Unit,
@@ -108,14 +111,11 @@ internal fun FilaReunion(
     }
 }
 
-/** Hoja de calendario de 72 dp: el mes en la banda y el día en grande. La banda tiene color propio en el mes actual y es roja grabando. */
+/** La hoja de una Reunión. La banda tiene color propio en el mes actual y es roja grabando. */
 @Composable
 private fun Hoja(reunion: Reunion) {
     val colores = Pizarra.colores
-    val assets = LocalContext.current.assets
-    val estiloDia = remember(assets) { estiloDiaDeCalendario(assets) }
     val hoja = hojaDeCalendario(reunion.inicio, Instant.now(), ZoneId.systemDefault())
-    val leida = formatoDia(reunion.inicio)
     val grabando = reunion.estado == EstadoReunion.GRABANDO
     val enCurso = grabando || reunion.estado == EstadoReunion.PAUSADA
     val banda = when {
@@ -123,10 +123,36 @@ private fun Hoja(reunion: Reunion) {
         hoja.esDelMesActual -> colores.mesActual
         else -> colores.tinta
     }
+    HojaDeUnaFila(
+        hoja,
+        leida = formatoDia(reunion.inicio),
+        banda = banda,
+        fondo = if (enCurso) colores.fondo else colores.chip,
+        tintaDeLaBanda = if (grabando) colores.sobreGrabando else colores.fondo,
+    )
+}
+
+/**
+ * Hoja de calendario de 72 dp: el mes en la banda y el día en grande. TalkBack lee [leida].
+ * [abajo] es lo que la [forma] ocupa por debajo de la hoja, como la cola de un globo.
+ */
+@Composable
+internal fun HojaDeUnaFila(
+    hoja: HojaDeCalendario,
+    leida: String,
+    banda: Color,
+    fondo: Color,
+    tintaDeLaBanda: Color,
+    forma: Shape = RoundedCornerShape(12.dp),
+    abajo: Dp = 0.dp,
+) {
+    val colores = Pizarra.colores
+    val assets = LocalContext.current.assets
+    val estiloDia = remember(assets) { estiloDiaDeCalendario(assets) }
     // El cuadrado no crece con el tamaño de letra del teléfono: su texto tampoco. La fecha se lee entera con TalkBack.
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
         Column(
-            Modifier.size(72.dp).volumen(RoundedCornerShape(12.dp), if (enCurso) colores.fondo else colores.chip).clip(RoundedCornerShape(12.dp))
+            Modifier.size(72.dp).volumen(forma, fondo).clip(forma)
                 .clearAndSetSemantics { contentDescription = leida },
         ) {
             Box(
@@ -136,11 +162,11 @@ private fun Hoja(reunion: Reunion) {
                 Text(
                     hoja.mes,
                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 14.sp),
-                    color = if (grabando) colores.sobreGrabando else colores.fondo,
+                    color = tintaDeLaBanda,
                     maxLines = 1,
                 )
             }
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().padding(bottom = abajo), contentAlignment = Alignment.Center) {
                 Text(hoja.dia, style = estiloDia, color = colores.tinta, maxLines = 1)
             }
         }
@@ -175,13 +201,13 @@ private fun Datos(reunion: Reunion, hablantes: List<HablanteDeFila>, fondo: Colo
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (hablantes.isNotEmpty()) Imanes(hablantes, fondo)
+        if (hablantes.isNotEmpty()) Imanes(hablantes, fondo, R.plurals.cuenta_hablantes)
     }
 }
 
 /** Tercera línea, de 24 dp: el estado mientras no hay Resumen; después, sus cuentas. */
 @Composable
-private fun TerceraLinea(fila: FilaDeLista, tiempoGrabado: Duration) {
+private fun TerceraLinea(fila: FilaDeReunion, tiempoGrabado: Duration) {
     val colores = Pizarra.colores
     val estado = fila.reunion.estado
     val error = fila.reunion.error
@@ -289,10 +315,10 @@ private fun Cuentas(cuentas: CuentasDelResumen, modifier: Modifier) {
 
 private class ParteContada(val cantidad: Int, val tinta: Color, val fondo: Color, val plural: Int)
 
-/** Imanes superpuestos de los Hablantes, hasta 4. TalkBack lee cuántos son. */
+/** Imanes superpuestos de los Hablantes o de los Autores, hasta 4. TalkBack lee cuántos son, con el plural [cuenta]. */
 @Composable
-private fun Imanes(hablantes: List<HablanteDeFila>, fondo: Color) {
-    val leida = pluralStringResource(R.plurals.cuenta_hablantes, hablantes.size, hablantes.size)
+internal fun Imanes(hablantes: List<HablanteDeFila>, fondo: Color, cuenta: Int) {
+    val leida = pluralStringResource(cuenta, hablantes.size, hablantes.size)
     // Cada imán de 24 dp se mete 6 dp bajo el anterior; el borde del color del fondo los separa.
     Row(
         Modifier.padding(start = 8.dp).clearAndSetSemantics { contentDescription = leida },
