@@ -757,26 +757,13 @@ class Reuniones(
         val hacer: suspend (Reunion) -> Unit,
     )
 
-    /**
-     * Sin el modelo no se transcribe: pide la descarga si no corre, o cuenta por qué falló. Siempre lanza:
-     * [TipoFallo.FALTA_EL_MODELO] (la Reunión espera y sigue sola cuando el modelo esté) o [TipoFallo.FALLO_LA_DESCARGA].
-     * La descarga fallida no se toca: Ajustes sigue mostrando la causa hasta que alguien reintente ([reintentar]).
-     */
-    private fun fallarSinElModelo(): Nothing {
-        val descarga = descargador.estado.value
-        if (descarga is EstadoDeLaDescarga.Fallida) {
-            throw FalloDeServicio(TipoFallo.FALLO_LA_DESCARGA, "Falló la descarga del modelo", detalle = descarga.mensaje)
-        }
-        descargador.pedir()
-        throw FalloDeServicio(TipoFallo.FALTA_EL_MODELO, "Falta descargar el modelo")
-    }
 
     /**
-     * Transcribe en el teléfono. Sin el modelo no llama a nadie ([fallarSinElModelo]).
+     * Transcribe en el teléfono. Sin el modelo no llama a nadie ([DescargadorDelModelo.fallarSinElModelo]).
      * No gasta Saldo ni suma Costo, y nunca prueba con ElevenLabs.
      */
     private suspend fun transcribirEnElTelefono(reunion: Reunion, ruta: String) {
-        if (!almacenDelModelo.estaListo()) fallarSinElModelo()
+        if (!almacenDelModelo.estaListo()) descargador.fallarSinElModelo()
         val segmentos = transcriptorEnElTelefono.transcribir(ruta) { avanzado(reunion.id, it) }
         // Si la borraron mientras se transcribía, no queda una Transcripción suelta. Si borraron el modelo, la Reunión
         // volvió a Sin transcribir: esta Transcripción tampoco se guarda.
@@ -970,7 +957,7 @@ class Reuniones(
 
     companion object {
         /** Cuánto se espera tras la Transcripción antes de leer el Saldo: ElevenLabs tarda hasta 15 s en contarla. */
-        private val ESPERA_ANTES_DE_LEER_EL_SALDO: Duration = Duration.ofSeconds(8)
+        internal val ESPERA_ANTES_DE_LEER_EL_SALDO: Duration = Duration.ofSeconds(8)
 
         /** Cada cuánto se recalcula el avance estimado de un paso, en milisegundos. */
         private const val CADA_CUANTO_AVANZA: Long = 500

@@ -1,5 +1,6 @@
 package app.reuniones.reuniones
 
+import app.reuniones.conversaciones.AvanceDeAudios
 import app.reuniones.conversaciones.Conversacion
 import java.text.Normalizer
 import java.time.Instant
@@ -47,15 +48,22 @@ data class FilaDeConversacion(
     override val textoBuscable: String,
     /** Las cuentas de su Resumen. Null sin Resumen. */
     val cuentas: CuentasDelResumen? = null,
+    /** «Transcribiendo audio 3 de 6». Null si no se está transcribiendo. */
+    val avance: AvanceDeAudios? = null,
 ) : FilaDeLista {
     override val clave get() = "conversacion-${conversacion.id}"
     override fun momento(zona: ZoneId): LocalDateTime = conversacion.ultimoMensaje
     val autores: List<HablanteDeFila> get() = conversacion.autores.map { HablanteDeFila(it.numero, it.nombre) }
 }
 
-internal fun filaDeLista(conversacion: Conversacion, resumen: Resumen? = null): FilaDeConversacion = FilaDeConversacion(
+internal fun filaDeLista(
+    conversacion: Conversacion,
+    resumen: Resumen? = null,
+    avance: AvanceDeAudios? = null,
+): FilaDeConversacion = FilaDeConversacion(
     conversacion,
     textoBuscable = normalizar(conversacion.titulo + "\n" + conversacion.nombreDelChat),
+    avance = avance,
     cuentas = resumen?.let { CuentasDelResumen(it.temas.size, it.decisiones.size, it.tareas.size, it.pendientes.size) },
 )
 

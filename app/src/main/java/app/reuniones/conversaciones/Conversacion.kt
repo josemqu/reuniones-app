@@ -37,6 +37,7 @@ data class Conversacion(
     val tiempoResumir: Duration? = null,
 ) {
     val titulo: String get() = tituloPuesto ?: nombreDelChat
+    internal val enElTelefono: Boolean get() = forma == FormaDeTranscripcion.EN_EL_TELEFONO
 }
 
 /** Quien mandó un mensaje. [numero] va desde 1, por orden de aparición en la Conversación, y no cambia. */
@@ -101,7 +102,11 @@ enum class EstadoDeAudio {
 
 /** Lo que se lee de un mensaje: su marca, si tiene, y su texto. */
 fun Mensaje.textoVisible(): String {
-    val marca = if (audio?.estado == EstadoDeAudio.NO_LLEGO) "[audio que no llegó]" else tipo.marca
+    val marca = when (audio?.estado) {
+        EstadoDeAudio.NO_LLEGO -> "[audio que no llegó]"
+        EstadoDeAudio.SIN_VOZ -> "[audio sin voz]"
+        else -> tipo.marca
+    }
     return listOfNotNull(marca, texto.takeIf { it.isNotEmpty() }).joinToString("\n")
 }
 

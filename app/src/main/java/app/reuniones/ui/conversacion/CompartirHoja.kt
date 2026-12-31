@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.reuniones.R
 import app.reuniones.conversaciones.ChatEnLaHoja
+import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.ui.BotonDeTinta
 import app.reuniones.ui.BotonPlano
 import app.reuniones.ui.FilaDeBotones
@@ -52,6 +53,7 @@ fun CompartirHoja(
     onCrear: () -> Unit,
     onCancelar: () -> Unit,
     onVerLosPasos: () -> Unit = {},
+    onElegirForma: (FormaDeTranscripcion?) -> Unit,
 ) {
     HojaRasgada(onCerrar = onCancelar) { bajarY ->
         when (chat) {
@@ -101,8 +103,13 @@ fun CompartirHoja(
                     )
                 }
                 Texto(stringResource(R.string.chat_dias_borra))
-                // Sin audios, el Resumen se escribe enseguida y gasta Saldo de Anthropic; con audios, se pide aparte.
-                Texto(stringResource(if (chat.cuenta.audios == 0) R.string.chat_resumen_claude else R.string.chat_resumen_claude_con_audios))
+                val permiso = chat.permiso
+                if (permiso != null) {
+                    Spacer(Modifier.height(20.dp))
+                    PermisoDeAudios(permiso, onElegir = onElegirForma)
+                }
+                // Sin audios que transcribir, el Resumen es lo único que se cobra; con ellos, se cobra aparte.
+                Texto(stringResource(if (permiso == null) R.string.chat_resumen_claude else R.string.chat_resumen_claude_con_audios))
                 if (chat.sinAudios) {
                     Texto(stringResource(R.string.chat_aviso_sin_audios))
                 } else if (chat.cuenta.audiosQueNoLlegaron > 0) {

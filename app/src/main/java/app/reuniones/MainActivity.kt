@@ -507,12 +507,14 @@ private fun AppReuniones(
                 val conversacion by remember(id) { conversaciones.conversacion(id) }.collectAsState(initial = null)
                 val mensajes by remember(id) { conversaciones.mensajes(id) }.collectAsState(initial = emptyList())
                 val resumenDeConversacion by remember(id) { conversaciones.resumen(id) }.collectAsState(initial = null)
+                val avanceDeAudios by remember(id) { conversaciones.avance(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                     ConversacionScreen(
                         conversacion = it,
                         mensajes = mensajes,
                         resumen = resumenDeConversacion,
+                        avance = avanceDeAudios,
                         onVolver = { conversacionAbierta = NINGUNA },
                         onAjustes = { enAjustes = true },
                         onReintentar = { conLasConversaciones { reintentar(id) } },
@@ -576,6 +578,7 @@ private fun AppReuniones(
             onCrear = { conLasConversaciones { crear() } },
             onCancelar = { conLasConversaciones { cancelar() } },
             onVerLosPasos = { noEstaWhatsApp = false; cargar = PasoDeCarga.PASOS },
+            onElegirForma = conversaciones::elegirForma,
         )
     }
 

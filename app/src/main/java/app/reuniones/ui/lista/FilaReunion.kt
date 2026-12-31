@@ -275,11 +275,13 @@ private fun AccionDelError(reunion: Reunion, onReintentar: () -> Unit, onAjustes
     }
 }
 
-/** Barra de 4 dp al lado del chip. Esperando internet no avanza: queda [quieto]. */
+/** Barra de 4 dp al lado del chip. Esperando internet no avanza: queda [quieto]. Con [fraccion], de 0 a 1, muestra cuánto va. */
 @Composable
-private fun Avance(quieto: Boolean, modifier: Modifier) {
+internal fun Avance(quieto: Boolean, modifier: Modifier, fraccion: Float? = null) {
     val colores = Pizarra.colores
-    if (quieto) {
+    if (fraccion != null) {
+        LinearProgressIndicator(progress = { fraccion }, modifier = modifier.height(4.dp), color = colores.tinta, trackColor = colores.divisor, strokeCap = StrokeCap.Round)
+    } else if (quieto) {
         LinearProgressIndicator(progress = { 0.3f }, modifier = modifier.height(4.dp), color = colores.tinta2, trackColor = colores.divisor, strokeCap = StrokeCap.Round)
     } else {
         LinearProgressIndicator(modifier = modifier.height(4.dp), color = colores.tinta, trackColor = colores.divisor, strokeCap = StrokeCap.Round)

@@ -4,7 +4,10 @@ import app.reuniones.conversaciones.ChatEnLaHoja.Motivo
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FilaDeConversacion
 import app.reuniones.reuniones.FilaDeReunion
+import app.reuniones.reuniones.FormaDeTranscripcion
+import app.reuniones.reuniones.Precios
 import app.reuniones.reuniones.Reunion
+import app.reuniones.reuniones.SinModelo
 import app.reuniones.reuniones.agruparPorFecha
 import app.reuniones.reuniones.buscar
 import app.reuniones.reuniones.juntarFilas
@@ -62,6 +65,16 @@ class ConversacionesTest {
             OpcionDeDias.ULTIMOS_7 to CuentaDeDias(5, 3, 1, 1),
             OpcionDeDias.TODO to CuentaDeDias(5, 3, 1, 1),
         ),
+        permiso = PermisoDeTranscribir(
+            audios = 1,
+            duracion = Duration.ofSeconds(30),
+            dolares = Precios.dolaresDeTranscribir(Duration.ofSeconds(30)),
+            tiempoEnLaNube = Duration.ofSeconds(15),
+            tiempoEnElTelefono = Duration.ofMillis(7_500),
+            forma = FormaDeTranscripcion.EN_LA_NUBE,
+            modeloListo = false,
+            pesoDelModelo = SinModelo.PESO_APROXIMADO_EN_BYTES,
+        ),
     )
 
     @Test
@@ -83,6 +96,7 @@ class ConversacionesTest {
     @Test
     fun `crear guarda solo el ultimo dia con mensajes y borra el resto`() = runTest {
         conversaciones.recibir(chat)
+        conversaciones.elegirForma(null)
         conversaciones.crear()
 
         val id = (conversaciones.enLaHoja.value as ChatEnLaHoja.Creada).id

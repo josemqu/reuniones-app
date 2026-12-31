@@ -100,6 +100,7 @@ class DiasDelChatTest {
     fun `crear guarda solo los dias elegidos y sus audios`() = runTest {
         leer()
         conversaciones.elegirDias(OpcionDeDias.ULTIMOS_3)
+        conversaciones.elegirForma(null)
         conversaciones.crear()
 
         val id = (conversaciones.enLaHoja.value as ChatEnLaHoja.Creada).id
