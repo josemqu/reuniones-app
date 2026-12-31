@@ -125,7 +125,7 @@ class LeerChatTest {
     @Test
     fun `el nombre del chat sale del archivo de texto o del ZIP`() = runTest {
         val hola = "30/12/2026, 09:06 - Ana Inventada: Hola"
-        fun leido(nombre: String) = ChatEnLaHoja.Leido(nombre, LocalDate.of(2026, 12, 30), mensajes = 1, audios = 0)
+        fun leido(nombre: String) = hojaDeUnDia(nombre, LocalDate.of(2026, 12, 30), mensajes = 1)
 
         assertEquals(leido("Ana v. 2"), alLeer(ChatInventado(hola, nombre = "x.zip", archivoDeTexto = "Chat de WhatsApp con Ana v. 2.txt")))
         assertEquals(leido("Ana"), alLeer(ChatInventado(hola, nombre = "Chat de WhatsApp con Ana.zip", archivoDeTexto = "_chat.txt")))

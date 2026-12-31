@@ -136,6 +136,12 @@ fun hojaDeCalendario(dia: LocalDate, hoy: LocalDate): HojaDeCalendario {
     )
 }
 
+/** La hoja de una Conversación de varios días: "27–28", con el mes del último día. De un solo día, la de ese día. */
+fun hojaDeCalendario(primero: LocalDate, ultimo: LocalDate, hoy: LocalDate): HojaDeCalendario {
+    val hoja = hojaDeCalendario(ultimo, hoy)
+    return if (primero == ultimo) hoja else hoja.copy(dia = "${primero.dayOfMonth}–${ultimo.dayOfMonth}")
+}
+
 /**
  * Agrupa por día (ver [FilaDeLista.momento]), en el orden de la lista: Hoy, Esta semana (los 6 días anteriores), Este mes (el resto
  * del mes actual) y Antes (todo lo anterior al mes actual). Los grupos vacíos no están.

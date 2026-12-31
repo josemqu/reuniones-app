@@ -85,6 +85,12 @@ interface ArchivosDeChats {
      */
     suspend fun recibido(): ChatRecibido?
 
+    /**
+     * Lo que dura cada audio de [nombres] del ZIP recibido, sin dejar nada guardado. Sin dato (null) si no se puede medir.
+     * Un nombre que el ZIP no trae no está en el resultado.
+     */
+    suspend fun duraciones(nombres: List<String>): Map<String, Duration?>
+
     /** Vacía el lugar temporal. */
     suspend fun descartarRecibido()
 

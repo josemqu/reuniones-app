@@ -125,7 +125,7 @@ fun TranscribirDialog(
 
 /** Una opción con botón de radio, texto e ícono. La elegida lleva borde de tinta y una sombra suave. */
 @Composable
-internal fun OpcionConRadio(titulo: String, detalle: String, icono: Int, elegida: Boolean, onClick: () -> Unit) {
+internal fun OpcionConRadio(titulo: String, detalle: String, icono: Int?, elegida: Boolean, onClick: () -> Unit) {
     val colores = Pizarra.colores
     val forma = RoundedCornerShape(14.dp)
     Row(
@@ -143,7 +143,7 @@ internal fun OpcionConRadio(titulo: String, detalle: String, icono: Int, elegida
             Text(titulo, style = MaterialTheme.typography.titleMedium, color = colores.tinta)
             Text(detalle, style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
         }
-        Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
+        if (icono != null) Icon(painterResource(icono), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
     }
 }
 

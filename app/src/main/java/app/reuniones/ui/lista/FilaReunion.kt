@@ -167,7 +167,9 @@ internal fun HojaDeUnaFila(
                 )
             }
             Box(Modifier.fillMaxSize().padding(bottom = abajo), contentAlignment = Alignment.Center) {
-                Text(hoja.dia, style = estiloDia, color = colores.tinta, maxLines = 1)
+                // Varios días ("27–28") no entran con la letra grande de un día solo.
+                val estilo = if (hoja.dia.length > 2) estiloDia.copy(fontSize = 22.sp, lineHeight = 26.sp) else estiloDia
+                Text(hoja.dia, style = estilo, color = colores.tinta, maxLines = 1, softWrap = false)
             }
         }
     }

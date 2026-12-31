@@ -84,6 +84,7 @@ import app.reuniones.ui.avanceDeFranja
 import app.reuniones.ui.detalleError
 import app.reuniones.ui.esDeClave
 import app.reuniones.ui.formatoDia
+import app.reuniones.ui.formatoDias
 import app.reuniones.ui.formatoHora
 import app.reuniones.ui.lista.ImanDeNumero
 import app.reuniones.ui.lista.textoDeCuentas
@@ -168,7 +169,7 @@ fun ConversacionScreen(
                         Text(conversacion.titulo, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                formatoDia(conversacion.ultimoMensaje.toLocalDate()) + " · " +
+                                formatoDias(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()) + " · " +
                                     textoDeCuentas(conversacion.cantidadDeMensajes, conversacion.cantidadDeAudios),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colores.tinta2,

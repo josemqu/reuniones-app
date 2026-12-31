@@ -1,6 +1,7 @@
 package app.reuniones.reuniones
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -21,6 +22,15 @@ class HojaDeCalendarioTest {
     @Test
     fun `una Reunión de otro año lleva también el año, y su diciembre no es el mes actual`() {
         assertEquals(HojaDeCalendario("18", "DIC 25", esDelMesActual = false), hoja("2025-12-18T13:05:00Z"))
+    }
+
+    @Test
+    fun `varios días llevan el primero y el último, con el mes del último`() {
+        val hoy = LocalDate.of(2026, 12, 20)
+        assertEquals(HojaDeCalendario("27–28", "DIC 25", esDelMesActual = false), hojaDeCalendario(LocalDate.of(2025, 12, 27), LocalDate.of(2025, 12, 28), hoy))
+        assertEquals(HojaDeCalendario("18–20", "DIC", esDelMesActual = true), hojaDeCalendario(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 20), hoy))
+        // Un solo día es la hoja de siempre.
+        assertEquals(HojaDeCalendario("20", "DIC", esDelMesActual = true), hojaDeCalendario(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 20), hoy))
     }
 
     @Test

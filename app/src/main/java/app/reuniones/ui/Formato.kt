@@ -31,6 +31,10 @@ fun formatoDia(instante: Instant): String =
 /** "jue 18 dic". */
 fun formatoDia(dia: LocalDate): String = DIA.format(dia).replace(".", "")
 
+/** "vie 27 dic – sáb 28 dic". De un solo día, como [formatoDia]. */
+fun formatoDias(primero: LocalDate, ultimo: LocalDate): String =
+    if (primero == ultimo) formatoDia(ultimo) else formatoDia(primero) + " – " + formatoDia(ultimo)
+
 /** Un número en castellano: punto de miles (también desde 1.000) y coma decimal. DecimalFormat no es seguro entre hilos. */
 private fun numeroEspanol(patron: String) =
     DecimalFormat(patron, DecimalFormatSymbols(ESPANOL)).apply { roundingMode = RoundingMode.HALF_UP }
