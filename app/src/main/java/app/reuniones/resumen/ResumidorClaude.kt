@@ -1,5 +1,6 @@
 package app.reuniones.resumen
 
+import app.reuniones.conversaciones.ResumidorDeConversacion
 import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.FalloDeServicio
 import app.reuniones.reuniones.Mencion
@@ -11,6 +12,8 @@ import app.reuniones.reuniones.Tarea
 import app.reuniones.reuniones.TipoFallo
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -32,6 +35,7 @@ import okhttp3.Request
 import app.reuniones.servicios.SERVICIO_ANTHROPIC
 import app.reuniones.servicios.claveDe
 import app.reuniones.servicios.enviar
+import app.reuniones.servicios.enviarEnChorro
 import app.reuniones.servicios.mencionAJson
 import app.reuniones.servicios.puntosDesdeJson
 import app.reuniones.servicios.tareasDesdeJson
@@ -50,7 +54,7 @@ class ResumidorClaude(
     private val clave: () -> String?,
     private val urlBase: String = "https://api.anthropic.com",
     private val cliente: OkHttpClient = clientePorDefecto,
-) : Resumidor {
+) : Resumidor, ResumidorDeConversacion {
 
     override suspend fun resumir(transcripcion: String, conHablantes: Boolean): Resumida = withContext(Dispatchers.IO) {
         val clave = claveDe(SERVICIO, clave)
@@ -80,6 +84,81 @@ class ResumidorClaude(
             .build()
 
         leer(cliente.enviar(SERVICIO, pedido))
+    }
+
+    /**
+     * Resume los mensajes de un chat (ver [app.reuniones.conversaciones.pedidoDeResumen]). Admite hasta [MAX_TOKENS_CONVERSACION] tokens de salida.
+     * Va en chorro (`stream`): una salida tan larga puede tardar más de los 10 minutos que se esperan una respuesta entera,
+     * y las redes cortan una conexión callada. Si Claude corta por largo, lanza [TipoFallo.RESUMEN_CORTADO] con el uso que se cobró.
+     */
+    override suspend fun resumirConversacion(mensajes: String, dias: String): Resumida = withContext(Dispatchers.IO) {
+        val clave = claveDe(SERVICIO, clave)
+        val cuerpo = buildJsonObject {
+            put("model", MODELO)
+            put("max_tokens", MAX_TOKENS_CONVERSACION)
+            put("stream", true)
+            putJsonArray("messages") {
+                add(
+                    buildJsonObject {
+                        put("role", "user")
+                        put("content", PROMPT_CONVERSACION.replace("{{DIAS}}", dias).replace("{{MENSAJES}}", mensajes))
+                    },
+                )
+            }
+            putJsonObject("output_config") {
+                putJsonObject("format") {
+                    put("type", "json_schema")
+                    put("schema", ESQUEMA_CONVERSACION)
+                }
+            }
+        }
+        val pedido = Request.Builder()
+            .url(urlBase.trimEnd('/') + "/v1/messages")
+            .header("x-api-key", clave)
+            .header("anthropic-version", VERSION_API)
+            .header("accept", "text/event-stream")
+            .post(cuerpo.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+        val contexto = currentCoroutineContext()
+        val respuesta = RespuestaEnChorro()
+        cliente.enviarEnChorro(SERVICIO, pedido) { linea ->
+            // Un trabajo que Android cortó deja de leer enseguida.
+            contexto.ensureActive()
+            respuesta.linea(linea)
+        }
+        leerConversacion(respuesta)
+    }
+
+    private fun leerConversacion(respuesta: RespuestaEnChorro): Resumida = try {
+        val uso = respuesta.uso()
+        // Cortada por largo: el JSON quedó incompleto y otro intento cortaría igual. Claude igual cobró los tokens.
+        if (respuesta.parada == "max_tokens") {
+            throw FalloDeServicio(TipoFallo.RESUMEN_CORTADO, "Claude cortó el Resumen por largo", costo = uso)
+        }
+        check(respuesta.parada != null) { "La respuesta terminó antes de tiempo" }
+        val resumen = Json.parseToJsonElement(respuesta.texto.toString()).jsonObject
+        Resumida(
+            resumen = Resumen(
+                // El título de una Conversación es el nombre del chat: el de Claude no se pide ni se usa.
+                titulo = "",
+                temas = textos(resumen["temas"]),
+                // La Mención es el número de un mensaje, guardado como los milisegundos de [Mencion].
+                decisiones = puntosDesdeJson(resumen["decisiones"]),
+                tareas = tareasDesdeJson(resumen["tareas"]),
+                pendientes = puntosDesdeJson(resumen["pendientes"]),
+            ),
+            tokensEntrada = uso?.tokensEntrada,
+            tokensSalida = uso?.tokensSalida,
+        )
+    } catch (e: IllegalArgumentException) {
+        // JSON roto (SerializationException es un IllegalArgumentException).
+        throw noSeEntiende(e)
+    } catch (e: IllegalStateException) {
+        // La respuesta se cortó sin decir cómo terminó.
+        throw noSeEntiende(e)
+    } catch (e: NullPointerException) {
+        throw noSeEntiende(e)
     }
 
     private fun leer(json: String): Resumida = try {
@@ -149,10 +228,56 @@ class ResumidorClaude(
             ),
         )
 
+    /** Lo que llega de una respuesta en chorro: el texto que Claude escribe de a pedazos, cómo terminó y los tokens que usó. */
+    private class RespuestaEnChorro {
+        val texto = StringBuilder()
+        var parada: String? = null
+        private var entrada: Long? = null
+        private var salida: Long? = null
+
+        fun linea(linea: String) {
+            if (!linea.startsWith("data:")) return
+            // Una línea que no es JSON se ignora: si faltaba algo importante, el Resumen no se entiende y falla después.
+            val evento = runCatching { Json.parseToJsonElement(linea.removePrefix("data:").trim()).jsonObject }.getOrNull() ?: return
+            when (evento["type"]?.jsonPrimitive?.contentOrNull) {
+                "message_start" -> (evento["message"] as? JsonObject)?.let { leerUso(it["usage"]) }
+                "content_block_delta" -> (evento["delta"] as? JsonObject)?.let { delta ->
+                    if (delta["type"]?.jsonPrimitive?.contentOrNull == "text_delta") delta["text"]?.jsonPrimitive?.contentOrNull?.let(texto::append)
+                }
+                "message_delta" -> {
+                    (evento["delta"] as? JsonObject)?.get("stop_reason")?.jsonPrimitive?.contentOrNull?.let { parada = it }
+                    leerUso(evento["usage"])
+                }
+                "error" -> throw errorEnElChorro(evento["error"] as? JsonObject)
+            }
+        }
+
+        private fun leerUso(uso: JsonElement?) {
+            val objeto = uso as? JsonObject ?: return
+            objeto["input_tokens"]?.jsonPrimitive?.longOrNull?.let { entrada = it }
+            objeto["output_tokens"]?.jsonPrimitive?.longOrNull?.let { salida = it }
+        }
+
+        fun uso(): Costo? = if (entrada == null && salida == null) null else Costo(tokensEntrada = entrada, tokensSalida = salida)
+
+        /** Un error que llega ya empezada la respuesta (por ejemplo `overloaded_error`). */
+        private fun errorEnElChorro(error: JsonObject?): FalloDeServicio {
+            val tipo = when (error?.get("type")?.jsonPrimitive?.contentOrNull) {
+                "rate_limit_error" -> TipoFallo.LIMITE_DE_USO
+                "billing_error" -> TipoFallo.SIN_CREDITOS
+                else -> TipoFallo.SERVIDOR
+            }
+            return FalloDeServicio(tipo, "Anthropic cortó la respuesta con un error")
+        }
+    }
+
     private companion object {
         const val SERVICIO = SERVICIO_ANTHROPIC
         const val MODELO = "claude-sonnet-5-5"
         const val MAX_TOKENS = 8000
+
+        /** El Resumen de una Conversación admite más salida que el de una Reunión. */
+        const val MAX_TOKENS_CONVERSACION = 32_000
         const val VERSION_API = VERSION_API_ANTHROPIC
 
         val PROMPT: String by lazy { recurso("prompt.md") }
@@ -160,6 +285,10 @@ class ResumidorClaude(
         /** El prompt para una Transcripción sin Hablantes (la que se hace en el teléfono). */
         val PROMPT_SIN_HABLANTES: String by lazy { recurso("prompt-sin-hablantes.md") }
         val ESQUEMA: JsonObject by lazy { Json.parseToJsonElement(recurso("esquema.json")).jsonObject }
+
+        /** El prompt de un chat de WhatsApp, con sus mensajes numerados, y su esquema, con la Mención como número de mensaje. */
+        val PROMPT_CONVERSACION: String by lazy { recurso("prompt-conversacion.md") }
+        val ESQUEMA_CONVERSACION: JsonObject by lazy { Json.parseToJsonElement(recurso("esquema-conversacion.json")).jsonObject }
 
         fun recurso(nombre: String): String =
             checkNotNull(ResumidorClaude::class.java.getResource("/resumen/$nombre")) { "Falta $nombre" }.readText()

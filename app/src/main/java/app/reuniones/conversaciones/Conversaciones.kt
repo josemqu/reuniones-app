@@ -1,11 +1,24 @@
 package app.reuniones.conversaciones
 
+import app.reuniones.reuniones.ColaDeProcesamiento
+import app.reuniones.reuniones.Configuracion
+import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FilaDeConversacion
+import app.reuniones.reuniones.Reloj
+import app.reuniones.reuniones.ResultadoProcesamiento
+import app.reuniones.reuniones.FalloDeServicio
+import app.reuniones.reuniones.Resumen
+import app.reuniones.reuniones.Resumida
+import app.reuniones.reuniones.TipoFallo
+import app.reuniones.reuniones.SinSaldoDeAnthropic
 import app.reuniones.reuniones.filaDeLista
 import java.io.IOException
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
@@ -16,26 +29,59 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** Una cola que no hace nada: el valor por defecto. En la app es WorkManager. */
+private object SinCola : ColaDeProcesamiento {
+    override fun programar(reunionId: Long, deNuevo: Boolean, necesitaInternet: Boolean) = Unit
+    override fun cancelar(reunionId: Long) = Unit
+}
+
+/** Un resumidor que no resume: el valor por defecto, para quien solo lee chats. */
+private object SinResumidor : ResumidorDeConversacion {
+    override suspend fun resumirConversacion(mensajes: String, dias: String): Resumida =
+        throw FalloDeServicio(TipoFallo.RECHAZADO, "No hay resumidor de Conversaciones")
+}
+
+/** El reloj de la JVM, para el núcleo sin Android. En la app se pasa el del sistema, que cuenta también con la pantalla apagada. */
+private object RelojDeLaJvm : Reloj {
+    override fun ahora(): Instant = Instant.now()
+    override fun marca(): Duration = Duration.ofNanos(System.nanoTime())
+}
+
 /** En qué está el chat que se está compartiendo. Es lo que muestra la hoja «Compartir». */
 sealed interface ChatEnLaHoja {
     data object Leyendo : ChatEnLaHoja
 
-    /** El chat se leyó. [dia] es el último con mensajes, el que se va a guardar; las cuentas son de ese día. */
+    /**
+     * El chat se leyó. Se guardan los días de [desde] a [hasta], que son los de la [opcion] elegida; [cuenta] dice cuánto hay en ellos.
+     * [opciones] dice cuánto hay en cada opción fija, para mostrarlo antes de elegir. Los días siempre caen entre [primerDia] y [ultimoDia].
+     */
     data class Leido(
         val nombre: String,
-        val dia: LocalDate,
-        val mensajes: Int,
-        val audios: Int,
+        val primerDia: LocalDate,
+        val ultimoDia: LocalDate,
+        val opcion: OpcionDeDias,
+        val desde: LocalDate,
+        val hasta: LocalDate,
+        val cuenta: CuentaDeDias,
+        val opciones: Map<OpcionDeDias, CuentaDeDias>,
+        /** El chat no trae ningún audio: se exportó sin archivos. */
+        val sinAudios: Boolean = false,
         /** El usuario ya tocó «Crear Conversación». */
         val creando: Boolean = false,
-    ) : ChatEnLaHoja
+    ) : ChatEnLaHoja {
+        val dias: ClosedRange<LocalDate> get() = desde..hasta
+    }
 
     /** No quedó nada guardado. */
     data class NoSePudo(val motivo: Motivo) : ChatEnLaHoja
@@ -46,6 +92,15 @@ sealed interface ChatEnLaHoja {
     enum class Motivo { FORMATO_DESCONOCIDO, FALTA_ESPACIO }
 }
 
+/** Qué días del chat se guardan. Todas cuentan hasta el último día con mensajes. */
+enum class OpcionDeDias { ULTIMO_DIA, ULTIMOS_3, ULTIMOS_7, TODO, OTROS }
+
+/**
+ * Lo que hay en unos días del chat. [audios] son todos los del chat; [audiosQueNoLlegaron] son los que no vinieron en el ZIP,
+ * y [minutos] suma solo los que sí vinieron (0 si no hay, y al menos 1 si hay alguno con duración).
+ */
+data class CuentaDeDias(val mensajes: Int, val audios: Int, val minutos: Int, val audiosQueNoLlegaron: Int = 0)
+
 /**
  * Las Conversaciones de WhatsApp. No sabe de Android.
  * Recibe el ZIP de un chat, lo lee, y guarda los días elegidos en un [RepositorioDeConversaciones] y sus audios en [ArchivosDeChats].
@@ -55,7 +110,15 @@ sealed interface ChatEnLaHoja {
 class Conversaciones(
     private val repositorio: RepositorioDeConversaciones,
     private val archivos: ArchivosDeChats,
+    resumidor: ResumidorDeConversacion = SinResumidor,
+    /** Corre [procesar] en segundo plano. Sin ella, la Conversación queda esperando. */
+    private val cola: ColaDeProcesamiento = SinCola,
+    /** La misma marca «Sin Saldo» de Anthropic que usan las Reuniones: el aviso de la Lista la lee. */
+    marcaDeAnthropic: SinSaldoDeAnthropic = SinSaldoDeAnthropic(),
+    reloj: Reloj = RelojDeLaJvm,
 ) {
+    private val procesador = ProcesadorDeConversaciones(repositorio, resumidor, cola, marcaDeAnthropic, reloj)
+
     private val _enLaHoja = MutableStateFlow<ChatEnLaHoja?>(null)
 
     /** El chat que se está compartiendo. Vacío (null) si la hoja no está. */
@@ -71,7 +134,43 @@ class Conversaciones(
     private var leido: ChatLeido? = null
     private var limpio = false
 
-    private class ChatLeido(val nombre: String, val mensajes: List<MensajeLeido>)
+    private class ChatLeido(
+        val nombre: String,
+        val mensajes: List<MensajeLeido>,
+        /** Los audios que sí vinieron en el ZIP, por su nombre, con lo que duran. */
+        val duraciones: Map<String, Duration?>,
+    ) {
+        val primerDia: LocalDate = mensajes.minOf { it.fecha.toLocalDate() }
+        val ultimoDia: LocalDate = mensajes.maxOf { it.fecha.toLocalDate() }
+
+        fun rango(opcion: OpcionDeDias): ClosedRange<LocalDate> = when (opcion) {
+            OpcionDeDias.ULTIMO_DIA, OpcionDeDias.OTROS -> ultimoDia..ultimoDia
+            OpcionDeDias.ULTIMOS_3 -> maxOf(primerDia, ultimoDia.minusDays(2))..ultimoDia
+            OpcionDeDias.ULTIMOS_7 -> maxOf(primerDia, ultimoDia.minusDays(6))..ultimoDia
+            OpcionDeDias.TODO -> primerDia..ultimoDia
+        }
+
+        fun cuenta(dias: ClosedRange<LocalDate>): CuentaDeDias {
+            val delRango = mensajes.filter { it.fecha.toLocalDate() in dias }
+            val audios = delRango.filter { it.tipo == TipoDeMensaje.AUDIO }
+            val llegados = audios.filter { it.archivo != null && it.archivo in duraciones }
+            val segundos = llegados.sumOf { duraciones[it.archivo]?.seconds ?: 0L }
+            val minutos = if (segundos <= 0) 0 else maxOf(1L, Math.round(segundos / 60.0)).toInt()
+            return CuentaDeDias(delRango.size, audios.size, minutos, audios.size - llegados.size)
+        }
+
+        fun hoja(opcion: OpcionDeDias, dias: ClosedRange<LocalDate>) = ChatEnLaHoja.Leido(
+            nombre = nombre,
+            primerDia = primerDia,
+            ultimoDia = ultimoDia,
+            opcion = opcion,
+            desde = dias.start,
+            hasta = dias.endInclusive,
+            cuenta = cuenta(dias),
+            opciones = OpcionDeDias.entries.filter { it != OpcionDeDias.OTROS }.associateWith { cuenta(rango(it)) },
+            sinAudios = duraciones.isEmpty(),
+        )
+    }
 
     /**
      * La app se abrió. La primera vez borra lo que quedó de una creación que se cortó; después no hace nada.
@@ -100,14 +199,35 @@ class Conversaciones(
         }
     }
 
-    /** Crea la Conversación con el último día del chat leído y descarta el resto. Vuelve cuando terminó. */
+    /** Elige una de las opciones de días. «Otros días» deja los que ya estaban. No hace nada si el chat ya se está creando. */
+    fun elegirDias(opcion: OpcionDeDias) = cambiarDias { chat, actual ->
+        chat.hoja(opcion, if (opcion == OpcionDeDias.OTROS) actual.dias else chat.rango(opcion))
+    }
+
+    /** Mueve «Desde» [dias] días (con signo), sin salir del chat ni pasar de «Hasta». Pasa a «Otros días». */
+    fun moverDesde(dias: Long) = cambiarDias { chat, actual ->
+        chat.hoja(OpcionDeDias.OTROS, actual.desde.plusDays(dias).coerceIn(chat.primerDia, actual.hasta)..actual.hasta)
+    }
+
+    /** Mueve «Hasta» [dias] días (con signo), sin salir del chat ni pasar por «Desde». Pasa a «Otros días». */
+    fun moverHasta(dias: Long) = cambiarDias { chat, actual ->
+        chat.hoja(OpcionDeDias.OTROS, actual.desde..actual.hasta.plusDays(dias).coerceIn(actual.desde, chat.ultimoDia))
+    }
+
+    private fun cambiarDias(nuevo: (ChatLeido, ChatEnLaHoja.Leido) -> ChatEnLaHoja.Leido) {
+        val chat = leido ?: return
+        _enLaHoja.update { actual -> if (actual is ChatEnLaHoja.Leido && !actual.creando) nuevo(chat, actual) else actual }
+    }
+
+    /** Crea la Conversación con los días elegidos del chat leído y descarta el resto. Vuelve cuando terminó. */
     suspend fun crear() = trabajar {
         val chat = leido
         val actual = _enLaHoja.value
         // Un segundo toque no crea otra.
-        if (chat == null || actual !is ChatEnLaHoja.Leido || actual.creando) return@trabajar null
+        // Sin mensajes en los días elegidos no hay nada que guardar.
+        if (chat == null || actual !is ChatEnLaHoja.Leido || actual.creando || actual.cuenta.mensajes == 0) return@trabajar null
         _enLaHoja.value = actual.copy(creando = true)
-        suspend { guardar(chat, actual.dia..actual.dia) }
+        suspend { guardar(chat, actual.dias) }
     }
 
     /** Cierra la hoja: para lo que se esté haciendo y borra lo que llegó. Una Conversación ya creada queda. */
@@ -119,10 +239,30 @@ class Conversaciones(
         archivos.descartarRecibido()
     }
 
-    /** Las filas de la Lista, de la más nueva a la más vieja por su último mensaje. */
-    fun filas(): Flow<List<FilaDeConversacion>> = repositorio.observarTodas().map { todas ->
-        todas.sortedByDescending { it.ultimoMensaje }.map(::filaDeLista)
+    /** Las filas de la Lista, con las cuentas de su Resumen, de la más nueva a la más vieja por su último mensaje. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun filas(): Flow<List<FilaDeConversacion>> = repositorio.observarTodas().flatMapLatest { todas ->
+        if (todas.isEmpty()) return@flatMapLatest flowOf(emptyList())
+        combine(todas.sortedByDescending { it.ultimoMensaje }.map { c -> repositorio.observarResumen(c.id).map { filaDeLista(c, it) } }) { it.toList() }
     }
+
+    /** El Resumen de una Conversación. Vacío (null) mientras no hay, o si no había ningún texto que resumir. */
+    fun resumen(id: Long): Flow<Resumen?> = repositorio.observarResumen(id)
+
+    /** El Costo del Resumen de una Conversación. Vacío (null) mientras no hay. */
+    fun costo(id: Long): Flow<Costo?> = repositorio.observarCosto(id)
+
+    /** Hace lo que falta de la Conversación (hoy, su Resumen). Lo llama la cola. */
+    suspend fun procesar(id: Long): ResultadoProcesamiento = procesador.procesar(id)
+
+    /** El botón Reintentar. */
+    suspend fun reintentar(id: Long) = procesador.reintentar(id)
+
+    /** Al volver de Ajustes: si la Conversación falló por falta de clave y esa clave ya está, vuelve a procesarla. */
+    suspend fun reintentarSiFaltabaLaClave(id: Long, configuracion: Configuracion) = procesador.reintentarSiFaltabaLaClave(id, configuracion)
+
+    /** Marca o desmarca la Tarea [indice] del Resumen. */
+    suspend fun marcarTarea(id: Long, indice: Int, hecha: Boolean) = procesador.marcarTarea(id, indice, hecha)
 
     /** Una Conversación por su id. Vacío si no existe. */
     fun conversacion(id: Long): Flow<Conversacion?> =
@@ -134,6 +274,7 @@ class Conversaciones(
     /** Borra la Conversación entera, con sus audios. */
     suspend fun borrar(id: Long) {
         val conversacion = repositorio.buscar(id) ?: return
+        cola.cancelar(id)
         // Primero los audios: si se corta acá, la Conversación sigue en la Lista y se puede volver a borrar.
         archivos.borrar(conversacion.carpeta)
         repositorio.borrar(id)
@@ -189,12 +330,15 @@ class Conversaciones(
         }
         val mensajes = lector.terminar()
         // Un chat que solo tiene avisos de WhatsApp tampoco sirve: no hay nada para guardar.
-        val dia = mensajes.maxOfOrNull { it.fecha.toLocalDate() } ?: throw IOException("Ninguna línea es un mensaje")
+        if (mensajes.isEmpty()) throw IOException("Ninguna línea es un mensaje")
         val nombre = nombreDelChat(texto = archivo, zip = recibido.nombre)
-        val delDia = mensajes.filter { it.fecha.toLocalDate() == dia }
+        val llegaron = recibido.archivos.toSet()
+        val audios = mensajes.filter { it.tipo == TipoDeMensaje.AUDIO }.mapNotNull { it.archivo }.distinct().filter { it in llegaron }
+        val duraciones = archivos.duraciones(audios)
         contexto.ensureActive()
-        leido = ChatLeido(nombre, mensajes)
-        _enLaHoja.value = ChatEnLaHoja.Leido(nombre, dia, delDia.size, delDia.count { it.tipo == TipoDeMensaje.AUDIO })
+        val chat = ChatLeido(nombre, mensajes, duraciones)
+        leido = chat
+        _enLaHoja.value = chat.hoja(OpcionDeDias.ULTIMO_DIA, chat.rango(OpcionDeDias.ULTIMO_DIA))
     }
 
     private suspend fun guardar(chat: ChatLeido, dias: ClosedRange<LocalDate>) {
@@ -220,12 +364,14 @@ class Conversaciones(
                 cantidadDeMensajes = mensajes.size,
                 cantidadDeAudios = mensajes.count { it.tipo == TipoDeMensaje.AUDIO },
                 carpeta = guardados.carpeta,
-                estado = if (guardados.audios.isEmpty()) EstadoReunion.LISTA else EstadoReunion.SIN_TRANSCRIBIR,
+                // Sin audios guardados se resume enseguida; con ellos, espera que el usuario pida transcribirlos.
+                estado = if (guardados.audios.isEmpty()) EstadoReunion.ESPERANDO_PROCESAMIENTO else EstadoReunion.SIN_TRANSCRIBIR,
             )
             // Guardarla no se corta a la mitad: o queda entera, o no queda.
             withContext(NonCancellable) {
                 val id = repositorio.crear(conversacion, mensajes)
                 creada = true
+                if (conversacion.estado == EstadoReunion.ESPERANDO_PROCESAMIENTO) cola.programar(id)
                 leido = null
                 _enLaHoja.value = ChatEnLaHoja.Creada(id)
                 archivos.descartarRecibido()

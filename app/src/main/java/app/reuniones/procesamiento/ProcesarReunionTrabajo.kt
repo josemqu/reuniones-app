@@ -46,28 +46,8 @@ class ProcesarReunionTrabajo(context: Context, params: WorkerParameters) : Corou
         }
     }
 
-    override suspend fun getForegroundInfo(): ForegroundInfo {
-        val manager = applicationContext.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CANAL,
-                applicationContext.getString(R.string.canal_procesamiento),
-                NotificationManager.IMPORTANCE_LOW,
-            ),
-        )
-        val notificacion = NotificationCompat.Builder(applicationContext, CANAL)
-            .setSmallIcon(R.drawable.ic_graphic_eq)
-            .setContentTitle(applicationContext.getString(R.string.notificacion_procesando))
-            .setOngoing(true)
-            .setSilent(true)
-            .build()
-        val id = ID_NOTIFICACION_BASE + inputData.getLong(REUNION, 0).toInt()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(id, notificacion, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            ForegroundInfo(id, notificacion)
-        }
-    }
+    override suspend fun getForegroundInfo(): ForegroundInfo =
+        infoDeProcesamiento(applicationContext, ID_NOTIFICACION_BASE + inputData.getLong(REUNION, 0).toInt(), R.string.notificacion_procesando)
 
     companion object {
         const val REUNION = "reunion"
@@ -75,7 +55,27 @@ class ProcesarReunionTrabajo(context: Context, params: WorkerParameters) : Corou
         /** Si la cola pidió este trabajo con internet. Un trabajo viejo, sin el dato, cuenta como que sí. */
         const val EXIGE_INTERNET = "exige_internet"
         private const val TAG = "ProcesarReunion"
-        private const val CANAL = "procesamiento"
-        private const val ID_NOTIFICACION_BASE = 1000
+        private const val ID_NOTIFICACION_BASE = NOTIFICACION_DE_REUNION
+    }
+}
+
+internal const val CANAL_DE_PROCESAMIENTO = "procesamiento"
+
+/** La notificación de un trabajo de procesamiento en primer plano. Cada trabajo usa su propio [id], para no pisarse. */
+internal fun infoDeProcesamiento(context: Context, id: Int, titulo: Int): ForegroundInfo {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager.createNotificationChannel(
+        NotificationChannel(CANAL_DE_PROCESAMIENTO, context.getString(R.string.canal_procesamiento), NotificationManager.IMPORTANCE_LOW),
+    )
+    val notificacion = NotificationCompat.Builder(context, CANAL_DE_PROCESAMIENTO)
+        .setSmallIcon(R.drawable.ic_graphic_eq)
+        .setContentTitle(context.getString(titulo))
+        .setOngoing(true)
+        .setSilent(true)
+        .build()
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        ForegroundInfo(id, notificacion, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    } else {
+        ForegroundInfo(id, notificacion)
     }
 }

@@ -98,7 +98,7 @@ fun ListaScreen(
     avisosDeSaldo: List<AvisoDeSaldo> = emptyList(),
     onAjustes: () -> Unit = {},
     onGrabar: () -> Unit = {},
-    onCargarAudio: () -> Unit = {},
+    onCargar: () -> Unit = {},
     onAbrir: (Reunion) -> Unit = {},
     onAbrirConversacion: (Conversacion) -> Unit = {},
     onAbrirMencion: (Reunion, Mencion) -> Unit = { reunion, _ -> onAbrir(reunion) },
@@ -143,7 +143,7 @@ fun ListaScreen(
             ) {
                 // Menos fuerte que Grabar: grabar sigue siendo lo principal. Con letra grande, su texto pasa a dos renglones.
                 Row(
-                    Modifier.weight(1f, fill = false).clip(RoundedCornerShape(26.dp)).clickable(role = Role.Button, onClick = onCargarAudio)
+                    Modifier.weight(1f, fill = false).clip(RoundedCornerShape(26.dp)).clickable(role = Role.Button, onClick = onCargar)
                         .heightIn(min = 52.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

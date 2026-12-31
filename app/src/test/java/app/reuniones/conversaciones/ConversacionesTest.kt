@@ -47,7 +47,22 @@ class ConversacionesTest {
         nombre = "Chat de WhatsApp con Dani Inventado.zip",
         archivoDeTexto = "Chat de WhatsApp con Dani Inventado.txt",
     )
-    private val leido = ChatEnLaHoja.Leido("Club Inventado", LocalDate.of(2026, 12, 30), mensajes = 3, audios = 2)
+    private val leido = ChatEnLaHoja.Leido(
+        "Club Inventado",
+        primerDia = LocalDate.of(2026, 12, 28),
+        ultimoDia = LocalDate.of(2026, 12, 30),
+        opcion = OpcionDeDias.ULTIMO_DIA,
+        desde = LocalDate.of(2026, 12, 30),
+        hasta = LocalDate.of(2026, 12, 30),
+        // Cada audio dura 30 s; uno del último día no vino en el ZIP.
+        cuenta = CuentaDeDias(mensajes = 3, audios = 2, minutos = 1, audiosQueNoLlegaron = 1),
+        opciones = mapOf(
+            OpcionDeDias.ULTIMO_DIA to CuentaDeDias(3, 2, 1, 1),
+            OpcionDeDias.ULTIMOS_3 to CuentaDeDias(5, 3, 1, 1),
+            OpcionDeDias.ULTIMOS_7 to CuentaDeDias(5, 3, 1, 1),
+            OpcionDeDias.TODO to CuentaDeDias(5, 3, 1, 1),
+        ),
+    )
 
     @Test
     fun `mientras copia dice que esta leyendo y despues muestra el nombre y el ultimo dia`() = runTest {
@@ -87,9 +102,9 @@ class ConversacionesTest {
     }
 
     @Test
-    fun `un chat sin audios no queda Sin transcribir`() = runTest {
+    fun `un chat sin audios no queda Sin transcribir y espera para resumirse`() = runTest {
         val id = conversaciones.crearDe(otro)
-        assertEquals(EstadoReunion.LISTA, conversaciones.conversacion(id).first()!!.estado)
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, conversaciones.conversacion(id).first()!!.estado)
     }
 
     @Test
@@ -168,7 +183,7 @@ class ConversacionesTest {
 
         conversaciones.recibir(otro)
 
-        assertEquals(ChatEnLaHoja.Leido("Dani Inventado", LocalDate.of(2027, 1, 2), 1, 0), conversaciones.enLaHoja.value)
+        assertEquals(hojaDeUnDia("Dani Inventado", LocalDate.of(2027, 1, 2), mensajes = 1), conversaciones.enLaHoja.value)
         assertEquals(otro, archivos.temporal)
     }
 

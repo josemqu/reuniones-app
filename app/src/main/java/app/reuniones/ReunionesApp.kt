@@ -13,6 +13,9 @@ import app.reuniones.datos.RepositorioRoom
 import app.reuniones.grabacion.GrabadorMediaRecorder
 import app.reuniones.grabacion.RelojDelSistema
 import app.reuniones.procesamiento.ColaWorkManager
+import app.reuniones.procesamiento.ProcesarConversacionTrabajo
+import app.reuniones.procesamiento.TRABAJO_DE_CONVERSACION
+import app.reuniones.reuniones.SinSaldoDeAnthropic
 import app.reuniones.datos.AlmacenDeLecturaDeSaldoPreferencias
 import app.reuniones.datos.AlmacenDeFormaPreferencias
 import app.reuniones.datos.AlmacenDeSinSaldoPreferencias
@@ -75,6 +78,12 @@ class ReunionesApp : Application() {
         )
     }
 
+    /** La marca «Sin Saldo» de Anthropic: la comparten las Reuniones y las Conversaciones, y la lee el aviso de la Lista. */
+    private val sinSaldoDeAnthropic: SinSaldoDeAnthropic by lazy { SinSaldoDeAnthropic(AlmacenDeSinSaldoPreferencias(this)) }
+
+    /** Claude. Una sola instancia: resume Reuniones y Conversaciones. */
+    private val resumidor: ResumidorClaude by lazy { ResumidorClaude(clave = { claves.leer(Proveedor.ANTHROPIC) }) }
+
     /** Los archivos del modelo de la Transcripción en el teléfono: los usan la descarga, Ajustes y el transcriptor. */
     private val almacenDelModelo: AlmacenDelModelo by lazy { AlmacenDelModeloEnDisco(this) }
 
@@ -86,9 +95,9 @@ class ReunionesApp : Application() {
             grabador = GrabadorMediaRecorder(this),
             reloj = RelojDelSistema,
             transcriptor = TranscriptorElevenLabs(clave = { claves.leer(Proveedor.ELEVENLABS) }),
-            resumidor = ResumidorClaude(clave = { claves.leer(Proveedor.ANTHROPIC) }),
+            resumidor = resumidor,
             cola = ColaWorkManager(this),
-            sinSaldo = AlmacenDeSinSaldoPreferencias(this),
+            marcaDeAnthropic = sinSaldoDeAnthropic,
             consultaDeSaldo = consultaDeSaldo,
             transcriptorEnElTelefono = TranscriptorSherpa(this, almacenDelModelo),
             almacenDelModelo = almacenDelModelo,
@@ -110,6 +119,10 @@ class ReunionesApp : Application() {
                 conversaciones = File(filesDir, "conversaciones"),
                 duracion = ::duracionDeAudio,
             ),
+            resumidor = resumidor,
+            cola = ColaWorkManager(this, prefijo = TRABAJO_DE_CONVERSACION, trabajo = ProcesarConversacionTrabajo::class.java),
+            marcaDeAnthropic = sinSaldoDeAnthropic,
+            reloj = RelojDelSistema,
         )
     }
 

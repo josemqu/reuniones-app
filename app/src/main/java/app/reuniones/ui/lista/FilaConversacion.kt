@@ -37,7 +37,7 @@ import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FilaDeConversacion
 import app.reuniones.reuniones.hojaDeCalendario
 import app.reuniones.ui.ChipEstado
-import app.reuniones.ui.formatoDia
+import app.reuniones.ui.formatoDias
 import app.reuniones.ui.theme.Pizarra
 import java.time.LocalDate
 
@@ -46,6 +46,7 @@ import java.time.LocalDate
 internal fun FilaConversacion(fila: FilaDeConversacion, onClick: () -> Unit) {
     val colores = Pizarra.colores
     val conversacion = fila.conversacion
+    val primero = conversacion.primerMensaje.toLocalDate()
     val dia = conversacion.ultimoMensaje.toLocalDate()
     Row(
         Modifier.fillMaxWidth().background(colores.fondo).clickable(onClick = onClick)
@@ -53,8 +54,8 @@ internal fun FilaConversacion(fila: FilaDeConversacion, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HojaDeUnaFila(
-            hojaDeCalendario(dia, hoy = LocalDate.now()),
-            leida = formatoDia(dia),
+            hojaDeCalendario(primero, dia, hoy = LocalDate.now()),
+            leida = formatoDias(primero, dia),
             banda = colores.conversacion,
             fondo = colores.chip,
             tintaDeLaBanda = colores.fondo,
@@ -90,7 +91,13 @@ internal fun FilaConversacion(fila: FilaDeConversacion, onClick: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (conversacion.estado == EstadoReunion.LISTA) {
-                    Text(stringResource(R.string.conversacion_sin_resumen), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+                    // Lista sin Resumen: no había ningún texto que resumir.
+                    val cuentas = fila.cuentas
+                    if (cuentas != null) {
+                        Cuentas(cuentas, Modifier.fillMaxWidth())
+                    } else {
+                        Text(stringResource(R.string.lista_sin_texto), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+                    }
                 } else {
                     ChipEstado(conversacion.estado, Modifier.height(24.dp))
                 }

@@ -4,7 +4,22 @@
     <string name="lista_titulo">Reuniones</string>
     <string name="ajustes">Ajustes</string>
     <string name="grabar">Grabar</string>
-    <string name="cargar_audio">Cargar audio</string>
+    <string name="cargar_audio">Cargar</string>
+    <string name="cargar_que">¿Qué querés cargar?</string>
+    <string name="cargar_un_audio">Un audio</string>
+    <string name="cargar_un_audio_detalle">Una reunión que ya grabaste</string>
+    <string name="cargar_un_chat">Un chat de WhatsApp</string>
+    <string name="cargar_un_chat_detalle">Mensajes y audios de los días que elijas</string>
+    <string name="pasos_titulo">Traé un chat de WhatsApp</string>
+    <string name="pasos_texto">Se hace desde WhatsApp. Después elegís qué días usar.</string>
+    <string name="paso_whatsapp_1">Abrí el chat en WhatsApp</string>
+    <string name="paso_whatsapp_2">Tocá el menú ⋮ y después «Más»</string>
+    <string name="paso_whatsapp_3">Tocá «Exportar chat»</string>
+    <string name="paso_whatsapp_4">Elegí «Incluir archivos»</string>
+    <string name="paso_whatsapp_5">Elegí «Reuniones»</string>
+    <string name="abrir_whatsapp">Abrir WhatsApp</string>
+    <string name="whatsapp_no_instalado">WhatsApp no está instalado en este teléfono. Instalalo y volvé a intentar.</string>
+    <string name="chat_ver_los_pasos">Ver los pasos</string>
     <string name="cargar_audio_error">No se pudo leer el audio. Probá con otro archivo.</string>
     <string name="error_audio_muy_grande_texto">Reintentar no sirve. Podés borrar la Reunión y cargar un audio más chico.</string>
     <string name="lista_vacia_titulo">Todavía no hay Reuniones ni Conversaciones</string>
@@ -111,6 +126,9 @@
     <string name="mencion_ver_transcripcion">Ver en la Transcripción, %1$s</string>
     <string name="reproductor_tiempo">%1$s / %2$s</string>
     <string name="reproductor_error">No se pudo abrir la Grabación.</string>
+    <string name="audio_barra">Avance del audio</string>
+    <string name="audio_no_se_pudo">No se pudo abrir el audio.</string>
+    <string name="mencion_escuchar_audio">Escuchar el audio de las %1$s</string>
 
     <string name="compartir">Compartir</string>
     <string name="compartir_resumen">Compartir el Resumen</string>
@@ -283,12 +301,42 @@
     <!-- Hoja «Compartir» -->
     <string name="chat_leyendo">Leyendo el chat…</string>
     <string name="chat_leyendo_texto">Si tiene muchos archivos, tarda un poco.</string>
-    <string name="chat_ultimo_dia">Se guarda el último día con mensajes, %1$s. El resto del chat se borra de la app.</string>
+    <string name="chat_dias_pregunta">¿Qué días querés usar?</string>
+    <string name="chat_dias_borra">Los demás días se borran de la app.</string>
+    <string name="chat_opcion_ultimo_dia">Solo el último día</string>
+    <string name="chat_opcion_3_dias">Los últimos 3 días</string>
+    <string name="chat_opcion_7_dias">Los últimos 7 días</string>
+    <string name="chat_opcion_todo">Todo el chat</string>
+    <string name="chat_opcion_otros">Otros días</string>
+    <string name="chat_desde">Desde</string>
+    <string name="chat_hasta">Hasta</string>
+    <string name="chat_desde_antes">Desde: un día antes</string>
+    <string name="chat_desde_despues">Desde: un día después</string>
+    <string name="chat_hasta_antes">Hasta: un día antes</string>
+    <string name="chat_hasta_despues">Hasta: un día después</string>
+    <string name="chat_sin_mensajes">No hay mensajes en estos días.</string>
+    <string name="cuenta_minutos">%1$d min</string>
+    <string name="chat_aviso_sin_audios">Este chat llegó sin audios. Para incluirlos, exportá con «Incluir archivos».</string>
+    <plurals name="chat_aviso_audios_no_llegaron">
+        <item quantity="one">%1$d audio no llegó desde WhatsApp. El Resumen se hace sin él.</item>
+        <item quantity="other">%1$d audios no llegaron desde WhatsApp. El Resumen se hace sin ellos.</item>
+    </plurals>
     <string name="chat_crear">Crear Conversación</string>
     <string name="chat_creando">Creando la Conversación…</string>
     <string name="chat_no_se_pudo">No se pudo leer este chat</string>
     <string name="chat_formato_texto">La app no entiende este archivo. Tiene que ser un chat exportado desde WhatsApp. No se guardó nada.</string>
     <string name="chat_sin_espacio">No hay espacio para este chat</string>
+    <string name="lista_sin_texto">Sin texto para resumir</string>
+    <string name="chat_resumen_claude">El Resumen lo escribe Claude y gasta Saldo de Anthropic.</string>
+    <string name="chat_resumen_claude_con_audios">El Resumen lo escribe siempre Claude y se cobra aparte.</string>
+    <string name="notificacion_procesando_conversacion">Procesando una Conversación</string>
+    <string name="conversacion_procesando_aviso">Podés cerrar la app. La Conversación se procesa igual y te avisamos cuando esté lista.</string>
+    <string name="conversacion_sin_texto">No hay texto para resumir. Los mensajes son fotos, videos u otros archivos.</string>
+    <string name="resumen_parte_vacia_conversacion">No hay %1$s en esta Conversación.</string>
+    <string name="mencion_ver_mensaje">Ver el mensaje de las %1$s</string>
+    <string name="volver_al_resumen">Volver al Resumen</string>
+    <string name="error_resumen_cortado">Claude cortó el Resumen por largo.</string>
+    <string name="error_resumen_cortado_texto">Lo que escribió no entró en el máximo que permite Claude. Cada intento se cobra, así que la app no reintenta sola. Si reintentás, puede pasar otra vez.</string>
     <string name="chat_sin_espacio_texto">Liberá espacio en el teléfono y compartí el chat otra vez. No se guardó nada.</string>
     <string name="cerrar">Cerrar</string>
 

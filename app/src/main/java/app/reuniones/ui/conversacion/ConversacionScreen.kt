@@ -1,24 +1,31 @@
 package app.reuniones.ui.conversacion
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +45,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,41 +58,77 @@ import androidx.compose.ui.unit.sp
 import app.reuniones.R
 import app.reuniones.conversaciones.Autor
 import app.reuniones.conversaciones.Conversacion
+import app.reuniones.conversaciones.DiaDeMensajes
 import app.reuniones.conversaciones.Mensaje
 import app.reuniones.conversaciones.porDia
 import app.reuniones.conversaciones.textoVisible
+import app.reuniones.reuniones.AccionDeError
+import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.Resumen
+import app.reuniones.reuniones.Tarea
+import app.reuniones.reuniones.TipoFallo
+import app.reuniones.reuniones.acciones
+import app.reuniones.ui.ABAJO_DE_PAPEL_SUELTO
 import app.reuniones.ui.ALTO_BORDE_RASGADO
+import app.reuniones.ui.ARRIBA_DE_PAPEL_SUELTO
 import app.reuniones.ui.BordeDelHeader
 import app.reuniones.ui.BorrarConversacionDialog
+import app.reuniones.ui.BotonDeTinta
+import app.reuniones.ui.BotonPlano
 import app.reuniones.ui.ChipEstado
+import app.reuniones.ui.EscuchaDeMenciones
 import app.reuniones.ui.Pestanas
+import app.reuniones.ui.Trazo
+import app.reuniones.ui.VistaDeLaLista
+import app.reuniones.ui.avanceDeFranja
+import app.reuniones.ui.detalleError
+import app.reuniones.ui.esDeClave
 import app.reuniones.ui.formatoDia
+import app.reuniones.ui.formatoDias
 import app.reuniones.ui.formatoHora
 import app.reuniones.ui.lista.ImanDeNumero
 import app.reuniones.ui.lista.textoDeCuentas
+import app.reuniones.ui.papelSuelto
+import app.reuniones.ui.procesando
 import app.reuniones.ui.reunion.PapelDeEstado
+import app.reuniones.ui.reunion.PartesDelResumen
+import app.reuniones.ui.reunion.fondoDeSegmento
+import app.reuniones.ui.sangrar
 import app.reuniones.ui.theme.Pizarra
+import app.reuniones.ui.volumen
 import kotlinx.coroutines.launch
 
 private const val PESTANA_RESUMEN = 0
 private const val PESTANA_MENSAJES = 1
 private val PESTANAS = listOf(R.string.pestana_resumen, R.string.pestana_mensajes)
 
-/** Una Conversación: sus datos y dos pestañas, Resumen y Mensajes. */
+/** Cómo se escribe un Autor en el Resumen guardado: «Autor 2». La app pone el nombre al mostrarlo. */
+private const val PALABRA_AUTOR = "Autor"
+
+/**
+ * Una Conversación: sus datos y dos pestañas, Resumen y Mensajes.
+ * Tocar una Mención del Resumen abre Mensajes en ese mensaje, marcado en amarillo, con «Volver al Resumen».
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConversacionScreen(
     conversacion: Conversacion,
     mensajes: List<Mensaje>,
+    resumen: Resumen?,
     onVolver: () -> Unit,
     onBorrar: () -> Unit,
+    onAjustes: () -> Unit,
+    onReintentar: () -> Unit,
+    onMarcarTarea: (Int, Boolean) -> Unit,
 ) {
     val colores = Pizarra.colores
     var menuAbierto by remember { mutableStateOf(false) }
     var borrando by remember { mutableStateOf(false) }
-    // Sin Resumen, lo que hay para leer son los mensajes.
-    val paginas = rememberPagerState(initialPage = PESTANA_MENSAJES) { PESTANAS.size }
+    // Con el Resumen en camino o listo, lo primero es el Resumen. Sin transcribir, lo que hay para leer son los mensajes.
+    val paginas = rememberPagerState(
+        initialPage = if (conversacion.estado == EstadoReunion.SIN_TRANSCRIBIR) PESTANA_MENSAJES else PESTANA_RESUMEN,
+    ) { PESTANAS.size }
     val alcance = rememberCoroutineScope()
     // Cada pestaña guarda su propio desplazamiento.
     val listaResumen = rememberLazyListState()
@@ -90,6 +137,36 @@ fun ConversacionScreen(
     val conChip = conversacion.estado != EstadoReunion.LISTA
     // La barra de Material mide siempre lo mismo: esta crece con el chip y con la letra del teléfono.
     val altoDeLaBarra = with(LocalDensity.current) { 28.sp.toDp() + 20.sp.toDp() } + if (conChip) 48.dp else 16.dp
+    // El mensaje al que llevó una Mención. Sigue marcado hasta volver al Resumen.
+    var marcado by remember { mutableStateOf<Int?>(null) }
+    val elementos = remember(mensajes) { mensajes.porDia().flatMap { (dia, delDia) -> listOf<Elemento>(Elemento.Dia(dia)) + delDia.map { Elemento.Uno(it) } } }
+    val porNumero = remember(mensajes) { mensajes.associateBy { it.numero } }
+    val audios = LocalReproduccionDeAudios.current?.audios
+    val escucha = remember(porNumero, audios) {
+        EscuchaDeMenciones(
+            suena = { false },
+            onTocar = { mencion ->
+                val numero = mencion.numeroDeMensaje
+                val lugar = elementos.indexOfFirst { it is Elemento.Uno && it.mensaje.numero == numero }
+                if (lugar >= 0) {
+                    marcado = numero
+                    // Una Mención a un audio lo hace sonar desde el principio.
+                    porNumero[numero]?.audio?.ruta?.let { audios?.sonarDesdeElPrincipio(numero, it) }
+                    alcance.launch {
+                        paginas.animateScrollToPage(PESTANA_MENSAJES)
+                        // El día del mensaje queda arriba, para que se vea de qué día es.
+                        listaMensajes.scrollToItem((lugar - 1).coerceAtLeast(0))
+                    }
+                }
+            },
+            // El chip dice la hora del mensaje y lleva a él. Si es un audio, además lo hace sonar.
+            etiqueta = { mencion -> porNumero[mencion.numeroDeMensaje]?.let { formatoHora(it.fecha) }.orEmpty() },
+            icono = { if (porNumero[it.numeroDeMensaje]?.audio?.ruta != null) R.drawable.ic_play else R.drawable.ic_chat },
+            accion = { if (porNumero[it.numeroDeMensaje]?.audio?.ruta != null) R.string.mencion_escuchar_audio else R.string.mencion_ver_mensaje },
+        )
+    }
+    // Al volver al Resumen, con el botón o deslizando, el mensaje deja de estar marcado.
+    LaunchedEffect(paginas.currentPage) { if (paginas.currentPage == PESTANA_RESUMEN) marcado = null }
     Scaffold(
         containerColor = colores.fondo,
         topBar = {
@@ -98,7 +175,7 @@ fun ConversacionScreen(
                     Column {
                         Text(conversacion.titulo, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            formatoDia(conversacion.ultimoMensaje.toLocalDate()) + " · " +
+                            formatoDias(conversacion.primerMensaje.toLocalDate(), conversacion.ultimoMensaje.toLocalDate()) + " · " +
                                 textoDeCuentas(conversacion.cantidadDeMensajes, conversacion.cantidadDeAudios),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colores.tinta2,
@@ -143,12 +220,27 @@ fun ConversacionScreen(
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 HorizontalPager(paginas, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top, key = { it }) { pagina ->
-                    if (pagina == PESTANA_RESUMEN) PaginaResumen(listaResumen) else PaginaMensajes(mensajes, conversacion.autores, listaMensajes)
+                    if (pagina == PESTANA_RESUMEN) {
+                        PaginaResumen(listaResumen, conversacion, resumen, escucha, onAjustes, onReintentar, onMarcarTarea)
+                    } else {
+                        PaginaMensajes(elementos, conversacion.autores, marcado, listaMensajes)
+                    }
                 }
                 val lista = if (paginas.currentPage == PESTANA_RESUMEN) listaResumen else listaMensajes
                 BordeDelHeader(
                     desplazado = { if (lista.firstVisibleItemIndex > 0) 1f else (lista.firstVisibleItemScrollOffset / crecimientoDeSombra).coerceIn(0f, 1f) },
                 )
+                if (marcado != null && paginas.currentPage == PESTANA_MENSAJES) {
+                    Button(
+                        onClick = {
+                            marcado = null
+                            alcance.launch { paginas.animateScrollToPage(PESTANA_RESUMEN) }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colores.fondo),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+                            .volumen(ButtonDefaults.shape, colores.tinta, enTinta = true, altura = 3.dp).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.volver_al_resumen), style = MaterialTheme.typography.labelLarge) }
+                }
             }
         }
     }
@@ -161,57 +253,206 @@ fun ConversacionScreen(
     )
 }
 
+/** Lo que muestra la pestaña Resumen según cómo va la Conversación. */
 @Composable
-private fun PaginaResumen(lista: LazyListState) {
-    LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
-        item {
-            PapelDeEstado(bajoElHeader = true) {
-                Text(stringResource(R.string.conversacion_sin_resumen), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
+private fun PaginaResumen(
+    lista: LazyListState,
+    conversacion: Conversacion,
+    resumen: Resumen?,
+    escucha: EscuchaDeMenciones,
+    onAjustes: () -> Unit,
+    onReintentar: () -> Unit,
+    onMarcarTarea: (Int, Boolean) -> Unit,
+) {
+    val vista = remember { VistaDeLaLista() }
+    val nombres = remember(conversacion.autores) { conversacion.autores.associate { it.numero to it.nombre } }
+    val error = conversacion.error
+    val estado = conversacion.estado
+    // Los papeles de estado salen de abajo del header; el Resumen también, si no hay nada antes.
+    val empiezaConPapel = estado != EstadoReunion.CON_ERROR
+    LazyColumn(
+        Modifier.fillMaxSize().onPlaced { vista.coordenadas = it },
+        state = lista,
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = if (empiezaConPapel) 0.dp else ALTO_BORDE_RASGADO + 4.dp,
+            bottom = 16.dp,
+        ),
+    ) {
+        when {
+            estado == EstadoReunion.CON_ERROR && error != null -> {
+                item { ConError(error, onAjustes, onReintentar) }
+                // Si falló un Resumen nuevo, el viejo sigue ahí.
+                if (resumen != null) item {
+                    Spacer(Modifier.height(20.dp))
+                    Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = true)
+                }
+            }
+            estado == EstadoReunion.SIN_TRANSCRIBIR -> item {
+                PapelDeEstado(bajoElHeader = true) {
+                    Text(stringResource(R.string.conversacion_sin_resumen), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
+                }
+            }
+            estado.procesando() -> item { Procesando(conversacion) }
+            resumen == null -> item {
+                PapelDeEstado(bajoElHeader = true) {
+                    Text(stringResource(R.string.conversacion_sin_texto), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
+                }
+            }
+            else -> item { Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = false) }
+        }
+    }
+}
+
+@Composable
+private fun Partes(
+    vista: VistaDeLaLista,
+    resumen: Resumen,
+    nombres: Map<Int, String>,
+    escucha: EscuchaDeMenciones,
+    onMarcarTarea: (Int, Boolean) -> Unit,
+    primeroRasgado: Boolean,
+) = PartesDelResumen(
+    vista, resumen, nombres,
+    onMarcarTarea = { indice, _: Tarea, hecha -> onMarcarTarea(indice, hecha) },
+    escucha = escucha,
+    primeroRasgado = primeroRasgado,
+    palabra = PALABRA_AUTOR,
+    textoVacio = R.string.resumen_parte_vacia_conversacion,
+)
+
+/** «Preparando tu Resumen»: el estado de la Conversación y que se puede cerrar la app. */
+@Composable
+private fun Procesando(conversacion: Conversacion) {
+    val colores = Pizarra.colores
+    PapelDeEstado(bajoElHeader = true) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Trazo(colores.tareas, ancho = 34.dp, alto = 10.dp)
+            Text(
+                stringResource(R.string.procesando_titulo),
+                style = MaterialTheme.typography.titleLarge,
+                color = colores.tareas,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        ChipEstado(conversacion.estado)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colores.tinta2, modifier = Modifier.size(24.dp))
+            Text(stringResource(R.string.conversacion_procesando_aviso), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+        }
+    }
+}
+
+/** La caja de error con la acción útil: Ir a Ajustes y/o Reintentar. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ConError(error: ErrorProcesamiento, onAjustes: () -> Unit, onReintentar: () -> Unit) {
+    val colores = Pizarra.colores
+    val deClave = error.esDeClave()
+    val acciones = error.acciones()
+    Row(
+        Modifier.sangrar(20.dp).fillMaxWidth()
+            .papelSuelto(MaterialTheme.colorScheme.errorContainer, semilla = 54, pintado = avanceDeFranja(0))
+            .padding(start = 20.dp, end = 20.dp, top = ARRIBA_DE_PAPEL_SUELTO + 20.dp, bottom = ABAJO_DE_PAPEL_SUELTO + 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            painterResource(if (deClave) R.drawable.ic_key_off else R.drawable.ic_error),
+            contentDescription = null,
+            tint = colores.pendientes,
+            modifier = Modifier.size(24.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(detalleError(error), style = MaterialTheme.typography.titleMedium, color = colores.pendientes)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(
+                    when (error.tipo) {
+                        TipoFallo.RESUMEN_CORTADO -> R.string.error_resumen_cortado_texto
+                        TipoFallo.FALTA_CLAVE -> R.string.error_falta_clave_texto
+                        TipoFallo.SIN_CREDITOS, TipoFallo.SIN_PERMISO -> R.string.error_arreglado_texto
+                        TipoFallo.CLAVE_INVALIDA -> R.string.error_revisar_clave_texto
+                        else -> R.string.error_reintentar_texto
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colores.tinta,
+            )
+            if (acciones.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                // Con letra grande, el segundo botón pasa abajo.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    acciones.filter { it != AccionDeError.TRANSCRIBIR_EN_LA_NUBE }.forEachIndexed { indice, accion ->
+                        val (texto, alTocar) = when (accion) {
+                            AccionDeError.IR_A_AJUSTES -> stringResource(R.string.ir_a_ajustes) to onAjustes
+                            else -> stringResource(R.string.reintentar) to onReintentar
+                        }
+                        if (indice == 0) BotonDeTinta(texto, alTocar) else BotonPlano(texto, alTocar)
+                    }
+                }
             }
         }
     }
 }
 
-/** Los mensajes en el orden del chat, separados por día. */
+/** Una línea de la lista de mensajes: el encabezado de un día o un mensaje. */
+private sealed interface Elemento {
+    data class Dia(val dia: java.time.LocalDate) : Elemento
+    data class Uno(val mensaje: Mensaje) : Elemento
+}
+
+/** Los mensajes en el orden del chat, separados por día. El [marcado] va en amarillo. */
 @Composable
-private fun PaginaMensajes(mensajes: List<Mensaje>, autores: List<Autor>, lista: LazyListState) {
-    val dias = remember(mensajes) { mensajes.porDia() }
+private fun PaginaMensajes(elementos: List<Elemento>, autores: List<Autor>, marcado: Int?, lista: LazyListState) {
     val porNumero = remember(autores) { autores.associateBy { it.numero } }
     LazyColumn(
         Modifier.fillMaxSize(),
         state = lista,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = ALTO_BORDE_RASGADO + 4.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = ALTO_BORDE_RASGADO + 4.dp, bottom = if (marcado != null) 88.dp else 16.dp),
     ) {
-        dias.forEach { (dia, delDia) ->
-            item(key = dia.toString()) {
-                Text(
-                    formatoDia(dia),
+        items(elementos.size, key = { i ->
+            when (val e = elementos[i]) {
+                is Elemento.Dia -> "d-" + e.dia
+                is Elemento.Uno -> "m-" + e.mensaje.numero
+            }
+        }) { i ->
+            when (val e = elementos[i]) {
+                is Elemento.Dia -> Text(
+                    formatoDia(e.dia),
                     style = MaterialTheme.typography.labelMedium,
                     color = Pizarra.colores.tinta2,
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp).semantics { heading() },
                 )
+                is Elemento.Uno -> porNumero[e.mensaje.autor]?.let { FilaMensaje(e.mensaje, it, resaltado = e.mensaje.numero == marcado) }
             }
-            items(delDia, key = { it.numero }) { mensaje -> porNumero[mensaje.autor]?.let { FilaMensaje(mensaje, it) } }
         }
     }
 }
 
-/** Un mensaje: el imán de su Autor, su nombre, la hora y el texto. TalkBack lo lee entero. */
+/** Un mensaje: el imán de su Autor, su nombre, la hora, el texto y, si es un audio, su reproductor. TalkBack lee entero el mensaje; el reproductor, aparte, para que se pueda tocar. */
 @Composable
-private fun FilaMensaje(mensaje: Mensaje, autor: Autor) {
+private fun FilaMensaje(mensaje: Mensaje, autor: Autor, resaltado: Boolean) {
     val colores = Pizarra.colores
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {}) {
+    Row(
+        Modifier.fillMaxWidth().background(fondoDeSegmento(resaltado)).padding(vertical = 8.dp).semantics(mergeDescendants = mensaje.audio?.ruta == null) {},
+    ) {
         ImanDeNumero(autor.numero, autor.nombre.trim().firstOrNull()?.uppercase().orEmpty(), tamano = 26.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // El nombre pasa de renglón antes que la hora, que va siempre entera.
-                Text(autor.nombre, style = MaterialTheme.typography.labelLarge, color = colores.tinta, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
-                Text(formatoHora(mensaje.fecha), style = MaterialTheme.typography.labelMedium, color = colores.tinta2, maxLines = 1, softWrap = false)
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // El nombre pasa de renglón antes que la hora, que va siempre entera.
+                    Text(autor.nombre, style = MaterialTheme.typography.labelLarge, color = colores.tinta, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(formatoHora(mensaje.fecha), style = MaterialTheme.typography.labelMedium, color = colores.tinta2, maxLines = 1, softWrap = false)
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(mensaje.textoVisible(), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
             }
-            Spacer(Modifier.height(2.dp))
-            Text(mensaje.textoVisible(), style = MaterialTheme.typography.bodyLarge, color = colores.tinta)
+            mensaje.audio?.let { AudioDeMensaje(mensaje.numero, it) }
         }
     }
 }

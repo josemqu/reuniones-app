@@ -1,5 +1,9 @@
 package app.reuniones.conversaciones
 
+import app.reuniones.reuniones.Costo
+import app.reuniones.reuniones.FalloDeServicio
+import app.reuniones.reuniones.Resumen
+import app.reuniones.reuniones.Resumida
 import java.io.IOException
 import java.io.InputStream
 import java.time.Duration
@@ -17,8 +21,39 @@ interface RepositorioDeConversaciones {
     /** Los mensajes, en el orden del chat. */
     fun observarMensajes(conversacionId: Long): Flow<List<Mensaje>>
 
+    /** Los mensajes, en el orden del chat, una sola vez. */
+    suspend fun mensajes(conversacionId: Long): List<Mensaje>
+
+    /** Cambia los datos de la Conversación (estado, error, tiempos…). No toca sus Autores ni sus mensajes. */
+    suspend fun guardar(conversacion: Conversacion)
+
+    /** El Resumen de una Conversación. Vacío (null) si todavía no hay. Su título no se usa: el título es el de la Conversación. */
+    fun observarResumen(conversacionId: Long): Flow<Resumen?>
+
+    suspend fun resumen(conversacionId: Long): Resumen?
+
+    suspend fun guardarResumen(conversacionId: Long, resumen: Resumen)
+
+    /** El Costo acumulado de una Conversación. Vacío (null) si todavía no hay. */
+    fun observarCosto(conversacionId: Long): Flow<Costo?>
+
+    suspend fun costo(conversacionId: Long): Costo?
+
+    /** Reemplaza el Costo de la Conversación. */
+    suspend fun guardarCosto(conversacionId: Long, costo: Costo)
+
     /** Borra la Conversación con todo lo suyo, menos sus archivos. */
     suspend fun borrar(id: Long)
+}
+
+/** Escribe el Resumen de una Conversación. La implementación usa Claude. */
+interface ResumidorDeConversacion {
+    /**
+     * [mensajes] son los mensajes numerados (ver [pedidoDeResumen]); [dias], los días del chat con su día de la semana.
+     * Las Menciones del Resumen son números de mensaje ([app.reuniones.reuniones.Mencion.deMensaje]); el título no se usa.
+     * @throws FalloDeServicio si el servicio no pudo resumir. Si igual informó el uso, va en [FalloDeServicio.costo].
+     */
+    suspend fun resumirConversacion(mensajes: String, dias: String): Resumida
 }
 
 /** El ZIP que manda WhatsApp al exportar un chat. */
@@ -49,6 +84,12 @@ interface ArchivosDeChats {
      * @throws IOException si no es un ZIP sano.
      */
     suspend fun recibido(): ChatRecibido?
+
+    /**
+     * Lo que dura cada audio de [nombres] del ZIP recibido, sin dejar nada guardado. Sin dato (null) si no se puede medir.
+     * Un nombre que el ZIP no trae no está en el resultado.
+     */
+    suspend fun duraciones(nombres: List<String>): Map<String, Duration?>
 
     /** Vacía el lugar temporal. */
     suspend fun descartarRecibido()

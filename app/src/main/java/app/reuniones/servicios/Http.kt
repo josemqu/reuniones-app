@@ -5,6 +5,8 @@ import app.reuniones.reuniones.TipoFallo
 import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -77,12 +79,41 @@ private fun faltaDeCredito(codigo: Int, cuerpo: String, detalle: String?): Boole
  */
 internal fun OkHttpClient.enviar(servicio: String, pedido: Request): String = try {
     newCall(pedido).execute().use { respuesta ->
-        if (!respuesta.isSuccessful) {
-            val motivo = motivoDeFallo(respuesta.code, respuesta.body?.string().orEmpty(), esAnthropic = servicio == SERVICIO_ANTHROPIC)
-            throw FalloDeServicio(motivo.tipo, "$servicio respondió ${respuesta.code}", detalle = motivo.detalle)
-        }
+        if (!respuesta.isSuccessful) respuesta.fallar(servicio)
         respuesta.body?.string().orEmpty()
     }
 } catch (e: IOException) {
     throw FalloDeServicio(TipoFallo.SIN_CONEXION, "No se pudo hablar con $servicio", e)
+}
+
+/**
+ * Como [enviar], pero lee la respuesta línea por línea mientras llega (una respuesta en chorro, `text/event-stream`).
+ * Sirve para respuestas que tardan minutos: no hay un límite de tiempo para el pedido entero, solo para cada pausa
+ * entre dos líneas ([OkHttpClient.readTimeoutMillis], como mucho [PAUSA_MAXIMA_EN_CHORRO]).
+ * Si la conexión se corta antes de que el servicio conteste, es [TipoFallo.SIN_CONEXION]. Si se corta ya empezada la respuesta,
+ * el servicio pudo cobrarla: es [TipoFallo.SERVIDOR], que cuenta como intento y no se reintenta sin límite.
+ * [porLinea] puede lanzar una excepción para cortar la lectura; se relanza tal cual.
+ */
+internal fun OkHttpClient.enviarEnChorro(servicio: String, pedido: Request, porLinea: (String) -> Unit) {
+    val pausa = readTimeoutMillis.takeIf { it > 0 }?.coerceAtMost(PAUSA_MAXIMA_EN_CHORRO) ?: PAUSA_MAXIMA_EN_CHORRO
+    val cliente = newBuilder().callTimeout(0, TimeUnit.MILLISECONDS).readTimeout(pausa.toLong(), TimeUnit.MILLISECONDS).build()
+    var respondio = false
+    try {
+        cliente.newCall(pedido).execute().use { respuesta ->
+            if (!respuesta.isSuccessful) respuesta.fallar(servicio)
+            respondio = true
+            val fuente = respuesta.body?.source() ?: return
+            while (true) porLinea(fuente.readUtf8Line() ?: break)
+        }
+    } catch (e: IOException) {
+        throw FalloDeServicio(if (respondio) TipoFallo.SERVIDOR else TipoFallo.SIN_CONEXION, "Se cortó la conexión con $servicio", e)
+    }
+}
+
+/** La pausa más larga que se espera entre dos líneas de una respuesta en chorro: dos minutos. */
+internal const val PAUSA_MAXIMA_EN_CHORRO = 120_000
+
+private fun Response.fallar(servicio: String): Nothing {
+    val motivo = motivoDeFallo(code, body?.string().orEmpty(), esAnthropic = servicio == SERVICIO_ANTHROPIC)
+    throw FalloDeServicio(motivo.tipo, "$servicio respondió $code", detalle = motivo.detalle)
 }

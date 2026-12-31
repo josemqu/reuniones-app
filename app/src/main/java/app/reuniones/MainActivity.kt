@@ -1,6 +1,7 @@
 package app.reuniones
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.pm.PackageManager
 import android.os.Build
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.IntOffset
 import app.reuniones.ui.Llegada
 import app.reuniones.ui.theme.Pizarra
 import app.reuniones.reuniones.Tema
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
@@ -56,8 +58,14 @@ import app.reuniones.conversaciones.ChatEnLaHoja
 import app.reuniones.conversaciones.Conversaciones
 import app.reuniones.datos.ChatDeUri
 import app.reuniones.reuniones.juntarFilas
+import app.reuniones.ui.conversacion.CargarHoja
 import app.reuniones.ui.conversacion.CompartirHoja
+import app.reuniones.ui.conversacion.PasoDeCarga
+import app.reuniones.ui.conversacion.PasosDeWhatsAppHoja
+import app.reuniones.conversaciones.appDeWhatsAppInstalada
 import app.reuniones.ui.conversacion.ConversacionScreen
+import app.reuniones.ui.conversacion.LocalReproduccionDeAudios
+import app.reuniones.ui.conversacion.ReproduccionDeAudios
 import app.reuniones.datos.AlmacenDeClavesInvalidasPreferencias
 import app.reuniones.datos.EstadoDeLaBase
 import app.reuniones.reuniones.EstadoDelModelo
@@ -106,6 +114,7 @@ class MainActivity : ComponentActivity() {
     private val ajustes by lazy { Ajustes((application as ReunionesApp).claves, AlmacenDeClavesInvalidasPreferencias(this)) }
     private val preferenciaDeTema by lazy { (application as ReunionesApp).tema }
     private val reproduccion: Reproduccion by viewModels()
+    private val reproduccionDeAudios: ReproduccionDeAudios by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,6 +157,7 @@ class MainActivity : ComponentActivity() {
                         conversaciones = app.conversaciones,
                         conLasConversaciones = app::conLasConversaciones,
                         reproduccion = reproduccion,
+                        reproduccionDeAudios = reproduccionDeAudios,
                         ajustes = ajustes,
                         tema = tema,
                         onTema = { elegido -> preferenciaDeTema.elegir(elegido); tema = elegido },
@@ -247,6 +257,7 @@ private fun AppReuniones(
     conversaciones: Conversaciones,
     conLasConversaciones: (suspend Conversaciones.() -> Unit) -> Unit,
     reproduccion: Reproduccion,
+    reproduccionDeAudios: ReproduccionDeAudios,
     ajustes: Ajustes,
     tema: Tema,
     onTema: (Tema) -> Unit,
@@ -278,10 +289,14 @@ private fun AppReuniones(
     var mencionAlAbrirMs by rememberSaveable { mutableLongStateOf(NINGUNA) }
     var verPermisos by rememberSaveable { mutableStateOf(false) }
     var enAjustes by rememberSaveable { mutableStateOf(false) }
+    // La hoja del botón «Cargar»: la pregunta o los pasos para exportar un chat. Y si ya se probó abrir WhatsApp sin tenerlo.
+    var cargar by rememberSaveable { mutableStateOf(PasoDeCarga.NINGUNO) }
+    var noEstaWhatsApp by rememberSaveable { mutableStateOf(false) }
     // Llegó un chat: la hoja va sobre la Lista. Una Grabación en curso sigue, y se vuelve a ella desde la Lista.
     LaunchedEffect(chatEnLaHoja != null) {
         if (chatEnLaHoja != null) {
             enAjustes = false
+            cargar = PasoDeCarga.NINGUNO
             verGrabando = false
             abierta = NINGUNA
             conversacionAbierta = NINGUNA
@@ -297,7 +312,14 @@ private fun AppReuniones(
         if (abierta == NINGUNA) {
             reproduccion.soltar()
             mencionAlAbrirMs = NINGUNA
+        } else {
+            // No suenan a la vez un audio de una Conversación y una Grabación.
+            reproduccionDeAudios.soltar()
         }
+    }
+    // Lo mismo con los audios de una Conversación: siguen al ir a Ajustes y volver, y se cortan al salir de ella.
+    LaunchedEffect(conversacionAbierta) {
+        if (conversacionAbierta == NINGUNA) reproduccionDeAudios.soltar() else reproduccion.soltar()
     }
     // Lo que muestran Ajustes y «Antes de grabar». Las claves se vuelven a leer cada vez que algo cambia en Ajustes.
     val modelo by remember { reuniones.estadoDelModelo() }.collectAsState(initial = null)
@@ -404,6 +426,11 @@ private fun AppReuniones(
                         if (id != NINGUNA) {
                             scope.launch { reuniones.reintentarSiFaltabaLaClave(id, configuracion) }
                         }
+                        // Lo mismo con una Conversación: al volver con la clave puesta, sigue sola.
+                        val conversacion = conversacionAbierta
+                        if (conversacion != NINGUNA) {
+                            conLasConversaciones { reintentarSiFaltabaLaClave(conversacion, configuracion) }
+                        }
                     },
                     onCambio = { cambiosDeClaves++ },
                 )
@@ -492,17 +519,24 @@ private fun AppReuniones(
                 val id = actual.id
                 val conversacion by remember(id) { conversaciones.conversacion(id) }.collectAsState(initial = null)
                 val mensajes by remember(id) { conversaciones.mensajes(id) }.collectAsState(initial = emptyList())
+                val resumenDeConversacion by remember(id) { conversaciones.resumen(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
+                  CompositionLocalProvider(LocalReproduccionDeAudios provides reproduccionDeAudios) {
                     ConversacionScreen(
                         conversacion = it,
                         mensajes = mensajes,
+                        resumen = resumenDeConversacion,
                         onVolver = { conversacionAbierta = NINGUNA },
+                        onAjustes = { enAjustes = true },
+                        onReintentar = { conLasConversaciones { reintentar(id) } },
+                        onMarcarTarea = { indice, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha) } },
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }
                         },
                     )
+                  }
                 }
             }
             Pantalla.Permisos -> {
@@ -525,7 +559,7 @@ private fun AppReuniones(
                 onMarcarTarea = { tarea -> scope.launch { reuniones.marcarTarea(tarea.reunion.id, tarea.indice, tarea.tarea, hecha = true) } },
                 onAjustes = { enAjustes = true },
                 onGrabar = { if (enCurso != null) verGrabando = true else grabar() },
-                onCargarAudio = { elegirAudio.launch(arrayOf("audio/*")) },
+                onCargar = { noEstaWhatsApp = false; cargar = PasoDeCarga.ELEGIR },
                 onAbrir = { reunion ->
                     if (enCurso?.id == reunion.id) {
                         verGrabando = true
@@ -551,9 +585,44 @@ private fun AppReuniones(
     chatEnLaHoja?.takeIf { porConfirmar == null && it !is ChatEnLaHoja.Creada }?.let { chat ->
         CompartirHoja(
             chat,
+            onElegir = conversaciones::elegirDias,
+            onMoverDesde = conversaciones::moverDesde,
+            onMoverHasta = conversaciones::moverHasta,
             onCrear = { conLasConversaciones { crear() } },
             onCancelar = { conLasConversaciones { cancelar() } },
+            onVerLosPasos = { noEstaWhatsApp = false; cargar = PasoDeCarga.PASOS },
         )
+    }
+
+    // La hoja de «Cargar» va sobre la Lista, y cede el lugar a las hojas de un chat o de una pregunta.
+    if (chatEnLaHoja == null && porConfirmar == null) {
+        when (cargar) {
+            PasoDeCarga.NINGUNO -> Unit
+            PasoDeCarga.ELEGIR -> CargarHoja(
+                onUnAudio = {
+                    cargar = PasoDeCarga.NINGUNO
+                    elegirAudio.launch(arrayOf("audio/*"))
+                },
+                onUnChat = { cargar = PasoDeCarga.PASOS },
+                onCerrar = { cargar = PasoDeCarga.NINGUNO },
+            )
+            PasoDeCarga.PASOS -> PasosDeWhatsAppHoja(
+                noEstaWhatsApp = noEstaWhatsApp,
+                onAbrirWhatsApp = {
+                    val paquete = appDeWhatsAppInstalada { context.packageManager.getLaunchIntentForPackage(it) != null }
+                    val intent = paquete?.let { context.packageManager.getLaunchIntentForPackage(it) }
+                    val abierto = intent != null && try {
+                        context.startActivity(intent)
+                        true
+                    } catch (e: ActivityNotFoundException) {
+                        false
+                    }
+                    if (abierto) cargar = PasoDeCarga.NINGUNO else noEstaWhatsApp = true
+                },
+                onVolver = { noEstaWhatsApp = false; cargar = PasoDeCarga.ELEGIR },
+                onCerrar = { cargar = PasoDeCarga.NINGUNO },
+            )
+        }
     }
 
     porConfirmar?.let { pregunta ->

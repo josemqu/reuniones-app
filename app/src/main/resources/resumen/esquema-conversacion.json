@@ -1,0 +1,101 @@
+{
+  "type": "object",
+  "properties": {
+    "temas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "decisiones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string"
+          },
+          "mencion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "El número del mensaje donde se dijo, sin corchetes. null si no se encuentra."
+          }
+        },
+        "required": [
+          "texto",
+          "mencion"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tareas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "descripcion": {
+            "type": "string"
+          },
+          "responsable": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mencion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "El número del mensaje donde se dijo, sin corchetes. null si no se encuentra."
+          }
+        },
+        "required": [
+          "descripcion",
+          "responsable",
+          "fecha",
+          "mencion"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pendientes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string"
+          },
+          "mencion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "El número del mensaje donde se dijo, sin corchetes. null si no se encuentra."
+          }
+        },
+        "required": [
+          "texto",
+          "mencion"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "temas",
+    "decisiones",
+    "tareas",
+    "pendientes"
+  ],
+  "additionalProperties": false
+}

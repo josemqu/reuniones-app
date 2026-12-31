@@ -42,15 +42,21 @@ data class FilaDeReunion(
 }
 
 /** Una Conversación con lo que muestra la Lista. */
-data class FilaDeConversacion(val conversacion: Conversacion, override val textoBuscable: String) : FilaDeLista {
+data class FilaDeConversacion(
+    val conversacion: Conversacion,
+    override val textoBuscable: String,
+    /** Las cuentas de su Resumen. Null sin Resumen. */
+    val cuentas: CuentasDelResumen? = null,
+) : FilaDeLista {
     override val clave get() = "conversacion-${conversacion.id}"
     override fun momento(zona: ZoneId): LocalDateTime = conversacion.ultimoMensaje
     val autores: List<HablanteDeFila> get() = conversacion.autores.map { HablanteDeFila(it.numero, it.nombre) }
 }
 
-internal fun filaDeLista(conversacion: Conversacion): FilaDeConversacion = FilaDeConversacion(
+internal fun filaDeLista(conversacion: Conversacion, resumen: Resumen? = null): FilaDeConversacion = FilaDeConversacion(
     conversacion,
     textoBuscable = normalizar(conversacion.titulo + "\n" + conversacion.nombreDelChat),
+    cuentas = resumen?.let { CuentasDelResumen(it.temas.size, it.decisiones.size, it.tareas.size, it.pendientes.size) },
 )
 
 /** Las Reuniones y las Conversaciones en una sola Lista, de la más nueva a la más vieja. */
@@ -128,6 +134,12 @@ fun hojaDeCalendario(dia: LocalDate, hoy: LocalDate): HojaDeCalendario {
         mes = if (dia.year == hoy.year) mes else "$mes ${"%02d".format(dia.year % 100)}",
         esDelMesActual = dia.year == hoy.year && dia.month == hoy.month,
     )
+}
+
+/** La hoja de una Conversación de varios días: "27–28", con el mes del último día. De un solo día, la de ese día. */
+fun hojaDeCalendario(primero: LocalDate, ultimo: LocalDate, hoy: LocalDate): HojaDeCalendario {
+    val hoja = hojaDeCalendario(ultimo, hoy)
+    return if (primero == ultimo) hoja else hoja.copy(dia = "${primero.dayOfMonth}–${ultimo.dayOfMonth}")
 }
 
 /**

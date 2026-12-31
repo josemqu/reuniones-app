@@ -26,8 +26,17 @@ data class Mencion(val inicio: Duration) {
      */
     fun indiceEn(segmentos: List<Segmento>): Int? = segmentos.indexOfFirst { it.inicio.seconds == inicio.seconds }.takeIf { it >= 0 }
 
+    /** El número del mensaje de una Mención de Conversación (ver [deMensaje]). */
+    val numeroDeMensaje: Int get() = inicio.toMillis().toInt()
+
     companion object {
         val ANTES: Duration = Duration.ofSeconds(3)
+
+        /**
+         * La Mención de una Conversación: el número de un mensaje. Se guarda en el mismo campo que el inicio de un Segmento,
+         * con el número como milisegundos; por eso hay que leerla con [numeroDeMensaje] y nunca como un lugar de una Grabación.
+         */
+        fun deMensaje(numero: Int): Mencion = Mencion(Duration.ofMillis(numero.toLong()))
 
         private val HORA = Regex("""\[?\s*(\d+):(\d{2}):(\d{2})\s*]?""")
 
@@ -90,6 +99,19 @@ interface Resumidor {
 
 /** Lo que devuelve el Resumidor: el [resumen] y los tokens que costó escribirlo. */
 data class Resumida(val resumen: Resumen, val tokensEntrada: Long?, val tokensSalida: Long?)
+
+/**
+ * El Resumen de una Conversación con las Menciones que no llevan a un mensaje descartadas: [numeros] son los mensajes que hay.
+ * Esa parte queda sin Mención.
+ */
+fun Resumen.conMencionesAMensajes(numeros: Set<Int>): Resumen {
+    fun Mencion?.existente(): Mencion? = this?.takeIf { it.numeroDeMensaje in numeros }
+    return copy(
+        decisiones = decisiones.map { it.copy(mencion = it.mencion.existente()) },
+        tareas = tareas.map { it.copy(mencion = it.mencion.existente()) },
+        pendientes = pendientes.map { it.copy(mencion = it.mencion.existente()) },
+    )
+}
 
 /**
  * El Resumen con cada Mención puesta en el primer Segmento que empieza en ese segundo.

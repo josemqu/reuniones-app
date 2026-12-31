@@ -5,6 +5,8 @@ import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Update
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Relation
@@ -16,15 +18,27 @@ import app.reuniones.conversaciones.EstadoDeAudio
 import app.reuniones.conversaciones.Mensaje
 import app.reuniones.conversaciones.RepositorioDeConversaciones
 import app.reuniones.conversaciones.TipoDeMensaje
+import app.reuniones.reuniones.Costo
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoReunion
 import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.reuniones.PasoProcesamiento
+import app.reuniones.reuniones.Resumen
 import app.reuniones.reuniones.TipoFallo
+import app.reuniones.servicios.puntosAJson
+import app.reuniones.servicios.puntosDesdeJson
+import app.reuniones.servicios.tareasAJson
+import app.reuniones.servicios.tareasDesdeJson
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 
 // Las tablas de las Conversaciones (versión 13). Las fechas son texto ISO sin zona horaria: "2026-12-30T14:27".
 
@@ -123,6 +137,31 @@ abstract class ConversacionesDao {
     @Query("SELECT * FROM mensajes WHERE conversacionId = :id ORDER BY numero")
     abstract fun observarMensajes(id: Long): Flow<List<MensajeEntidad>>
 
+    @Query("SELECT * FROM mensajes WHERE conversacionId = :id ORDER BY numero")
+    abstract suspend fun mensajes(id: Long): List<MensajeEntidad>
+
+    /** Cambia los datos de la Conversación. Sus Autores y sus mensajes no se tocan. */
+    @Update
+    abstract suspend fun actualizar(conversacion: ConversacionEntidad)
+
+    @Query("SELECT * FROM resumenes_de_conversaciones WHERE conversacionId = :id")
+    abstract fun observarResumen(id: Long): Flow<ResumenDeConversacionEntidad?>
+
+    @Query("SELECT * FROM resumenes_de_conversaciones WHERE conversacionId = :id")
+    abstract suspend fun buscarResumen(id: Long): ResumenDeConversacionEntidad?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun guardarResumen(resumen: ResumenDeConversacionEntidad)
+
+    @Query("SELECT * FROM costos_de_conversaciones WHERE conversacionId = :id")
+    abstract fun observarCosto(id: Long): Flow<CostoDeConversacionEntidad?>
+
+    @Query("SELECT * FROM costos_de_conversaciones WHERE conversacionId = :id")
+    abstract suspend fun buscarCosto(id: Long): CostoDeConversacionEntidad?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun guardarCosto(costo: CostoDeConversacionEntidad)
+
     /** Guarda la Conversación con lo suyo: todo o nada. [autores] y [mensajes] reciben el id nuevo. */
     @Transaction
     open suspend fun crear(
@@ -186,7 +225,54 @@ class RepositorioDeConversacionesRoom(private val dao: ConversacionesDao) : Repo
     override fun observarMensajes(conversacionId: Long): Flow<List<Mensaje>> =
         dao.observarMensajes(conversacionId).map { mensajes -> mensajes.map { it.aMensaje() } }
 
+    override suspend fun mensajes(conversacionId: Long): List<Mensaje> = dao.mensajes(conversacionId).map { it.aMensaje() }
+
+    override suspend fun guardar(conversacion: Conversacion) = dao.actualizar(conversacion.aEntidad())
+
+    override fun observarResumen(conversacionId: Long): Flow<Resumen?> =
+        dao.observarResumen(conversacionId).map { it?.aResumen() }
+
+    override suspend fun resumen(conversacionId: Long): Resumen? = dao.buscarResumen(conversacionId)?.aResumen()
+
+    override suspend fun guardarResumen(conversacionId: Long, resumen: Resumen) =
+        dao.guardarResumen(resumen.aEntidad(conversacionId))
+
+    override fun observarCosto(conversacionId: Long): Flow<Costo?> = dao.observarCosto(conversacionId).map { it?.aCosto() }
+
+    override suspend fun costo(conversacionId: Long): Costo? = dao.buscarCosto(conversacionId)?.aCosto()
+
+    override suspend fun guardarCosto(conversacionId: Long, costo: Costo) = dao.guardarCosto(
+        CostoDeConversacionEntidad(
+            conversacionId, costo.segundosAudio, costo.tokensEntrada, costo.tokensSalida,
+            costo.tokensEntradaUltimoResumen, costo.tokensSalidaUltimoResumen,
+        ),
+    )
+
     override suspend fun borrar(id: Long) = dao.borrarConTodo(id)
+}
+
+private fun CostoDeConversacionEntidad.aCosto() =
+    Costo(segundosAudio, tokensEntrada, tokensSalida, tokensEntradaUltimoResumen, tokensSalidaUltimoResumen)
+
+/** Las partes del Resumen, sin título: el de una Conversación es el del chat. */
+private fun Resumen.aEntidad(conversacionId: Long) = ResumenDeConversacionEntidad(
+    conversacionId = conversacionId,
+    temas = textos(temas),
+    decisiones = puntosAJson(decisiones).toString(),
+    tareas = tareasAJson(tareas).toString(),
+    pendientes = puntosAJson(pendientes).toString(),
+    tareasHechas = JsonArray(tareas.indices.filter { tareas[it].hecha }.map(::JsonPrimitive)).toString(),
+)
+
+private fun ResumenDeConversacionEntidad.aResumen(): Resumen {
+    val hechas = Json.parseToJsonElement(tareasHechas).jsonArray.mapNotNull { it.jsonPrimitive.intOrNull }.toSet()
+    return Resumen(
+        titulo = "",
+        temas = textos(temas),
+        decisiones = puntosDesdeJson(Json.parseToJsonElement(decisiones)),
+        tareas = tareasDesdeJson(Json.parseToJsonElement(tareas)).mapIndexed { i, tarea -> tarea.copy(hecha = i in hechas) },
+        pendientes = puntosDesdeJson(Json.parseToJsonElement(pendientes)),
+    )
 }
 
 private fun Conversacion.aEntidad() = ConversacionEntidad(
