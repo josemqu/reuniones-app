@@ -148,6 +148,11 @@
     <string name="estado_resumiendo">Resumiendo</string>
     <string name="estado_con_error">Con error</string>
     <string name="reintentar">Reintentar</string>
+    <string name="base_sin_actualizar_titulo">No se pudieron actualizar tus datos</string>
+    <string name="base_sin_actualizar_texto">Tus Reuniones siguen guardadas. No desinstales la app.</string>
+    <string name="base_sin_espacio_titulo">No hay espacio para actualizar tus datos</string>
+    <string name="base_sin_espacio_texto">Tus Reuniones siguen guardadas. No desinstales la app. Liberá %1$s en el teléfono y tocá Reintentar.</string>
+    <string name="base_detalle">Detalle del error:\n%1$s</string>
     <string name="canal_avisos">Avisos</string>
     <string name="aviso_sigue_grabando_titulo">Sigue grabando</string>
     <string name="aviso_sigue_grabando_texto">La Grabación ya lleva 3 horas. Si la Reunión terminó, tocá Terminar.</string>

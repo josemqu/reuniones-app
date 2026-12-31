@@ -4,6 +4,7 @@ import android.app.Application
 import app.reuniones.claves.ClavesCifradas
 import app.reuniones.claves.Proveedor
 import app.reuniones.datos.BaseDeDatos
+import app.reuniones.datos.EstadoDeLaBase
 import app.reuniones.datos.RepositorioRoom
 import app.reuniones.grabacion.GrabadorMediaRecorder
 import app.reuniones.grabacion.RelojDelSistema
@@ -18,6 +19,7 @@ import app.reuniones.transcripcion.TranscriptorSherpa
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import app.reuniones.datos.ClavesDeSaldo
 import app.reuniones.reuniones.ConsultaDeSaldo
@@ -28,8 +30,30 @@ import app.reuniones.reuniones.Reuniones
 import app.reuniones.resumen.ResumidorClaude
 import app.reuniones.transcripcion.TranscriptorElevenLabs
 
-/** Arma el núcleo una sola vez; lo comparten la pantalla, el servicio de Grabación y el procesamiento. */
+/**
+ * Arma el núcleo una sola vez; lo comparten la pantalla, el servicio de Grabación y el procesamiento.
+ * Los tres esperan a que la base esté lista ([prepararBase]) antes de usar [reuniones].
+ */
 class ReunionesApp : Application() {
+    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val preparacion by lazy { BaseDeDatos.preparacion(this) }
+
+    val estadoDeLaBase: StateFlow<EstadoDeLaBase> get() = preparacion.estado
+
+    override fun onCreate() {
+        super.onCreate()
+        alcance.launch { prepararBase() }
+    }
+
+    /** Espera a que la base esté abierta y actualizada. Da false si no se pudo: entonces [reuniones] no se puede usar. */
+    suspend fun prepararBase(): Boolean = preparacion.preparar()
+
+    /** El usuario tocó Reintentar en la pantalla de la base. */
+    fun reintentarBase() {
+        alcance.launch { preparacion.reintentar() }
+    }
+
     /** Las claves de los servicios. Una sola instancia: la usan Ajustes y el procesamiento. */
     val claves: ClavesCifradas by lazy { ClavesCifradas(this) }
 
@@ -49,8 +73,9 @@ class ReunionesApp : Application() {
     /** Los archivos del modelo de la Transcripción en el teléfono: los usan la descarga, Ajustes y el transcriptor. */
     private val almacenDelModelo: AlmacenDelModelo by lazy { AlmacenDelModeloEnDisco(this) }
 
+    /** Solo con la base lista (ver [prepararBase]). Si no, falla en lugar de abrirla por su cuenta. */
     val reuniones: Reuniones by lazy {
-        val base = BaseDeDatos.abrir(this)
+        val base = checkNotNull(preparacion.base) { "La base todavía no está lista" }
         Reuniones(
             repositorio = RepositorioRoom(base.reuniones(), base.transcripciones(), base.resumenes(), base.hablantes(), base.costos()),
             grabador = GrabadorMediaRecorder(this),
@@ -66,7 +91,7 @@ class ReunionesApp : Application() {
             descargador = DescargadorWorkManager(this),
         ).also { reuniones ->
             // Al terminar o fallar la descarga, las Reuniones que esperaban el modelo vuelven a la cola.
-            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { reuniones.vigilarLaDescarga() }
+            alcance.launch { reuniones.vigilarLaDescarga() }
         }
     }
 }

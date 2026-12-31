@@ -34,6 +34,8 @@ Para instalar en el teléfono: mandar `app-debug.apk` por Blip y abrirlo. Emulad
 - El APK de debug se firma con `~/.android/debug.keystore` de la Mac. Si cambia esa clave, la versión nueva no se instala encima y hay que desinstalar (se pierden las Reuniones).
 - Antes de tocar la UI, leé `DESIGN.md`: colores por parte del Resumen (`Pizarra.colores`), sin sombras, sin Dynamic Color, áreas táctiles de 48 dp.
 - La letra Roboto Flex está en `app/src/main/assets/fonts/` y se arma con `Typeface.Builder` en `ui/theme/Type.kt`. Desde `res/font` Android ignoraba el eje de ancho (`wdth`), y los títulos salían anchos.
+- La base se abre solo por `PreparacionDeLaBase`, al arrancar: antes de actualizar hace una copia (`reuniones.db.copia`) y, si la versión nueva no abre, la vuelve a poner. Todo lo que pueda correr sin la pantalla (trabajos de WorkManager, servicios) espera `ReunionesApp.prepararBase()` antes de usar el núcleo.
+- Las actualizaciones de la base se prueban en `./gradlew test` con Robolectric (`ActualizacionDeLaBaseTest`). La primera vez baja de Maven un Android de prueba, así que necesita internet. Al sumar una versión, subí `BaseDeDatos.VERSION`: la prueba desde la 12 pasa sola por la migración nueva.
 - `local.properties` (ruta del SDK) no se commitea; Android Studio o `echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties` lo crean.
 - La librería de sherpa-onnx (Transcripción en el teléfono) no está en el repo: va en `app/libs/sherpa-onnx-2.0.4.aar` (ignorada por git). Si falta, `assembleDebug` la baja de la release oficial de `k2-fsa/sherpa-onnx` y comprueba su SHA-256. Solo se empaqueta `arm64-v8a`.
 - Las decisiones de arquitectura van en `docs/adr/` y los términos del dominio en `GLOSSARY.md` (se crean cuando hacen falta).

@@ -25,6 +25,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.reuniones.claves.Ajustes
 import app.reuniones.datos.AlmacenDeClavesInvalidasPreferencias
+import app.reuniones.datos.EstadoDeLaBase
 import app.reuniones.reuniones.EstadoDelModelo
 import app.reuniones.grabacion.AudioDeUri
 import app.reuniones.grabacion.ServicioGrabacion
@@ -59,6 +61,7 @@ import app.reuniones.reuniones.Mencion
 import app.reuniones.reuniones.Estadisticas
 import app.reuniones.reuniones.EstadisticasGlobales
 import app.reuniones.reuniones.Reuniones
+import app.reuniones.ui.BaseSinActualizarScreen
 import app.reuniones.ui.TranscribirDialog
 import app.reuniones.ui.ajustes.AjustesScreen
 import app.reuniones.ui.permisos.AntesDeGrabarScreen
@@ -82,11 +85,15 @@ import app.reuniones.ui.theme.ReunionesTheme
 import kotlinx.coroutines.CancellationException
 import java.time.Duration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private val reuniones: Reuniones by lazy { (application as ReunionesApp).reuniones }
+    private val app get() = application as ReunionesApp
+
+    /** Solo con la base lista: antes, la app no muestra ninguna pantalla que la use. */
+    private val reuniones: Reuniones by lazy { app.reuniones }
     private val ajustes by lazy { Ajustes((application as ReunionesApp).claves, AlmacenDeClavesInvalidasPreferencias(this)) }
     private val preferenciaDeTema by lazy { (application as ReunionesApp).tema }
     private val reproduccion: Reproduccion by viewModels()
@@ -95,7 +102,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Si la app se cerró de golpe en medio de una Grabación, la Reunión sigue con lo grabado.
-        lifecycleScope.launch { reuniones.recuperarInterrumpidas() }
+        lifecycleScope.launch {
+            app.estadoDeLaBase.first { it == EstadoDeLaBase.Lista }
+            reuniones.recuperarInterrumpidas()
+        }
         setContent {
             var tema by remember { mutableStateOf(preferenciaDeTema.actual()) }
             val oscuro = tema.esOscuro(isSystemInDarkTheme())
@@ -116,19 +126,25 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             ReunionesTheme(oscuro = oscuro) {
-                AppReuniones(
-                    reuniones = reuniones,
-                    reproduccion = reproduccion,
-                    ajustes = ajustes,
-                    tema = tema,
-                    onTema = { elegido -> preferenciaDeTema.elegir(elegido); tema = elegido },
-                    estadoPermisos = ::estadoPermisos,
-                    marcarPedido = ::marcarPedido,
-                    iniciar = { ServicioGrabacion.iniciar(this) },
-                    terminar = { ServicioGrabacion.terminar(this) },
-                    pausar = { ServicioGrabacion.pausar(this) },
-                    reanudar = { ServicioGrabacion.reanudar(this) },
-                )
+                val estadoDeLaBase by app.estadoDeLaBase.collectAsState()
+                when (val base = estadoDeLaBase) {
+                    // Dura un instante: solo el fondo, nunca una Lista vacía.
+                    EstadoDeLaBase.Preparando -> Box(Modifier.fillMaxSize().background(Pizarra.colores.fondo))
+                    is EstadoDeLaBase.NoSePudo -> BaseSinActualizarScreen(base, onReintentar = app::reintentarBase)
+                    EstadoDeLaBase.Lista -> AppReuniones(
+                        reuniones = reuniones,
+                        reproduccion = reproduccion,
+                        ajustes = ajustes,
+                        tema = tema,
+                        onTema = { elegido -> preferenciaDeTema.elegir(elegido); tema = elegido },
+                        estadoPermisos = ::estadoPermisos,
+                        marcarPedido = ::marcarPedido,
+                        iniciar = { ServicioGrabacion.iniciar(this) },
+                        terminar = { ServicioGrabacion.terminar(this) },
+                        pausar = { ServicioGrabacion.pausar(this) },
+                        reanudar = { ServicioGrabacion.reanudar(this) },
+                    )
+                }
             }
         }
     }

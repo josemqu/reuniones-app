@@ -23,7 +23,10 @@ class ProcesarReunionTrabajo(context: Context, params: WorkerParameters) : Corou
     override suspend fun doWork(): Result {
         val id = inputData.getLong(REUNION, -1)
         if (id < 0) return Result.failure()
-        val reuniones = (applicationContext as ReunionesApp).reuniones
+        val app = applicationContext as ReunionesApp
+        // Android puede arrancar la app solo para este trabajo. Si la base no se pudo actualizar, la Reunión espera.
+        if (!app.prepararBase()) return Result.retry()
+        val reuniones = app.reuniones
         // Subir y transcribir una Grabación larga puede pasar los 10 minutos que Android
         // le da a un trabajo común. Como servicio en primer plano no tiene ese límite.
         // Si Android no deja empezarlo (app en segundo plano), los pasos cortos siguen igual. Transcribir en el teléfono no:
