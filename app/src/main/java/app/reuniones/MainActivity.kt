@@ -530,6 +530,7 @@ private fun AppReuniones(
                 val nombresDeAutores by remember(id) { conversaciones.nombresParaElegir(id) }.collectAsState(initial = emptyList())
                 val avanceDeAudios by remember(id) { conversaciones.avance(id) }.collectAsState(initial = null)
                 val ofrecerRehacer by remember(id) { conversaciones.ofrecerRehacer(id) }.collectAsState(initial = false)
+                val permisoDeAudios by remember(id) { conversaciones.permisoDeAudios(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                   CompositionLocalProvider(
@@ -553,6 +554,9 @@ private fun AppReuniones(
                         onCambiarTitulo = { titulo -> conLasConversaciones { cambiarTitulo(id, titulo) } },
                         onNombrarAutor = { autor, nombre, todas -> conLasConversaciones { nombrarAutor(id, autor, nombre, todas) } },
                         nombresParaElegir = nombresDeAutores,
+                        permisoDeAudios = permisoDeAudios,
+                        onTranscribirAudios = { forma -> conLasConversaciones { transcribirLosAudios(id, forma) } },
+                        onResumirSoloLosTextos = { conLasConversaciones { resumirSoloLosTextos(id) } },
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }

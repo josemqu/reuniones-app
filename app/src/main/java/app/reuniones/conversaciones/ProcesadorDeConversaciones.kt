@@ -9,6 +9,7 @@ import app.reuniones.reuniones.DescargadorDelModelo
 import app.reuniones.reuniones.ErrorProcesamiento
 import app.reuniones.reuniones.EstadoDeLaDescarga
 import app.reuniones.reuniones.EstadoReunion
+import app.reuniones.reuniones.FormaDeTranscripcion
 import app.reuniones.reuniones.FalloDeServicio
 import app.reuniones.reuniones.PasoProcesamiento
 import app.reuniones.reuniones.Reloj
@@ -262,7 +263,7 @@ internal class ProcesadorDeConversaciones(
         val mensajes = repositorio.mensajes(id)
         val pedido = pedidoDeResumen(conversacion.autores, mensajes)
         if (!pedido.hayTexto) {
-            actualizar(id) { copy(estado = EstadoReunion.LISTA, error = null, fallosSeguidos = 0) }
+            actualizar(id) { copy(estado = estadoAlTerminar(this, mensajes), error = null, fallosSeguidos = 0) }
             return ResultadoProcesamiento.TERMINADO
         }
         if (!empezar(id, EstadoReunion.RESUMIENDO)) return ResultadoProcesamiento.TERMINADO
@@ -293,11 +294,18 @@ internal class ProcesadorDeConversaciones(
                 repositorio.guardarResumen(id, resumen)
                 conAudioNuevo.update { it - id }
                 // Con el Resumen guardado ya está lista: si se corta acá, no se vuelve a pedir.
-                repositorio.guardar(actual.copy(estado = EstadoReunion.LISTA, error = null, fallosSeguidos = 0, tiempoResumir = tardo))
+                repositorio.guardar(actual.copy(estado = estadoAlTerminar(actual, mensajes), error = null, fallosSeguidos = 0, tiempoResumir = tardo))
             }
         } ?: return ResultadoProcesamiento.TERMINADO
         return trasFallo(id, PasoProcesamiento.RESUMIR, fallo, exigiaInternet)
     }
+
+    /**
+     * Cómo queda la Conversación al terminar de resumir. Si el usuario no pidió transcribir (sin forma) y quedan audios sin transcribir,
+     * el Resumen es de solo textos y la Conversación sigue Sin transcribir: así puede pedir «Transcribir los audios» después.
+     */
+    private fun estadoAlTerminar(conversacion: Conversacion, mensajes: List<Mensaje>): EstadoReunion =
+        if (conversacion.forma == null && mensajes.audiosPendientes().isNotEmpty()) EstadoReunion.SIN_TRANSCRIBIR else EstadoReunion.LISTA
 
     /** Hace un paso. Da por qué falló, o null si salió bien. */
     private suspend fun intentar(id: Long, paso: PasoProcesamiento, hacer: suspend () -> Unit): FalloDeServicio? = try {
@@ -350,6 +358,33 @@ internal class ProcesadorDeConversaciones(
     /** Si lo que falta necesita internet. Solo transcribir en el teléfono corre sin conexión; el Resumen siempre la necesita. */
     suspend fun necesitaInternet(id: Long): Boolean =
         repositorio.buscar(id)?.enElTelefono != true || repositorio.mensajes(id).audiosPendientes().isEmpty()
+
+    /**
+     * «Resumir solo los textos»: una Conversación Sin transcribir se manda a resumir sin tocar los audios. Al terminar sigue Sin transcribir.
+     * No hace nada si no está Sin transcribir o si no hay ningún texto que resumir.
+     */
+    suspend fun resumirSoloLosTextos(id: Long): Unit = mutex.withLock {
+        val conversacion = repositorio.buscar(id) ?: return
+        if (conversacion.estado != EstadoReunion.SIN_TRANSCRIBIR) return
+        if (!repositorio.mensajes(id).tienenTexto()) return
+        repositorio.guardar(conversacion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, forma = null, error = null, fallosSeguidos = 0))
+        cola.programar(id, deNuevo = true, necesitaInternet = true)
+    }
+
+    /**
+     * «Transcribir los audios» en una Conversación Sin transcribir, con o sin Resumen de solo textos: transcribe lo que falta y escribe un Resumen.
+     * Dice si lo pidió. No hace nada si no está Sin transcribir o no queda ningún audio por transcribir.
+     */
+    suspend fun transcribirLosAudios(id: Long, forma: FormaDeTranscripcion): Boolean = mutex.withLock {
+        val conversacion = repositorio.buscar(id) ?: return false
+        if (conversacion.estado != EstadoReunion.SIN_TRANSCRIBIR) return false
+        if (repositorio.mensajes(id).audiosPendientes().isEmpty()) return false
+        val pedida = conversacion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, forma = forma, error = null, fallosSeguidos = 0)
+        repositorio.guardar(pedida)
+        if (pedida.enElTelefono && !almacenDelModelo.estaListo()) descargador.pedir()
+        cola.programar(id, deNuevo = true, necesitaInternet = !pedida.enElTelefono)
+        true
+    }
 
     /** El botón Reintentar: borra el error y sigue por lo que faltaba. */
     suspend fun reintentar(id: Long): Unit = mutex.withLock {
