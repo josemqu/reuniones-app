@@ -42,15 +42,21 @@ data class FilaDeReunion(
 }
 
 /** Una Conversación con lo que muestra la Lista. */
-data class FilaDeConversacion(val conversacion: Conversacion, override val textoBuscable: String) : FilaDeLista {
+data class FilaDeConversacion(
+    val conversacion: Conversacion,
+    override val textoBuscable: String,
+    /** Las cuentas de su Resumen. Null sin Resumen. */
+    val cuentas: CuentasDelResumen? = null,
+) : FilaDeLista {
     override val clave get() = "conversacion-${conversacion.id}"
     override fun momento(zona: ZoneId): LocalDateTime = conversacion.ultimoMensaje
     val autores: List<HablanteDeFila> get() = conversacion.autores.map { HablanteDeFila(it.numero, it.nombre) }
 }
 
-internal fun filaDeLista(conversacion: Conversacion): FilaDeConversacion = FilaDeConversacion(
+internal fun filaDeLista(conversacion: Conversacion, resumen: Resumen? = null): FilaDeConversacion = FilaDeConversacion(
     conversacion,
     textoBuscable = normalizar(conversacion.titulo + "\n" + conversacion.nombreDelChat),
+    cuentas = resumen?.let { CuentasDelResumen(it.temas.size, it.decisiones.size, it.tareas.size, it.pendientes.size) },
 )
 
 /** Las Reuniones y las Conversaciones en una sola Lista, de la más nueva a la más vieja. */

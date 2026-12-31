@@ -404,6 +404,11 @@ private fun AppReuniones(
                         if (id != NINGUNA) {
                             scope.launch { reuniones.reintentarSiFaltabaLaClave(id, configuracion) }
                         }
+                        // Lo mismo con una Conversación: al volver con la clave puesta, sigue sola.
+                        val conversacion = conversacionAbierta
+                        if (conversacion != NINGUNA) {
+                            conLasConversaciones { reintentarSiFaltabaLaClave(conversacion, configuracion) }
+                        }
                     },
                     onCambio = { cambiosDeClaves++ },
                 )
@@ -492,12 +497,17 @@ private fun AppReuniones(
                 val id = actual.id
                 val conversacion by remember(id) { conversaciones.conversacion(id) }.collectAsState(initial = null)
                 val mensajes by remember(id) { conversaciones.mensajes(id) }.collectAsState(initial = emptyList())
+                val resumenDeConversacion by remember(id) { conversaciones.resumen(id) }.collectAsState(initial = null)
                 BackHandler { conversacionAbierta = NINGUNA }
                 conversacion?.let {
                     ConversacionScreen(
                         conversacion = it,
                         mensajes = mensajes,
+                        resumen = resumenDeConversacion,
                         onVolver = { conversacionAbierta = NINGUNA },
+                        onAjustes = { enAjustes = true },
+                        onReintentar = { conLasConversaciones { reintentar(id) } },
+                        onMarcarTarea = { indice, hecha -> conLasConversaciones { marcarTarea(id, indice, hecha) } },
                         onBorrar = {
                             conversacionAbierta = NINGUNA
                             conLasConversaciones { borrar(id) }

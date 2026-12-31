@@ -124,9 +124,9 @@ private fun ResumenEntidad.aResumen(): Resumen {
     )
 }
 
-private fun textos(lista: List<String>): String = JsonArray(lista.map(::JsonPrimitive)).toString()
+internal fun textos(lista: List<String>): String = JsonArray(lista.map(::JsonPrimitive)).toString()
 
-private fun textos(json: String): List<String> =
+internal fun textos(json: String): List<String> =
     Json.parseToJsonElement(json).jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull }
 
 private fun TranscripcionConSegmentos.aSegmentos(): List<Segmento> =

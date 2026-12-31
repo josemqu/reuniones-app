@@ -744,33 +744,37 @@ private fun SinTranscribir(onTranscribir: () -> Unit, bajoElHeader: Boolean) {
 
 /** Las cuatro partes del Resumen, en el orden del texto compartido: un papel rasgado por parte, apilados. Una parte vacía lo dice. */
 @Composable
-private fun PartesDelResumen(
+internal fun PartesDelResumen(
     vista: VistaDeLaLista,
     guardado: Resumen,
     nombres: Map<Int, String>,
     onMarcarTarea: (Int, Tarea, Boolean) -> Unit,
     escucha: EscuchaDeMenciones? = null,
     primeroRasgado: Boolean,
+    /** Cómo se escribe quien habla en el Resumen guardado: «Hablante» en una Reunión, «Autor» en una Conversación. */
+    palabra: String = "Hablante",
+    /** Lo que dice una parte sin nada: «No hay %1$s en esta Reunión.» o su versión de Conversación. */
+    textoVacio: Int = R.string.resumen_parte_vacia,
 ) {
-    val resumen = guardado.conNombres(nombres)
+    val resumen = guardado.conNombres(nombres, palabra)
     val colores = Pizarra.colores
     PapelesApilados(
         vista,
         listOf(
-            parte(0, stringResource(R.string.resumen_temas), colores.temas, colores.fondoTemas, resumen.temas.size) {
+            parte(0, stringResource(R.string.resumen_temas), colores.temas, colores.fondoTemas, resumen.temas.size, textoVacio) {
                 resumen.temas.forEachIndexed { i, tema -> FilaDePunto(i, tema, tinta = colores.temas) }
             },
-            parte(1, stringResource(R.string.resumen_decisiones), colores.decisiones, colores.fondoDecisiones, resumen.decisiones.size) {
+            parte(1, stringResource(R.string.resumen_decisiones), colores.decisiones, colores.fondoDecisiones, resumen.decisiones.size, textoVacio) {
                 // Cada parte empieza por otra viñeta, para que no se repita el mismo orden.
                 resumen.decisiones.forEachIndexed { i, punto -> FilaDePunto(i + 2, punto.texto, punto.mencion, colores.decisiones, escucha) }
             },
-            parte(2, stringResource(R.string.resumen_tareas), colores.tareas, colores.fondoTareas, resumen.tareas.size) {
+            parte(2, stringResource(R.string.resumen_tareas), colores.tareas, colores.fondoTareas, resumen.tareas.size, textoVacio) {
                 // El imán sale del responsable guardado ("Hablante 2"); el texto, con su nombre.
                 guardado.tareas.zip(resumen.tareas).forEachIndexed { i, (original, conNombre) ->
-                    FilaTarea(i, original, conNombre, nombres, escucha) { onMarcarTarea(i, original, it) }
+                    FilaTarea(i, original, conNombre, nombres, escucha, palabra) { onMarcarTarea(i, original, it) }
                 }
             },
-            parte(3, stringResource(R.string.resumen_pendientes), colores.pendientes, colores.fondoPendientes, resumen.pendientes.size) {
+            parte(3, stringResource(R.string.resumen_pendientes), colores.pendientes, colores.fondoPendientes, resumen.pendientes.size, textoVacio) {
                 resumen.pendientes.forEachIndexed { i, punto -> FilaDePunto(i + 4, punto.texto, punto.mencion, colores.pendientes, escucha) }
             },
         ),
@@ -780,7 +784,7 @@ private fun PartesDelResumen(
 }
 
 /** Una parte del Resumen en su papel. Título con su trazo y la cuenta a la derecha; abajo, su contenido o que no hay nada. */
-private fun parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta: Int, contenido: @Composable () -> Unit) = Papel(
+private fun parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta: Int, textoVacio: Int, contenido: @Composable () -> Unit) = Papel(
     color = fondo,
     titulo = {
         // El primero deja lugar al borde rasgado del header, que cuelga sobre él.
@@ -804,7 +808,7 @@ private fun parte(orden: Int, nombre: String, tinta: Color, fondo: Color, cuenta
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 34.dp)) {
             if (cuenta == 0) {
                 Text(
-                    stringResource(R.string.resumen_parte_vacia, nombre),
+                    stringResource(textoVacio, nombre),
                     style = MaterialTheme.typography.bodyLarge,
                     color = Pizarra.colores.tinta2,
                     modifier = Modifier.padding(vertical = 6.dp),
@@ -837,12 +841,12 @@ private fun FilaDePunto(orden: Int, texto: String, mencion: Mencion? = null, tin
  * Hecha, va tachada. [original] es la Tarea guardada, con "Hablante N"; [tarea], la misma con los nombres puestos.
  */
 @Composable
-private fun FilaTarea(orden: Int, original: Tarea, tarea: Tarea, nombres: Map<Int, String>, escucha: EscuchaDeMenciones?, onCambio: (Boolean) -> Unit) {
+private fun FilaTarea(orden: Int, original: Tarea, tarea: Tarea, nombres: Map<Int, String>, escucha: EscuchaDeMenciones?, palabra: String, onCambio: (Boolean) -> Unit) {
     val colores = Pizarra.colores
     val tachado by avanceDelTachado(tarea.hecha)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         CasillaDeFila(tarea.hecha, colores.tareas, orden = orden, onCambio = onCambio)
-        val numero = hablanteDeResponsable(original.responsable)
+        val numero = hablanteDeResponsable(original.responsable, palabra)
         if (tarea.responsable != null) {
             Box(Modifier.padding(top = 12.dp, end = 10.dp)) {
                 if (numero != null) {
@@ -1140,7 +1144,7 @@ private fun FilaSegmento(
 
 /** La frase que suena va en amarillo, de borde a borde, como marcada con resaltador. El color pasa de una a otra con suavidad. */
 @Composable
-private fun fondoDeSegmento(resaltado: Boolean): Color {
+internal fun fondoDeSegmento(resaltado: Boolean): Color {
     val amarillo = Pizarra.colores.fondoTemas
     return animateColorAsState(if (resaltado) amarillo else amarillo.copy(alpha = 0f), tween(300), label = "resaltado").value
 }

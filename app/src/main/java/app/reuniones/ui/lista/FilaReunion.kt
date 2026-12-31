@@ -286,7 +286,7 @@ private fun Avance(quieto: Boolean, modifier: Modifier) {
 
 /** Una tira partida en los colores del Resumen: cada tramo crece con la cantidad de ítems de su parte y lleva su número. */
 @Composable
-private fun Cuentas(cuentas: CuentasDelResumen, modifier: Modifier) {
+internal fun Cuentas(cuentas: CuentasDelResumen, modifier: Modifier) {
     val colores = Pizarra.colores
     val partes = listOf(
         ParteContada(cuentas.temas, colores.temas, colores.fondoTemas, R.plurals.cuenta_temas),

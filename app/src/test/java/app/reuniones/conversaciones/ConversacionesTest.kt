@@ -87,9 +87,9 @@ class ConversacionesTest {
     }
 
     @Test
-    fun `un chat sin audios no queda Sin transcribir`() = runTest {
+    fun `un chat sin audios no queda Sin transcribir y espera para resumirse`() = runTest {
         val id = conversaciones.crearDe(otro)
-        assertEquals(EstadoReunion.LISTA, conversaciones.conversacion(id).first()!!.estado)
+        assertEquals(EstadoReunion.ESPERANDO_PROCESAMIENTO, conversaciones.conversacion(id).first()!!.estado)
     }
 
     @Test

@@ -289,6 +289,17 @@
     <string name="chat_no_se_pudo">No se pudo leer este chat</string>
     <string name="chat_formato_texto">La app no entiende este archivo. Tiene que ser un chat exportado desde WhatsApp. No se guardó nada.</string>
     <string name="chat_sin_espacio">No hay espacio para este chat</string>
+    <string name="lista_sin_texto">Sin texto para resumir</string>
+    <string name="chat_resumen_claude">El Resumen lo escribe Claude y gasta Saldo de Anthropic.</string>
+    <string name="chat_resumen_claude_con_audios">El Resumen lo escribe siempre Claude y se cobra aparte.</string>
+    <string name="notificacion_procesando_conversacion">Procesando una Conversación</string>
+    <string name="conversacion_procesando_aviso">Podés cerrar la app. La Conversación se procesa igual y te avisamos cuando esté lista.</string>
+    <string name="conversacion_sin_texto">No hay texto para resumir. Los mensajes son fotos, videos u otros archivos.</string>
+    <string name="resumen_parte_vacia_conversacion">No hay %1$s en esta Conversación.</string>
+    <string name="mencion_ver_mensaje">Ver el mensaje de las %1$s</string>
+    <string name="volver_al_resumen">Volver al Resumen</string>
+    <string name="error_resumen_cortado">Claude cortó el Resumen por largo.</string>
+    <string name="error_resumen_cortado_texto">Lo que escribió no entró en el máximo que permite Claude. Cada intento se cobra, así que la app no reintenta sola. Si reintentás, puede pasar otra vez.</string>
     <string name="chat_sin_espacio_texto">Liberá espacio en el teléfono y compartí el chat otra vez. No se guardó nada.</string>
     <string name="cerrar">Cerrar</string>
 

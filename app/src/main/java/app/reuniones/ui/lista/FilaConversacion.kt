@@ -89,7 +89,13 @@ internal fun FilaConversacion(fila: FilaDeConversacion, onClick: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (conversacion.estado == EstadoReunion.LISTA) {
-                    Text(stringResource(R.string.conversacion_sin_resumen), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+                    // Lista sin Resumen: no había ningún texto que resumir.
+                    val cuentas = fila.cuentas
+                    if (cuentas != null) {
+                        Cuentas(cuentas, Modifier.fillMaxWidth())
+                    } else {
+                        Text(stringResource(R.string.lista_sin_texto), style = MaterialTheme.typography.bodyMedium, color = colores.tinta2)
+                    }
                 } else {
                     ChipEstado(conversacion.estado, Modifier.height(24.dp))
                 }

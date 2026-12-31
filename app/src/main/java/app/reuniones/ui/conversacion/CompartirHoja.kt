@@ -40,6 +40,8 @@ fun CompartirHoja(chat: ChatEnLaHoja, onCrear: () -> Unit, onCancelar: () -> Uni
                 Titulo(chat.nombre)
                 Texto(textoDeCuentas(chat.mensajes, chat.audios))
                 Texto(stringResource(R.string.chat_ultimo_dia, formatoDia(chat.dia)))
+                // Sin audios, el Resumen se escribe enseguida y gasta Saldo de Anthropic; con audios, se pide aparte.
+                Texto(stringResource(if (chat.audios == 0) R.string.chat_resumen_claude else R.string.chat_resumen_claude_con_audios))
                 if (chat.creando) {
                     Barra()
                     Texto(stringResource(R.string.chat_creando))

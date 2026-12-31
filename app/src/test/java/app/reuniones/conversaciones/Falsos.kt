@@ -1,5 +1,13 @@
 package app.reuniones.conversaciones
 
+import app.reuniones.reuniones.Costo
+import app.reuniones.reuniones.FalloDeServicio
+import app.reuniones.reuniones.Mencion
+import app.reuniones.reuniones.Punto
+import app.reuniones.reuniones.Resumen
+import app.reuniones.reuniones.Resumida
+import app.reuniones.reuniones.Tarea
+import app.reuniones.reuniones.TipoFallo
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -35,9 +43,63 @@ class RepositorioDeConversacionesEnMemoria : RepositorioDeConversaciones {
 
     override fun observarMensajes(conversacionId: Long): Flow<List<Mensaje>> = mensajes.map { it[conversacionId].orEmpty() }
 
+    override suspend fun mensajes(conversacionId: Long): List<Mensaje> = mensajes.value[conversacionId].orEmpty()
+
+    override suspend fun guardar(conversacion: Conversacion) {
+        // Como la base: cambia una Conversación que existe y no crea una que se borró.
+        conversaciones.update { if (conversacion.id in it) it + (conversacion.id to conversacion) else it }
+    }
+
+    private val resumenes = MutableStateFlow<Map<Long, Resumen>>(emptyMap())
+    private val costos = MutableStateFlow<Map<Long, Costo>>(emptyMap())
+
+    override fun observarResumen(conversacionId: Long): Flow<Resumen?> = resumenes.map { it[conversacionId] }
+
+    override suspend fun resumen(conversacionId: Long): Resumen? = resumenes.value[conversacionId]
+
+    override suspend fun guardarResumen(conversacionId: Long, resumen: Resumen) {
+        resumenes.update { it + (conversacionId to resumen) }
+    }
+
+    override fun observarCosto(conversacionId: Long): Flow<Costo?> = costos.map { it[conversacionId] }
+
+    override suspend fun costo(conversacionId: Long): Costo? = costos.value[conversacionId]
+
+    override suspend fun guardarCosto(conversacionId: Long, costo: Costo) {
+        costos.update { it + (conversacionId to costo) }
+    }
+
     override suspend fun borrar(id: Long) {
         conversaciones.update { it - id }
         mensajes.update { it - id }
+        resumenes.update { it - id }
+        costos.update { it - id }
+    }
+}
+
+/** Resumidor de Conversaciones que no llama a Claude: devuelve lo que el test le pide, o falla. */
+class ResumidorDeConversacionFalso : ResumidorDeConversacion {
+    var resumen = Resumen(
+        titulo = "Un título que se ignora",
+        temas = listOf("La salida del sábado"),
+        decisiones = listOf(Punto("Salen a las 10.", Mencion.deMensaje(2))),
+        tareas = listOf(Tarea("Llevar las sillas", "Autor 1", "mañana (31/12)", mencion = Mencion.deMensaje(3))),
+        pendientes = listOf(Punto("¿Quién maneja?", Mencion.deMensaje(2))),
+    )
+    var falla: TipoFallo? = null
+
+    /** El uso que informa un intento fallido, como un servicio que cobra aunque falle. */
+    var costoAlFallar: Costo? = null
+    var tokensEntrada: Long? = 2_000
+    var tokensSalida: Long? = 500
+
+    /** Lo que se le mandó en cada pedido: los mensajes y los días. */
+    val pedidos = mutableListOf<Pair<String, String>>()
+
+    override suspend fun resumirConversacion(mensajes: String, dias: String): Resumida {
+        pedidos += mensajes to dias
+        falla?.let { throw FalloDeServicio(it, "falla de prueba", costo = costoAlFallar) }
+        return Resumida(resumen, tokensEntrada, tokensSalida)
     }
 }
 

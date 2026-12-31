@@ -159,6 +159,12 @@ enum class TipoFallo(val reintentable: Boolean) {
 
     /** La descarga del modelo falló (sin espacio, o el archivo ya no está). Reintentar baja el modelo de nuevo. */
     FALLO_LA_DESCARGA(reintentable = false),
+
+    /**
+     * Claude cortó el Resumen de una Conversación porque llegó al máximo de tokens de salida.
+     * Cada intento se cobra y el siguiente cortaría igual: no se reintenta solo, el usuario decide.
+     */
+    RESUMEN_CORTADO(reintentable = false),
 }
 
 /**
