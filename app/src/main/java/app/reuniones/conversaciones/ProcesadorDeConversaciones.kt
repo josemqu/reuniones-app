@@ -91,6 +91,11 @@ internal class ProcesadorDeConversaciones(
 
     private suspend fun procesarPasos(id: Long, exigiaInternet: Boolean, alUsarLaNube: () -> Unit): ResultadoProcesamiento {
         val conversacion = repositorio.buscar(id) ?: return ResultadoProcesamiento.TERMINADO
+        // Lista con un audio pendiente: el usuario pidió reintentar ese audio solo. No se toca nada más.
+        if (conversacion.estado == EstadoReunion.LISTA) {
+            if (conversacion.forma == null) return ResultadoProcesamiento.TERMINADO
+            return transcribirAudios(id, conversacion.enElTelefono, exigiaInternet, alUsarLaNube, suelto = true) ?: ResultadoProcesamiento.TERMINADO
+        }
         if (conversacion.estado !in PROCESABLES) return ResultadoProcesamiento.TERMINADO
         // Sin una forma elegida no hay permiso: los audios no se tocan y se resume lo que está escrito.
         if (conversacion.forma != null) {
@@ -105,9 +110,12 @@ internal class ProcesadorDeConversaciones(
         enElTelefono: Boolean,
         exigiaInternet: Boolean,
         alUsarLaNube: () -> Unit,
+        suelto: Boolean = false,
     ): ResultadoProcesamiento? {
+        val validos = if (suelto) setOf(EstadoReunion.LISTA) else PROCESABLES
+        var ultimaFalla: FalloDeServicio? = null
         for (mensaje in repositorio.mensajes(id).audiosPendientes()) {
-            if (!empezar(id, EstadoReunion.TRANSCRIBIENDO)) return ResultadoProcesamiento.TERMINADO
+            if (!suelto && !empezar(id, EstadoReunion.TRANSCRIBIENDO)) return ResultadoProcesamiento.TERMINADO
             val fallo = try {
                 intentar(id, PasoProcesamiento.TRANSCRIBIR) {
                     if (enElTelefono) transcribirEnElTelefono(id, mensaje) else transcribirEnLaNube(id, mensaje).also { alUsarLaNube() }
@@ -117,16 +125,80 @@ internal class ProcesadorDeConversaciones(
             }
             // La borraron, o volvió a Sin transcribir, mientras se transcribía: ahí se queda.
             val actual = repositorio.buscar(id)
-            if (actual == null || actual.estado !in PROCESABLES) return ResultadoProcesamiento.TERMINADO
-            if (fallo == null) continue
+            if (actual == null || actual.estado !in validos) return ResultadoProcesamiento.TERMINADO
+            if (fallo == null) {
+                // Un audio que se reintentó y salió bien deja el Resumen viejo: se ofrece rehacerlo, no se rehace solo.
+                if (suelto && repositorio.mensajes(id).firstOrNull { it.numero == mensaje.numero }?.audio?.estado == EstadoDeAudio.TRANSCRITO) {
+                    conAudioNuevo.update { it + id }
+                }
+                continue
+            }
             // Una falla de este audio solo, ya sin reintentos, no frena a los demás.
             if (fallo.tipo in FALLAS_DE_UN_AUDIO && !decidirTrasFallo(fallo.tipo, actual.fallosSeguidos).reintentar) {
                 guardarAudio(id, mensaje, EstadoDeAudio.FALLO)
+                ultimaFalla = fallo
                 continue
             }
+            if (suelto) return trasFalloDeUnAudio(id, mensaje, fallo)
             return trasFallo(id, PasoProcesamiento.TRANSCRIBIR, fallo, exigiaInternet)
         }
-        return null
+        return if (suelto) null else siFallaronTodos(id, ultimaFalla)
+    }
+
+    /**
+     * Si ningún audio se pudo transcribir, no hay nada que resumir de ellos: se frena y se muestra el error.
+     * Dice null si alguno salió bien (o no hay audios que contar) y se puede seguir con el Resumen.
+     */
+    private suspend fun siFallaronTodos(id: Long, ultimaFalla: FalloDeServicio?): ResultadoProcesamiento? {
+        val intentados = repositorio.mensajes(id).mapNotNull { it.audio }.filter { it.estado in INTENTADOS }
+        if (intentados.isEmpty() || intentados.any { it.estado != EstadoDeAudio.FALLO }) return null
+        // Si un corte no dejó la causa, vale una falla de audio cualquiera: Reintentar los vuelve a probar a todos.
+        val tipo = ultimaFalla?.tipo ?: TipoFallo.RECHAZADO
+        actualizar(id) {
+            copy(estado = EstadoReunion.CON_ERROR, error = ErrorProcesamiento(PasoProcesamiento.TRANSCRIBIR, tipo, ultimaFalla?.detalle), fallosSeguidos = 0)
+        }
+        return ResultadoProcesamiento.TERMINADO
+    }
+
+    /**
+     * Falló al reintentar un audio solo, con la Conversación Lista. Si quedan intentos, espera; si no, el audio vuelve a quedar
+     * sin transcribir y la Conversación sigue Lista con su Resumen: la falla es de ese audio, no de la Conversación.
+     */
+    private suspend fun trasFalloDeUnAudio(id: Long, mensaje: Mensaje, fallo: FalloDeServicio): ResultadoProcesamiento {
+        var reintentar = false
+        actualizar(id) {
+            val decision = decidirTrasFallo(fallo.tipo, fallosSeguidos)
+            reintentar = decision.reintentar
+            if (reintentar) copy(fallosSeguidos = decision.fallosSeguidos) else this
+        }
+        if (reintentar) return ResultadoProcesamiento.REINTENTAR_MAS_TARDE
+        guardarAudio(id, mensaje, EstadoDeAudio.FALLO)
+        return ResultadoProcesamiento.TERMINADO
+    }
+
+    /** El audio que falló vuelve a intentarse, con la forma de la Conversación y sin tocar los demás ni el Resumen. */
+    suspend fun reintentarAudio(id: Long, numero: Int): Unit = mutex.withLock {
+        val conversacion = repositorio.buscar(id) ?: return
+        if (conversacion.estado != EstadoReunion.LISTA || conversacion.forma == null) return
+        val audio = repositorio.mensajes(id).firstOrNull { it.numero == numero }?.audio ?: return
+        if (audio.estado != EstadoDeAudio.FALLO || audio.ruta == null) return
+        repositorio.guardarAudio(id, numero, audio.copy(estado = EstadoDeAudio.PENDIENTE), null)
+        repositorio.guardar(conversacion.copy(fallosSeguidos = 0))
+        cola.programar(id, deNuevo = true, necesitaInternet = !conversacion.enElTelefono)
+    }
+
+    /** Las Conversaciones a las que se les transcribió un audio después del Resumen: se les ofrece rehacerlo. En memoria. */
+    private val conAudioNuevo = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** Si hay que ofrecer «Rehacer el Resumen» porque un audio se transcribió después de escribirlo. */
+    fun ofrecerRehacer(id: Long): Flow<Boolean> = conAudioNuevo.map { id in it }.distinctUntilChanged()
+
+    /** Pide un Resumen nuevo, con las Transcripciones que hay ahora. Es lo que ofrece el aviso de [ofrecerRehacer]. */
+    suspend fun rehacerResumen(id: Long): Unit = mutex.withLock {
+        val conversacion = repositorio.buscar(id) ?: return
+        if (conversacion.estado != EstadoReunion.LISTA) return
+        repositorio.guardar(conversacion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
+        cola.programar(id, deNuevo = true, necesitaInternet = true)
     }
 
     /** No gasta Saldo ni suma Costo, y nunca prueba con ElevenLabs. */
@@ -219,6 +291,7 @@ internal class ProcesadorDeConversaciones(
                     ),
                 )
                 repositorio.guardarResumen(id, resumen)
+                conAudioNuevo.update { it - id }
                 // Con el Resumen guardado ya está lista: si se corta acá, no se vuelve a pedir.
                 repositorio.guardar(actual.copy(estado = EstadoReunion.LISTA, error = null, fallosSeguidos = 0, tiempoResumir = tardo))
             }
@@ -284,6 +357,13 @@ internal class ProcesadorDeConversaciones(
         if (conversacion.estado != EstadoReunion.CON_ERROR) return
         // Una descarga fallida se descarta, para que el reintento la pida de nuevo.
         if (conversacion.error?.tipo == TipoFallo.FALLO_LA_DESCARGA && descargador.estado.value is EstadoDeLaDescarga.Fallida) descargador.cancelar()
+        // Si no se pudo ningún audio, el error es de los audios: se vuelven a probar todos. Los que sí salieron no se tocan.
+        if (conversacion.error?.paso == PasoProcesamiento.TRANSCRIBIR && conversacion.error?.tipo in FALLAS_DE_UN_AUDIO) {
+            for (mensaje in repositorio.mensajes(id)) {
+                val audio = mensaje.audio ?: continue
+                if (audio.estado == EstadoDeAudio.FALLO) repositorio.guardarAudio(id, mensaje.numero, audio.copy(estado = EstadoDeAudio.PENDIENTE), null)
+            }
+        }
         repositorio.guardar(conversacion.copy(estado = EstadoReunion.ESPERANDO_PROCESAMIENTO, error = null, fallosSeguidos = 0))
         cola.programar(id, deNuevo = true, necesitaInternet = necesitaInternet(id))
     }
@@ -334,6 +414,9 @@ internal class ProcesadorDeConversaciones(
         /** Lo que falla por el audio y no por el servicio: los demás audios pueden salir bien. */
         val FALLAS_DE_UN_AUDIO =
             setOf(TipoFallo.RECHAZADO, TipoFallo.AUDIO_MUY_GRANDE, TipoFallo.SIN_GRABACION, TipoFallo.FALLO_EN_EL_TELEFONO)
+
+        /** Los audios que ya se probaron: los que llegaron y no esperan. */
+        val INTENTADOS = setOf(EstadoDeAudio.TRANSCRITO, EstadoDeAudio.SIN_VOZ, EstadoDeAudio.FALLO)
 
         /** Subir el audio a ElevenLabs es la primera parte del avance; la respuesta completa el resto. */
         const val PARTE_DE_LA_SUBIDA = 0.5f

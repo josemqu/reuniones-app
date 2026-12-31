@@ -68,6 +68,7 @@ import app.reuniones.conversaciones.Autor
 import app.reuniones.conversaciones.AvanceDeAudios
 import app.reuniones.conversaciones.Conversacion
 import app.reuniones.conversaciones.DiaDeMensajes
+import app.reuniones.conversaciones.EstadoDeAudio
 import app.reuniones.conversaciones.PALABRA_AUTOR
 import app.reuniones.conversaciones.Mensaje
 import app.reuniones.conversaciones.PersonaDeConversacion
@@ -401,7 +402,10 @@ private fun PaginaResumen(
                     Text(stringResource(R.string.conversacion_sin_texto), style = MaterialTheme.typography.bodyLarge, color = Pizarra.colores.tinta)
                 }
             }
-            else -> item { Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = false) }
+            else -> {
+                item { AvisoDeRehacerResumen() }
+                item { Partes(vista, resumen, nombres, escucha, onMarcarTarea, primeroRasgado = false) }
+            }
         }
     }
 }
@@ -602,6 +606,7 @@ private fun FilaMensaje(mensaje: Mensaje, autor: Autor, representante: Int, resa
             mensaje.audio?.let { audio ->
                 AudioDeMensaje(mensaje.numero, audio)
                 audio.transcripcion?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = colores.tinta, modifier = Modifier.padding(top = 2.dp)) }
+                if (audio.estado == EstadoDeAudio.FALLO) ReintentarAudio(mensaje.numero, autor.nombre)
             }
         }
     }
