@@ -558,7 +558,7 @@ private fun AppReuniones(
                           puedeReintentar = it.estado == EstadoReunion.LISTA && it.forma != null && mensajes.any { m -> m.audio?.ruta != null },
                           onReintentar = { numero -> conLasConversaciones { reintentarAudio(id, numero) } },
                           ofrecerRehacer = ofrecerRehacer && it.estado == EstadoReunion.LISTA,
-                          sigueSolo = !it.falloUnReintento,
+                          freno = it.error.takeIf { _ -> it.falloUnReintento },
                           fallas = fallasAlReintentar,
                       ),
                   ) {

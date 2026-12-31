@@ -28,8 +28,8 @@ class ReintentoDeAudios(
     val puedeReintentar: Boolean,
     val onReintentar: (numeroDeMensaje: Int) -> Unit,
     val ofrecerRehacer: Boolean,
-    /** Falso si los audios pedidos están frenados por un error a la vista (la clave, el Saldo…): no se están reintentando. */
-    val sigueSolo: Boolean,
+    /** El error que frena los audios pedidos (la clave, el Saldo…): no se están reintentando. Vacío (null) si siguen solos. */
+    val freno: ErrorProcesamiento?,
     /** Por qué el servicio volvió a rechazar un audio al reintentarlo, por el número de su mensaje. */
     val fallas: Map<Int, ErrorProcesamiento> = emptyMap(),
 )
@@ -47,10 +47,14 @@ fun ReintentarAudio(numero: Int, autor: String) {
     }
 }
 
-/** Lo que dice un audio que se está reintentando, hasta que llega su Transcripción. */
+/** Lo que dice un audio que se está reintentando, hasta que llega su Transcripción. Si algo lo frenó, dice qué: la caja con las salidas está en «Resumen». */
 @Composable
 fun ReintentandoAudio() {
-    if (LocalReintentoDeAudios.current?.let { it.puedeReintentar && it.sigueSolo } != true) return
+    val reintento = LocalReintentoDeAudios.current?.takeIf { it.puedeReintentar } ?: return
+    if (reintento.freno != null) {
+        Text(detalleError(reintento.freno), style = MaterialTheme.typography.bodyMedium, color = Pizarra.colores.pendientes)
+        return
+    }
     Text(stringResource(R.string.audio_reintentando), style = MaterialTheme.typography.bodyMedium, color = Pizarra.colores.tinta2)
 }
 
