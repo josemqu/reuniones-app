@@ -7,6 +7,7 @@ import app.reuniones.conversaciones.ChatCompartido
 import app.reuniones.conversaciones.ChatRecibido
 import app.reuniones.conversaciones.SinEspacioParaElChat
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.time.Duration
@@ -116,6 +117,8 @@ class ArchivosDeChatsEnDisco(
                 contexto.ensureActive()
                 val leidos = desde.read(bloque)
                 if (leidos < 0) break
+                // Cuenta lo que sale de verdad: un ZIP puede decir que un audio pesa mucho menos.
+                comprobarEspacio(hasta.parentFile!!, leidos.toLong())
                 try {
                     salida.write(bloque, 0, leidos)
                 } catch (e: IOException) {
@@ -137,12 +140,31 @@ class ArchivosDeChatsEnDisco(
         override suspend fun leerLineas(archivo: String, alLeer: (String) -> Unit) = withContext(Dispatchers.IO) {
             ZipFile(zip).use { abierto ->
                 val entrada = abierto.porNombre()[archivo] ?: throw IOException("El ZIP no trae ese archivo")
-                abierto.getInputStream(entrada).bufferedReader().useLines { lineas -> lineas.forEach(alLeer) }
+                ConTope(abierto.getInputStream(entrada), TOPE_DEL_TEXTO).bufferedReader().useLines { lineas -> lineas.forEach(alLeer) }
             }
         }
     }
 
+    /** Deja leer hasta [tope] bytes y después falla. Cuenta los que salen de verdad, no los que dice el ZIP. */
+    private class ConTope(entrada: InputStream, private val tope: Long) : FilterInputStream(entrada) {
+        private var leidos = 0L
+
+        override fun read(): Int = super.read().also { if (it >= 0) sumar(1) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) sumar(it) }
+
+        private fun sumar(bytes: Int) {
+            leidos += bytes
+            if (leidos > tope) throw IOException("El texto del chat pesa más de $tope bytes")
+        }
+    }
+
     private companion object {
+        /**
+         * El texto del chat se lee entero en la memoria, así que tiene un tope. WhatsApp exporta como mucho 40.000 mensajes, unos
+         * pocos megabytes: uno más grande no es un chat.
+         */
+        const val TOPE_DEL_TEXTO = 10_000_000L
+
         /** Lo que tiene que quedar libre en el teléfono después de copiar. */
         const val MARGEN = 20_000_000L
 

@@ -4,9 +4,14 @@ import app.reuniones.conversaciones.ChatCompartido
 import app.reuniones.conversaciones.ChatInventado
 import app.reuniones.conversaciones.SinEspacioParaElChat
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.time.Duration
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -101,6 +106,49 @@ class ArchivosDeChatsEnDiscoTest {
         libre = 1_000_000
         assertThrows(SinEspacioParaElChat::class.java) { runBlocking { archivos.guardarAudios(listOf("a.opus")) } }
         assertEquals(emptyList<File>(), File(app, "conversaciones").listFiles().orEmpty().toList())
+    }
+
+    /** Un ZIP con un audio de [bytes] que se comprime a casi nada y dice pesar 10 bytes. */
+    private fun zipMentiroso(bytes: Int): ChatCompartido {
+        val zip = ByteArrayOutputStream().also { salida ->
+            ZipOutputStream(salida).use {
+                it.putNextEntry(ZipEntry("a.opus"))
+                it.write(ByteArray(bytes))
+                it.closeEntry()
+            }
+        }.toByteArray()
+        // En el índice del ZIP (firma PK 1 2), el tamaño sin comprimir está 24 bytes después de la firma.
+        val firma = byteArrayOf(0x50, 0x4b, 1, 2)
+        val indice = (0..zip.size - 4).last { zip.copyOfRange(it, it + 4).contentEquals(firma) }
+        ByteBuffer.wrap(zip).order(ByteOrder.LITTLE_ENDIAN).putInt(indice + 24, 10)
+        return object : ChatCompartido {
+            override val nombre = "Chat.zip"
+            override val bytes: Long? = null
+            override fun abrir() = ByteArrayInputStream(zip)
+        }
+    }
+
+    @Test
+    fun `un audio que pesa mas de lo que dice el ZIP no se come el margen libre y no deja restos`() {
+        // Entran 200 kB además del margen; el audio pesa 1 MB de verdad.
+        val justo = ArchivosDeChatsEnDisco(
+            File(app, "chat-recibido"), File(app, "conversaciones"), { Duration.ofMillis(it.length()) },
+            { 20_200_000L - app.walk().filter { f -> f.isFile }.sumOf { f -> f.length() } },
+        )
+        runBlocking { justo.recibir(zipMentiroso(1_000_000)) }
+
+        assertThrows(SinEspacioParaElChat::class.java) { runBlocking { justo.duraciones(listOf("a.opus")) } }
+        assertThrows(SinEspacioParaElChat::class.java) { runBlocking { justo.guardarAudios(listOf("a.opus")) } }
+
+        assertEquals(listOf("chat.zip", "nombre.txt"), todo().map { it.name }.sorted())
+        assertEquals(emptyList<File>(), File(app, "conversaciones").listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun `un texto enorme se deja de leer`() {
+        runBlocking { archivos.recibir(ChatInventado("a".repeat(11_000_000), archivoDeTexto = "chat.txt")) }
+
+        assertThrows(IOException::class.java) { runBlocking { archivos.recibido()!!.leerLineas("chat.txt") {} } }
     }
 
     @Test
